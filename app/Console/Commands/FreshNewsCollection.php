@@ -47,7 +47,8 @@ class FreshNewsCollection extends Command
     }
     private function atQuota(string $category):bool {
         $index=array_search($category,NewsCategoryBalance::CATEGORIES,true);if($index===false)return true;
-        $max=intdiv($this->target,6)+($index<$this->target%6?1:0);
+        $categoryCount=count(NewsCategoryBalance::CATEGORIES);
+        $max=intdiv($this->target,$categoryCount)+($index<$this->target%$categoryCount?1:0);
         return Article::whereIn('id',$this->state['ready_ids'])->where('category',$category)->count()>=$max;
     }
     private function process(NewsImporter $importer,ArticlePhotoFinder $finder):void {

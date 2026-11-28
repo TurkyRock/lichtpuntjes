@@ -1,0 +1,110 @@
+/* Seasonal letter: a single paper ground, with the season carried by the photograph and ink. */
+.weather-page.weather-outside.weather-letter {
+    --season-wash: #f7f0e1;
+    --season-mark: #ead1a1;
+    --season-ink: #764623;
+    --letter-paper: #fffcf2;
+    --letter-rule: #c9cbbb;
+    background: linear-gradient(155deg, var(--season-wash), #faf8ee 45%, #eef1e4);
+    padding: clamp(18px, 4vw, 54px);
+    border-radius: 18px;
+}
+.weather-page.weather-outside.weather-letter.weather-season-spring {
+    --season-wash: #e8efdd;
+    --season-mark: #d6e6ba;
+    --season-ink: #36542d;
+}
+.weather-page.weather-outside.weather-letter.weather-season-summer {
+    --season-wash: #f8f1d8;
+    --season-mark: #f4dc8d;
+    --season-ink: #655019;
+}
+.weather-page.weather-outside.weather-letter.weather-season-winter {
+    --season-wash: #e5eef2;
+    --season-mark: #d5e6ed;
+    --season-ink: #2e5263;
+}
+.weather-letter .weather-board-content { max-width: 1080px; margin: auto; }
+.weather-letter .weather-heading {
+    align-items: start;
+    gap: 24px;
+    border-bottom: 1px solid var(--letter-rule);
+    padding-bottom: 20px;
+}
+.weather-letter .weather-heading > div { padding: 0; min-width: 0; }
+.weather-letter .weather-season-tag {
+    background: var(--season-mark);
+    color: var(--season-ink);
+    transform: none;
+    border-radius: 3px;
+}
+.weather-letter .weather-season-tag::before,
+.weather-letter .weather-season-tag::after { content: none; }
+.weather-letter .weather-heading h1 { white-space: normal; text-wrap: balance; }
+.weather-letter .weather-location button[type="submit"] { background: #315747; }
+.weather-letter .weather-today {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr);
+    align-items: center;
+    gap: clamp(14px, 3vw, 34px);
+    min-height: 0;
+    margin: 0;
+    padding: clamp(14px, 3vw, 30px);
+    background: var(--letter-paper);
+    border: 1px solid var(--letter-rule);
+    border-radius: 6px 12px 7px 9px;
+    filter: none;
+    box-shadow: 0 5px 14px #34452d12;
+}
+.weather-letter .weather-today::before { content: none; }
+.weather-letter .weather-today-copy {
+    grid-template-columns: minmax(58px, 24%) minmax(0, 1fr);
+    column-gap: clamp(10px, 2vw, 22px);
+    align-items: center;
+}
+.weather-letter .weather-today-copy #weatherMax {
+    font-size: clamp(36px, 6vw, 68px);
+    white-space: nowrap;
+}
+.weather-letter-photo {
+    margin: 0;
+    background: #fffef7;
+    padding: 6px 6px 11px;
+    border: 1px solid #d9d7c7;
+    box-shadow: 0 3px 7px #34452d26;
+    transform: rotate(1deg);
+}
+.weather-letter-photo img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; }
+.weather-letter .weather-daily-advice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.weather-letter .weather-daily-advice > section {
+    display: block;
+    transform: none;
+    padding: 17px 19px;
+}
+.weather-letter .weather-outdoor { order: -1; }
+.weather-letter .weather-clothesline { margin-top: 24px; }
+.weather-letter .weather-clothesline::before,
+.weather-letter .weather-clothesline .weather-pin { display: none; }
+.weather-letter .weather-daypart.weather-yellow::before {
+    background: var(--season-mark);
+}
+.weather-letter .weather-extra {
+    background: var(--letter-paper);
+    border: 1px solid var(--letter-rule);
+    border-radius: 8px;
+    margin-block: 12px;
+}
+.weather-letter .weather-week button[aria-pressed="true"] { background: var(--season-mark); }
+
+@media (max-width: 720px) {
+    .weather-letter .weather-heading { display: grid; gap: 14px; }
+    .weather-letter .weather-location { margin-top: 0; }
+    .weather-letter .weather-today { grid-template-columns: minmax(0, 1fr); }
+    .weather-letter-photo img { aspect-ratio: 2 / 1; }
+    .weather-letter .weather-daily-advice { grid-template-columns: minmax(0, 1fr); }
+    .weather-letter .weather-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+    .weather-letter .weather-week { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .weather-letter .weather-daypart { padding-inline: 3px; }
+}

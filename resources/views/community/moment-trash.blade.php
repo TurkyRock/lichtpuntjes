@@ -1,7 +1,21 @@
 @extends('community.layout')
+@php($en = app()->getLocale() === 'en')
 @section('content')
-<h1>Prullenbak</h1><p>Je verwijderde momentjes kun je 30 dagen terugzetten. Daarna verwijderen we ze definitief. Herstelde momentjes zijn eerst privé.</p>
-<p><a href="/mijn-momentjes">Terug naar mijn momentjes</a></p>
-@forelse($moments as $m)<section class="panel"><p>{{ $m->moment_date->format('d-m-Y') }}</p><p>{{ $m->body }}</p><p>Herstelbaar tot {{ $m->deleted_at->copy()->addDays(config('retention.trash_days'))->timezone('Europe/Amsterdam')->format('d-m-Y H:i') }}</p><form method="post" action="/mijn-momentjes/prullenbak/{{ $m->id }}/herstellen">@csrf<button>Privé terugzetten</button></form><form method="post" action="/mijn-momentjes/prullenbak/{{ $m->id }}">@csrf @method('DELETE')<button>Definitief verwijderen</button></form></section>@empty<p>Je prullenbak is leeg.</p>@endforelse
+<h1>{{ $en ? 'Trash' : 'Prullenbak' }}</h1>
+<p>{{ str_replace(':days', (string) config('retention.trash_days'), $en ? 'You can restore deleted moments for :days days before they are permanently removed. Restored moments are private.' : 'Je verwijderde momentjes kun je :days dagen terugzetten. Daarna verwijderen we ze definitief. Herstelde momentjes zijn eerst privé.') }}</p>
+<p><a href="/mijn-momentjes?lang={{ app()->getLocale() }}">{{ $en ? 'Back to my moments' : 'Terug naar mijn momentjes' }}</a></p>
+@forelse($moments as $moment)
+<section class="panel">
+    <p>{{ $moment->moment_date->format('d-m-Y') }}</p>
+    <p>{{ $moment->body }}</p>
+    <p>{{ $en ? 'Can be restored until' : 'Herstelbaar tot' }} {{ $moment->deleted_at->copy()->addDays(config('retention.trash_days'))->timezone('Europe/Amsterdam')->format('d-m-Y H:i') }}</p>
+    <div class="row">
+        <form method="post" action="/mijn-momentjes/prullenbak/{{ $moment->id }}/herstellen">@csrf<button>{{ $en ? 'Restore as private' : 'Privé terugzetten' }}</button></form>
+        <form method="post" action="/mijn-momentjes/prullenbak/{{ $moment->id }}">@csrf @method('DELETE')<button>{{ $en ? 'Delete permanently' : 'Definitief verwijderen' }}</button></form>
+    </div>
+</section>
+@empty
+<p>{{ $en ? 'Your trash is empty.' : 'Je prullenbak is leeg.' }}</p>
+@endforelse
 {{ $moments->links() }}
 @endsection

@@ -20,6 +20,24 @@ class CommunityAuthController extends Controller {
   try {event(new Registered($u));$message='Welkom! Bevestig je e-mailadres en breng je eerste glimlach.';}catch(\Throwable $e){$message='Je account is aangemaakt. De bevestigingsmail kon nog niet worden verstuurd; probeer dit straks opnieuw.';}
   return redirect('/profiel')->with('status',$message);
  }
+ public function queueHeart(Request $r, \App\Models\Article $article){
+  abort_unless(\App\Models\Article::visible()->whereKey($article->id)->exists() && \App\Support\StorySeo::readable($article),404);
+  $locale=app()->getLocale();
+  $r->session()->put('pending_article_heart',['id'=>$article->id,'locale'=>$locale,'expires'=>now()->addMinutes(20)->timestamp]);
+  return redirect('/inloggen?lang='.$locale);
+ }
+
+ public static function afterLogin(Request $r){
+  $pending=$r->session()->pull('pending_article_heart');
+  if(!$pending || $pending['expires'] < now()->timestamp)return redirect('/');
+  $article=\App\Models\Article::visible()->find($pending['id']);
+  if(!$article || !\App\Support\StorySeo::readable($article))return redirect(\App\Support\StorySeo::home($pending['locale']));
+  $user=$r->user();
+  $allowed=$user && !$user->is_suspended && $user->community_accepted_at;
+  if($allowed)app(NewsEngagementController::class)->setHeart($user,$article,true);
+  return redirect(\App\Support\StorySeo::path($article,$pending['locale']).'#article-heart')->with('article_heart_status',$allowed?'given':'rules');
+ }
+
  public function login(Request $r){
   $v=$r->validate(['email'=>'required|email','password'=>'required|string|max:128','remember'=>'sometimes|boolean']);
   $key='login-account:'.hash_hmac('sha256',strtolower(trim($v['email'])),(string)config('app.key'));
@@ -28,7 +46,7 @@ class CommunityAuthController extends Controller {
   Auth::guard('web')->setRememberDuration(60*24*30);
   if(!Auth::attempt(['email'=>strtolower($v['email']),'password'=>$v['password'],'is_suspended'=>false],$r->boolean('remember')))return back()->withErrors(['email'=>'Deze combinatie klopt niet of je account is gepauzeerd.'])->onlyInput('email','remember');
   \Illuminate\Support\Facades\RateLimiter::clear($key);
-  $r->session()->regenerate();$r->session()->forget('url.intended');return redirect('/');
+  $r->session()->regenerate();$r->session()->forget('url.intended');return self::afterLogin($r);
  }
  public function logout(Request $r){Auth::logout();$r->session()->invalidate();$r->session()->regenerateToken();return redirect('/');}
  public function forgot(Request $r){$r->validate(['email'=>'required|email']);try{Password::sendResetLink(['email'=>strtolower($r->email)]);}catch(\Throwable $e){}return back()->with('status','Als dit adres bij ons bekend is, ontvang je een link om je wachtwoord te herstellen.');}

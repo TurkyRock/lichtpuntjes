@@ -22,7 +22,8 @@ class ReplaceNewsCollection extends Command {
   $query=Article::whereNull('hidden_at')->whereIn('id',$this->state['new_ids'])->whereIn('status',['replacement','published'])->orderBy('id');
   if(empty($this->state['category_balanced']))return $query->limit($this->target)->get();
   $ready=$query->get();$selected=new \Illuminate\Database\Eloquent\Collection();
-  foreach(\App\Services\NewsCategoryBalance::CATEGORIES as $i=>$category)$selected=$selected->merge($ready->where('category',$category)->take(intdiv($this->target,6)+($i<$this->target%6?1:0)));
+  $categoryCount=count(\App\Services\NewsCategoryBalance::CATEGORIES);
+  foreach(\App\Services\NewsCategoryBalance::CATEGORIES as $i=>$category)$selected=$selected->merge($ready->where('category',$category)->take(intdiv($this->target,$categoryCount)+($i<$this->target%$categoryCount?1:0)));
   return $selected;
  }
  private function fetchCategory():string {

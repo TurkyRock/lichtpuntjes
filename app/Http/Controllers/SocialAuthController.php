@@ -123,7 +123,7 @@ class SocialAuthController extends Controller
         Auth::login($u,$remember);
         $r->session()->regenerate();
         $r->session()->forget('url.intended');
-        return redirect('/');
+        return CommunityAuthController::afterLogin($r);
     }
 
     private function failure(string $nl, string $en)

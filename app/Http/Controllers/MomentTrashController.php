@@ -10,6 +10,6 @@ class MomentTrashController extends Controller {
    $m->visibility='private';$m->restore();DB::table('moment_hearts')->where('moment_id',$m->id)->delete();return $m;});
   app(\App\Services\MomentModerator::class)->syncPoints($m);
   if($m->status==='pending')\App\Jobs\ReviewMoment::dispatch($m->id,$m->revision);
-  return redirect('/mijn-momentjes?month='.$m->moment_date->format('Y-m'))->with('status','Je momentje is teruggezet als privéherinnering.');
+  return redirect('/mijn-momentjes?month='.$m->moment_date->format('Y-m'))->with('status',app()->getLocale()==='en'?'Your moment was restored as a private memory.':'Je momentje is teruggezet als privéherinnering.');
  }
 }

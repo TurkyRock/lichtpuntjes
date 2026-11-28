@@ -6,8 +6,9 @@ use Illuminate\Support\Str;
 
 class StorySeo
 {
- public const CATEGORIES=['all'=>['Alle lichtpuntjes','All bright spots'],'community'=>['Zelfgeschreven','Community stories'],'media'=>['Media','Media'],'sport'=>['Sport','Sport'],'energy'=>['Duurzaamheid','Sustainability'],'nature'=>['Natuur','Nature'],'science'=>['Wetenschap','Science'],'people'=>['Mens & maatschappij','People & community']];
+ public const CATEGORIES=['all'=>['Alle lichtpuntjes','All bright spots'],'community'=>['Zelfgeschreven','Community stories'],'media'=>['Media','Media'],'games'=>['Games','Games'],'sport'=>['Sport','Sport'],'energy'=>['Duurzaamheid','Sustainability'],'nature'=>['Natuur','Nature'],'science'=>['Wetenschap','Science'],'people'=>['Mens & maatschappij','People & community']];
  public const DESCRIPTIONS=[
+  'games'=>['Lees positief nieuws over videogames, toegankelijke spellen en initiatieven van spelers en makers.','Read uplifting news about video games, accessible play and initiatives by players and creators.'],
   'all'=>['Lees positief nieuws en goed nieuws uit Nederland en de rest van de wereld. Ontdek hoopvolle ontwikkelingen, mooie initiatieven en persoonlijke lichtpuntjes.','Your daily dose of positivity. Read good news from the Netherlands and around the world, hopeful developments and uplifting community stories.'],
   'community'=>['Lees persoonlijke lichtpuntjes: mooie ontmoetingen, kleine gelukjes en vriendelijke gebaren. Verhalen die mensen zelf met Jouw Lichtpuntjes delen.','Read uplifting community stories about kind gestures, meaningful encounters and everyday joys, shared by the people who experienced them.'],
   'media'=>['Ontdek positief nieuws over cultuur en media. Lees over muziek, films, boeken en creatieve initiatieven die mensen samenbrengen.','Discover positive news about culture and media: music, films, books and creative initiatives that bring people together.'],

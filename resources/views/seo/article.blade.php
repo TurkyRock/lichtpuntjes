@@ -5,7 +5,7 @@
 @endphp
 <div class="newspaper-story" data-newspaper-story>
 <article class="newspaper-article">
-<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></nav>
+<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a data-story-back href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></nav>
 <h1 class="newspaper-title" id="articleTitle">{{ $storyText['title'] }}</h1>
 @if($seoArticle->story_places)<p class="meta">{{ $en?'Story location: ':'Dit verhaal speelt in: ' }}{{ implode(' · ',array_map(fn($place)=>mb_convert_case($place,MB_CASE_TITLE,'UTF-8'),$seoArticle->story_places)) }}</p>@endif
 <div class="article-source">
@@ -26,7 +26,10 @@
 <div class="newspaper-copy">@foreach($storyText['body'] as $paragraph)<p>{{ $paragraph }}</p>@endforeach
 @if(!$own && \App\Support\StorySeo::safeUrl($seoArticle->source_url))<div class="sourcebox"><a class="primary" href="{{ $seoArticle->source_url }}" target="_blank" rel="noopener noreferrer">{{ $en?'Read more at the source ↗':'Lees verder bij de bron ↗' }}</a><span class="sourcebox-name">{{ $en?'Source: ':'Bron: ' }}{{ $seoArticle->source_name }}</span></div>@endif
 </div></div>
-<div class="newspaper-ribbon"><div class="newspaper-engagement" data-engagement="{{ $seoArticle->id }}">
+<div class="newspaper-ribbon" id="article-heart">
+@if(session('article_heart_status'))
+<p role="status">{{ session('article_heart_status')==='given'?($en?'Heart given':'Hartje gegeven'):($en?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') }}</p>
+@endif<div class="newspaper-engagement" data-engagement="{{ $seoArticle->id }}">
 <button type="button" class="like-button newspaper-like" data-newspaper-like data-like="{{ $seoArticle->id }}" aria-pressed="{{ $isLiked?'true':'false' }}" aria-label="{{ $isLiked?($en?'Remove heart':'Hartje verwijderen'):($en?'Give a heart':'Geef een hartje') }}"><span class="newspaper-like-inner"><span class="newspaper-heart" aria-hidden="true">{{ $isLiked?'♥':'♡' }}</span><span>{{ $isLiked?($en?'Heart given':'Hartje gegeven'):($en?'Give a heart':'Geef een hartje') }}</span><span class="newspaper-number">{{ number_format((int)$seoArticle->likes_count,0,$en?'.':',',$en?',':'.') }}</span></span></button>
 <span class="newspaper-views"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-read-count aria-live="polite"><span class="newspaper-number">{{ number_format((int)$seoArticle->views_count,0,$en?'.':',',$en?',':'.') }}</span><span>{{ $en?'reads':'keer gelezen' }}</span></span></span>
 </div><button type="button" class="share-story newspaper-share-toggle" data-share="{{ $seoArticle->id }}" aria-controls="shareOptions" aria-expanded="false">{{ $en?'Share this bright spot':'Deel dit lichtpuntje' }}</button></div>

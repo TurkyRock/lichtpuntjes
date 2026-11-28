@@ -2,7 +2,7 @@
 namespace App\Services;
 use App\Models\Article;
 class NewsCategoryBalance {
- public const CATEGORIES=['nature','energy','people','science','media','sport'];
+ public const CATEGORIES=['nature','energy','people','science','media','sport','games'];
  public function counts(bool $includeReady=false):array {
   $statuses=$includeReady?['published','news_ready','pending','error']:['published'];
   $totals=Article::where('origin','news')->whereNull('hidden_at')->whereIn('status',$statuses)->select('category')->selectRaw('count(*) as total')->groupBy('category')->pluck('total','category');

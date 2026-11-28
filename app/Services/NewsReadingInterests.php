@@ -31,7 +31,7 @@ class NewsReadingInterests
                 return;
             }
             // Broad editorial categories only. No moments, comments, self-written stories or inferred health/religion.
-            if ($article->origin !== 'news' || !in_array($article->category, ['nature','science','energy','sport','media','people'], true)) return;
+            if ($article->origin !== 'news' || !in_array($article->category, NewsCategoryBalance::CATEGORIES, true)) return;
             DB::table('user_news_signals')->insertOrIgnore([
                 'user_id'=>$current->id, 'article_id'=>$article->id, 'kind'=>$kind,
                 'category'=>$article->category, 'created_at'=>now(),

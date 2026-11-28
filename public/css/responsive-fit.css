@@ -1,0 +1,28 @@
+/* Let text and form controls shrink inside shared paper layouts. */
+:where(main, .article-content, .account-content) {
+    overflow-wrap: anywhere;
+}
+:where(main, .article-content, .account-content) :is(
+    .panel, .cardbody, .row > *, fieldset, input, select, textarea
+) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+:where(main, .article-content, .account-content) :is(button, .button, summary) {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+}
+:where(main, .article-content, .account-content) :is(.panel, .cardbody, .row) :is(button, .button) {
+    white-space: normal;
+}
+:where(main, .article-content, .account-content) :is(pre, .table-scroll, .admin-table-scroll) {
+    max-inline-size: 100%;
+    overflow-x: auto;
+}
+@media (max-width: 480px) {
+    .site-header .site-nav { flex-wrap: wrap; }
+    .site-header .site-brand { min-inline-size: 0; }
+    .site-header .site-links .site-text { white-space: normal; }
+    .account-content .panel, .admin-content .panel { padding-inline: clamp(12px, 4vw, 20px); }
+    .moment-consent > span { min-inline-size: 0; }
+}

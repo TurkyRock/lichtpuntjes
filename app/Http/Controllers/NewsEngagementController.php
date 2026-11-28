@@ -19,7 +19,7 @@ class NewsEngagementController extends Controller {
     public function index(Request $request) {
         $input=$request->validate([
             'page'=>'sometimes|integer|min:1|max:1000000',
-            'category'=>'sometimes|in:all,community,media,sport,energy,nature,science,people',
+            'category'=>'sometimes|in:'.implode(',',array_keys(\App\Support\StorySeo::CATEGORIES)),
             'q'=>'sometimes|nullable|string|max:200','lang'=>'sometimes|in:nl,en',
             'view'=>'sometimes|in:all,for-you,nearby','sort'=>'sometimes|in:newest,reads,likes','archive'=>'sometimes|boolean',
         ]);
@@ -114,7 +114,14 @@ class NewsEngagementController extends Controller {
         abort_unless(Article::visible()->whereKey($article->id)->exists(),404);
         $desired=(bool)$request->validate(['liked'=>'required|boolean'])['liked'];
         abort_unless($request->user(),401);abort_if($request->user()->is_suspended,403);abort_unless($request->user()->community_accepted_at,403,'Bevestig de huisregels in je profiel.');
-        $userId=$request->user()->id;
+        return response()->json($this->setHeart($request->user(), $article, $desired))->header('Cache-Control','private, no-store');
+    }
+
+    public function setHeart(\App\Models\User $user, Article $article, bool $desired): array
+    {
+        abort_if($user->is_suspended, 403);
+        abort_unless($user->community_accepted_at, 403);
+        $userId=$user->id;
         $stats=DB::transaction(function()use($article,$userId,$desired){
             $user=\App\Models\User::whereKey($userId)->lockForUpdate()->firstOrFail();abort_if($user->is_suspended,403);
             $a=Article::whereKey($article->id)->visible()->lockForUpdate()->firstOrFail();
@@ -133,6 +140,6 @@ class NewsEngagementController extends Controller {
             app(\App\Services\NewsReadingInterests::class)->record($user,$a,'like',$desired);
             return ['likes_count'=>(int)$a->likes_count,'liked'=>$desired,'awarded'=>$awarded,'points_awarded'=>$awarded?1:0];
         });
-        return response()->json($stats)->header('Cache-Control','private, no-store');
+        return $stats;
     }
 }

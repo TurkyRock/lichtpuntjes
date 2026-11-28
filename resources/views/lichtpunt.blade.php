@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/css/home-filters.css?v={{ filemtime(public_path('css/home-filters.css')) }}">
 <link rel="stylesheet" href="/css/home-highlight-paper.css?v={{ filemtime(public_path('css/home-highlight-paper.css')) }}">
 <link rel="stylesheet" href="/css/paper-theme.css?v={{ filemtime(public_path('css/paper-theme.css')) }}"><link rel="stylesheet" href="/css/home-green-board.css?v={{ filemtime(public_path('css/home-green-board.css')) }}">
-<link rel="stylesheet" href="/css/site-frame.css?v={{ filemtime(public_path('css/site-frame.css')) }}"><link rel="stylesheet" href="/css/home-mobile.css?v={{ filemtime(public_path('css/home-mobile.css')) }}"><link rel="stylesheet" href="/css/privacy-controls.css?v={{ filemtime(public_path('css/privacy-controls.css')) }}"><link rel="stylesheet" href="/css/seo-updates.css?v={{ filemtime(public_path('css/seo-updates.css')) }}"></head><body class="{{ isset($seoArticle)?'seo-detail':'home-unified' }}">
+<link rel="stylesheet" href="/css/site-frame.css?v={{ filemtime(public_path('css/site-frame.css')) }}"><link rel="stylesheet" href="/css/home-mobile.css?v={{ filemtime(public_path('css/home-mobile.css')) }}"><link rel="stylesheet" href="/css/privacy-controls.css?v={{ filemtime(public_path('css/privacy-controls.css')) }}"><link rel="stylesheet" href="/css/seo-updates.css?v={{ filemtime(public_path('css/seo-updates.css')) }}"><link rel="stylesheet" href="/css/responsive-fit.css?v={{ filemtime(public_path('css/responsive-fit.css')) }}"></head><body class="{{ isset($seoArticle)?'seo-detail':'home-unified' }}">
 @include('shared.header', ['home' => !isset($seoArticle)])
 
 <main class="shell">@isset($seoArticle)<section class="article-page"><div class="article-content" id="article">@include('seo.article')</div>@include('seo.article-context')</section>@endisset @if(!isset($seoArticle))<div class="home-paper-board">@endif<section class="daily-welcome hero paper-welcome" data-welcome-version="compact-20261017"><div class="welcome-paper">
@@ -44,7 +44,7 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 const signedIn=@json(auth()->check());
 let newsView=@json(($feed['nearby']??false)?'nearby':(request('view')==='all'?'all':(($feed['personalized']??false)?'for-you':'all')));
-const threadState={},commentDrafts={},replyTargets={};let commentSending=false,shareSending=false,deepLinkOpened=false,shareMenuId=null;
+const threadState={},commentDrafts={},replyTargets={};let commentSending=false,shareSending=false,shareMenuId=null;
 
 const ui={nl:{badgeSmile:'Glimlachstarter',badgeSmilePoints:'5 lichtpuntjes',badgeSun:'Zonnestraal',badgeSunPoints:'15 lichtpuntjes',badgeLegend:'Lichtpuntlegende',badgeLegendPoints:'150 lichtpuntjes',earnTitle:'Verdien lichtpuntjes!',earnBody:'Lees goed nieuws, deel een verhaal en laat een vriendelijke reactie achter. Zo verzamel je lichtpuntjes en speel je nieuwe badges vrij. Met een gratis account zie je je voortgang en je reacties.',earnJoin:'Maak gratis een account',earnProfile:'Bekijk mijn lichtpuntjes',filterTitle:'Waar word jij blij van?',siteShare:'Delen',topicLabel:'Onderwerp',sortLabel:'Sorteer op',login:'Inloggen',join:'Registreren',about:'Mijn verhaal',headline:"Don't worry,<br><em>Be Happy!</em>",intro:'Jouw dagelijkse portie positiviteit.<br>Start je dag of neem een pauze met positief nieuws, even weg van alle ellende in de wereld.',lightLine:'Maak het leven licht 😉',startLink:'Als startpagina',stories:'Jouw dagelijkse dosis positiviteit',sub:'Grote ontdekkingen. Kleine lichtpuntjes. Ruimte voor hoop.',missiontag:'Waarom Jouw Lichtpuntjes?',missiontitle:'Een andere blik.<br>Dezelfde wereld.',footer:'Goed nieuws, helder verteld. • Nederlands & English',prototype:'Wereldwijd nieuws, zorgvuldig geselecteerd',search:'Zoek een lichtpuntje…',read:'Lees de samenvatting →',source:'Lees verder bij de bron ↗',people:'Mens & maatschappij',sport:'Sport',media:'Media',community:'Zelfgeschreven',all:'Alle lichtpuntjes',nature:'Natuur',energy:'Duurzaamheid',science:'Wetenschap',archive:'Archief',original:'Het volledige verhaal',external:'Opent in een nieuw tabblad · Bron kan een andere taal gebruiken',empty:'Hier zijn nog geen lichtpuntjes. Bekijk een andere categorie of kom later terug.',close:'Sluiten'},en:{badgeSmile:'Smile starter',badgeSmilePoints:'5 bright points',badgeSun:'Sunbeam',badgeSunPoints:'15 bright points',badgeLegend:'Bright point legend',badgeLegendPoints:'150 bright points',earnTitle:'Earn bright points!',earnBody:'Read good news, share a story and leave a friendly comment. Collect bright points and unlock new badges. With a free account, you can see your progress and your comments.',earnJoin:'Create a free account',earnProfile:'View my bright points',filterTitle:'What makes you smile?',siteShare:'Share',topicLabel:'Topic',sortLabel:'Sort by',login:'Log in',join:'Register',about:'My story',headline:"Don't worry,<br><em>Be Happy!</em>",intro:'Your daily dose of positivity.<br>Start your day or take a break with good news, a little breathing room from all the gloom in the world.',lightLine:'Keep life light 😉',startLink:'Set as homepage',stories:'Your daily dose of positivity',sub:'Big discoveries. Small bright spots. Room for hope.',missiontag:'Why Jouw Lichtpuntjes?',missiontitle:'A different perspective.<br>The same world.',footer:'Good news, clearly told. • Nederlands & English',prototype:'Worldwide news, carefully selected',search:'Find a bright spot…',read:'Read the summary →',source:'Continue at the source ↗',people:'People & community',sport:'Sport',media:'Media',community:'Community stories',all:'All bright spots',nature:'Nature',energy:'Sustainability',science:'Science',archive:'Archive',original:'The full story',external:'Opens in a new tab · Source may use a different language',empty:'There are no bright spots here yet. Browse another category or come back later.',close:'Close'}};
 document.querySelector('.mobile-about-toggle')?.addEventListener('click',event=>{const button=event.currentTarget,expanded=button.getAttribute('aria-expanded')!=='true';button.setAttribute('aria-expanded',String(expanded));document.body.classList.toggle('mobile-about-open',expanded);if(expanded)document.getElementById('about')?.scrollIntoView({block:'start'});});
@@ -52,7 +52,7 @@ document.querySelector('.mobile-about-toggle')?.addEventListener('click',event=>
 const seoCatalog=@json($seoCatalog);
 const initialFeed=@json($feed);const detailRelated=@json($seoRelated ?? []);const detailStory=@json($seoStory ?? null);const isDetail=detailStory!==null;const detailBreadcrumb=isDetail?(document.querySelector('.story-breadcrumb')?.outerHTML||''):'';
 @php($initialSort = in_array(request('sort'), ['reads','likes'], true) ? request('sort') : 'newest')
-let sort=@json($initialSort),openedStory=detailStory,rankDirty=false,actionMessage='';const pendingLikes=new Set();const mobileHomeMedia=matchMedia('(max-width:1023px)');let mobileHomeLimit=3;const compactHome=()=>!isDetail&&mobileHomeMedia.matches;mobileHomeMedia.addEventListener('change',()=>render());let data=initialFeed.articles;let feedState="ready";let currentPage=initialFeed.pagination.current_page;let pagination=initialFeed.pagination;let feedController=null;let feedVersion=0;let feedMinHeight=null;
+let sort=@json($initialSort),openedStory=detailStory,rankDirty=false,actionMessage=@json(session('article_heart_status')==='given' ? ($locale==='en'?'Heart given':'Hartje gegeven') : (session('article_heart_status')==='rules' ? ($locale==='en'?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') : ''));const pendingLikes=new Set();const mobileHomeMedia=matchMedia('(max-width:1023px)');let mobileHomeLimit=3;const compactHome=()=>!isDetail&&mobileHomeMedia.matches;mobileHomeMedia.addEventListener('change',()=>render());let data=initialFeed.articles;let feedState="ready";let currentPage=initialFeed.pagination.current_page;let pagination=initialFeed.pagination;let feedController=null;let feedVersion=0;let feedMinHeight=null;
 let lang=@json($locale),category=@json($category),opened=detailStory?detailStory.id:null;const $=id=>document.getElementById(id);const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function homePath(cat='all',page=1,language=lang){let path=language==='en'?'/en':'/';if(cat!=='all')path=language==='en'?'/en/topics/'+cat:'/nl/onderwerp/'+cat;const params=new URLSearchParams();if(page>1)params.set('page',String(page));if(sort!=='newest')params.set('sort',sort);if(signedIn)params.set('view',newsView);return path+(params.size?'?'+params:'')}
@@ -67,7 +67,7 @@ function hideBrokenPhoto(e){if(e.target.matches && e.target.matches('[data-artic
 document.addEventListener('error',hideBrokenPhoto,true);
 function date(d){if(!d)return lang==='nl'?'Datum onbekend':'Date unavailable';return new Intl.DateTimeFormat(lang==='nl'?'nl-NL':'en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'))}
 function render(){document.querySelectorAll('[data-nav-nl]').forEach(el=>el.textContent=el.getAttribute('data-nav-'+lang));
- document.querySelectorAll('[data-badge-name]').forEach(el=>el.textContent=el.getAttribute('data-badge-name-'+lang));document.querySelectorAll('[data-badge-points]').forEach(el=>el.textContent=el.getAttribute('data-badge-points')+(lang==='nl'?' lichtpuntjes':' bright points'));document.querySelectorAll("[data-account-link]").forEach(a=>{a.href=a.getAttribute("href").split("?")[0]+"?lang="+lang});renderStart();renderSortTabs();if($('siteShareDialog').open)renderSiteShare();const t=ui[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=t[el.dataset.i]);$('headline').innerHTML=category==='all'||isDetail?t.headline:esc(seoCatalog[lang][category].heading);document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));$('close').setAttribute('aria-label',t.close);$('filters').setAttribute('aria-label',lang==='nl'?'Categorieën':'Categories');$('filters').innerHTML=(compactHome()?['all','community','nature','energy','people','science','media','sport']:['all','community','media','sport','energy','nature','science','people']).map(c=>categoryLineLink(c,t)).join('');keepSelectedCategoryVisible();renderCards();if(opened)renderArticle()}
+ document.querySelectorAll('[data-badge-name]').forEach(el=>el.textContent=el.getAttribute('data-badge-name-'+lang));document.querySelectorAll('[data-badge-points]').forEach(el=>el.textContent=el.getAttribute('data-badge-points')+(lang==='nl'?' lichtpuntjes':' bright points'));document.querySelectorAll("[data-account-link]").forEach(a=>{a.href=a.getAttribute("href").split("?")[0]+"?lang="+lang});renderStart();renderSortTabs();if($('siteShareDialog').open)renderSiteShare();const t=ui[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=t[el.dataset.i]);$('headline').innerHTML=category==='all'||isDetail?t.headline:esc(seoCatalog[lang][category].heading);document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));$('close').setAttribute('aria-label',t.close);$('filters').setAttribute('aria-label',lang==='nl'?'Categorieën':'Categories');$('filters').innerHTML=(compactHome()?['all','community','nature','energy','people','science','media','sport','games']:['all','community','media','sport','energy','nature','science','people','games']).map(c=>categoryLineLink(c,t)).join('');keepSelectedCategoryVisible();renderCards();if(opened)renderArticle()}
 function momentHomeMarkup(){return category==='all'&&currentPage===1?(($('momentHomeTemplate')?.innerHTML||'')+($('homepagePromptsTemplate')?.innerHTML||'')):''}
 function renderCards(){const t=ui[lang],compact=compactHome(),shown=data;document.body.classList.remove('mobile-home-has-more');renderPagination();if(feedState!=='ready'){$('afterFeedFeatures').innerHTML='';const message=feedState==='error'?(lang==='nl'?'Het nieuws kon niet worden geladen. Probeer het later opnieuw.':'News could not be loaded. Please try again later.'):(lang==='nl'?'Lichtpuntjes worden geladen…':'Loading bright spots…');$('grid').innerHTML='<div class="empty" role="status">'+message+(feedState==='error'?'<button class="feed-retry" data-retry>'+(lang==='nl'?'Opnieuw proberen':'Try again')+'</button>':'')+'</div>';$('count').textContent='';return}if(data.length===0&&newsView==='nearby'){$('afterFeedFeatures').innerHTML='';$('grid').innerHTML='<p class="empty">'+(lang==='nl'?'Er zijn nog geen lichtpuntjes met deze plaats of regio als label. Bekijk ook ‘Alle lichtpuntjes’.':'No bright spots are tagged with this town or region yet. Try “All bright spots” too.')+'</p>';$('count').textContent='';return}if(data.length===0){$('afterFeedFeatures').innerHTML='';$('grid').innerHTML='<p class="empty">'+(category!=='all'?t.empty:(lang==='nl'?'De eerste lichtpuntjes worden voorbereid. Er zijn nog geen berichten gepubliceerd.':'The first bright spots are being prepared. No stories have been published yet.'))+'</p>';$('count').textContent='';return}$('grid').innerHTML=shown.map((d,index)=>'<article class="card" data-read="'+d.id+'"><div class="picture">'+photoMarkup(d,false)+'<span class="category">'+t[d.cat]+'</span></div>'+(d.photo?.generated?'':photoCredit(d))+'<div class="cardbody"><div class="card-metadata"><p class="meta">'+(d.origin==='community'?(lang==='nl'?'Community · ':'Community · '):'')+esc(d.source)+(d.local?' · '+(lang==='nl'?'Uit jouw buurt':'Nearby'):'')+' · '+date(d.date)+'</p>'+aiImageLabel(d)+'</div><h3><a class="card-title" href="'+esc(storyPath(d))+'" aria-haspopup="dialog" aria-controls="reader">'+esc(d[lang].title)+'</a></h3><a class="mobile-card-read card-title" href="'+esc(storyPath(d))+'" aria-haspopup="dialog" aria-controls="reader">'+(lang==='nl'?'Lees dit lichtpuntje →':'Read this bright spot →')+'</a><p class="teaser">'+esc(d[lang].teaser)+'</p><div class="card-actions">'+engagementMarkup(d)+'</div></div></article>').join('')||'<p class="empty">'+t.empty+'</p>';$('afterFeedFeatures').innerHTML=momentHomeMarkup();$('count').textContent=pagination.total?(lang==='nl'?'Berichten '+pagination.from+'–'+pagination.to+' van '+pagination.total:pagination.from+'–'+pagination.to+' of '+pagination.total+' stories'):''}
 @include('article.newspaper-script')
@@ -75,14 +75,14 @@ function renderCards(){const t=ui[lang],compact=compactHome(),shown=data;documen
 function brightTitleWord(en){return '<span class="lp-title-word">l<span class="lp-title-i">i<span class="lp-title-rays" aria-hidden="true"></span></span>'+(en?'ghter':'chter')+'</span>';}
 Object.assign(ui.nl,{shareLightspot:'Deel een lichtpuntje',headline:'Maak het leven een stukje '+brightTitleWord(false),intro:'Hier vind je alleen maar goed nieuws en positiviteit.',earnJoin:'Registreren',earnProfile:'Mijn lichtpuntjes'});
 Object.assign(ui.en,{shareLightspot:'Share a bright spot',headline:'Make life a little '+brightTitleWord(true),intro:'Here you’ll find only good news and positivity.',earnJoin:'Register',earnProfile:'My bright points'});
-document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{window.location.assign(homePath(category, currentPage, b.dataset.lang))}));$('filters').addEventListener('click',e=>{
+$('filters').addEventListener('click',e=>{
  const link=e.target.closest('a[data-cat]');
  if(!link||isDetail||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||link.target==='_blank')return;
  const next=link.dataset.cat;if(!Object.prototype.hasOwnProperty.call(ui[lang],next))return;
  e.preventDefault();if(next===category)return;
  category=next;currentPage=1;rankDirty=false;updateFeedNavigation();loadFeed();
-});$('grid').addEventListener('click',e=>{const more=e.target.closest('[data-mobile-more]');if(more){mobileHomeLimit+=3;renderCards();const added=$('grid').querySelectorAll(':scope > .card')[mobileHomeLimit-3];if(added){const link=added.querySelector('.card-title');link?.focus({preventScroll:true});}return;}if(e.target.closest('.moment-home-grid'))return;const like=e.target.closest('[data-like]');if(like){setLike(like.dataset.like);return}if(e.target.closest('[data-retry]')){loadFeed();return}const titleLink=e.target.closest('a.card-title');if(titleLink){if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0)return;e.preventDefault()}else if(e.target.closest('a,summary,details'))return;const b=e.target.closest('[data-read]');if(b){opened=b.dataset.read;openedStory=data.find(d=>d.id===opened);renderArticle();$('reader').showModal();recordRead(opened);loadComments(opened)}});$('close').addEventListener('click',()=>$('reader').close());$('reader').addEventListener('close',()=>{opened=null;openedStory=null;rankDirty=false;});$('reader').addEventListener('click',e=>{if(e.target===$('reader')){const r=$('reader').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('reader').close()}});render();
-function homeFilterIcon(key){return '<svg class="filter-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="/images/home-filter-icons.svg#'+key+'"/></svg>';}
+});$('grid').addEventListener('click',e=>{const more=e.target.closest('[data-mobile-more]');if(more){mobileHomeLimit+=3;renderCards();const added=$('grid').querySelectorAll(':scope > .card')[mobileHomeLimit-3];if(added){const link=added.querySelector('.card-title');link?.focus({preventScroll:true});}return;}if(e.target.closest('.moment-home-grid'))return;const like=e.target.closest('[data-like]');if(like){setLike(like.dataset.like);return}if(e.target.closest('[data-retry]')){loadFeed();return}if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.target.closest('a,summary,details,button'))return;const link=e.target.closest('[data-read]')?.querySelector('a.card-title');if(link)window.location.assign(link.href);});$('close').addEventListener('click',()=>$('reader').close());$('reader').addEventListener('close',()=>{opened=null;openedStory=null;rankDirty=false;});$('reader').addEventListener('click',e=>{if(e.target===$('reader')){const r=$('reader').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('reader').close()}});render();
+function homeFilterIcon(key){return '<svg class="filter-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="/images/home-filter-icons.svg?v=2#'+key+'"/></svg>';}
 function categoryLineLink(c,t){
  const selected=category===c;
  const label=compactHome()?(c==='all'?(lang==='nl'?'Alles':'All'):c==='community'?(lang==='nl'?'Zelf geschreven':'Community'):t[c]):t[c];
@@ -123,7 +123,7 @@ function updateFeedMetadata(){
 }
 window.addEventListener('popstate',()=>{
  if(isDetail)return;
- const match=location.pathname.match(/^\/(nl\/onderwerp|en\/topics)\/(community|media|sport|energy|nature|science|people)\/?$/);
+ const match=location.pathname.match(/^\/(nl\/onderwerp|en\/topics)\/(community|media|sport|energy|nature|science|people|games)\/?$/);
  if(!match&&!['/','/en','/en/'].includes(location.pathname))return;
  const nextLang=match?(match[1]==='en/topics'?'en':'nl'):(location.pathname.startsWith('/en')?'en':'nl');
  if(nextLang!==lang){location.reload();return;}
@@ -160,7 +160,19 @@ async function recordRead(id){
     try{updateStats(id,await postEngagement(id,'read'));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}catch(e){} // Lezen blijft mogelijk bij een tellerfout.
 }
 async function setLike(id){
-    if(!signedIn){window.location.href='/inloggen?lang='+lang;return;}
+    if(!signedIn){
+        const form=document.createElement('form');
+        form.method='post';
+        form.action='/news/'+encodeURIComponent(id)+'/heart-login?lang='+lang;
+        const token=document.createElement('input');
+        token.type='hidden';
+        token.name='_token';
+        token.value=document.querySelector('meta[name="csrf-token"]').content;
+        form.append(token);
+        document.body.append(form);
+        form.submit();
+        return;
+    }
     const d=data.find(d=>d.id===id)||openedStory;
     if(!d||d.id!==id||pendingLikes.has(id))return;
     pendingLikes.add(id);actionMessage='';$('actionNotice').textContent='';const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent='';paintEngagement(id);
@@ -212,8 +224,8 @@ async function loadFeed(){
         const payload=await response.json();if(version!==feedVersion)return;
         const m=payload.pagination;
         if(!Array.isArray(payload.articles)||!m||!Number.isInteger(m.current_page)||!Number.isInteger(m.last_page)||!Number.isInteger(m.total)||m.current_page<1||m.last_page<1||m.total<0||m.per_page!==9)throw new Error('Invalid feed');
-        data=payload.articles.filter(d=>{try{const u=new URL(d.url);return ['http:','https:'].includes(u.protocol)&&['community','media','nature','energy','science','people','sport'].includes(d.cat)&&typeof d.source==='string'&&typeof d.id==='string'&&['nl','en'].every(l=>d[l]&&typeof d[l].title==='string'&&typeof d[l].teaser==='string'&&Array.isArray(d[l].body)&&d[l].body.every(p=>typeof p==='string'))}catch(e){return false}});
-        pagination=m;currentPage=m.current_page;feedState='ready';renderPosition={x:scrollX,y:scrollY};renderCards();updateFeedNavigation('replace');openSharedStory();
+        data=payload.articles.filter(d=>{try{const u=new URL(d.url);return ['http:','https:'].includes(u.protocol)&&['community','media','nature','energy','science','people','sport','games'].includes(d.cat)&&typeof d.source==='string'&&typeof d.id==='string'&&['nl','en'].every(l=>d[l]&&typeof d[l].title==='string'&&typeof d[l].teaser==='string'&&Array.isArray(d[l].body)&&d[l].body.every(p=>typeof p==='string'))}catch(e){return false}});
+        pagination=m;currentPage=m.current_page;feedState='ready';renderPosition={x:scrollX,y:scrollY};renderCards();updateFeedNavigation('replace');
     }catch(e){if(e.name==='AbortError'||version!==feedVersion)return;feedState='error';renderPosition={x:scrollX,y:scrollY};renderCards()}
     finally{
         if(version===feedVersion){
@@ -401,18 +413,18 @@ async function handleShareClick(e){
 }
 $('article').addEventListener('click',handleShareClick);
 $('siteShareBody').addEventListener('click',handleShareClick);
-document.addEventListener('click',async e=>{
- if(e.target.closest('details,summary,.ai-image-label'))return;
- const target=e.target.closest('[data-feature-story],[data-feature-card]');const link=target?(target.matches('[data-feature-story]')?target:target.querySelector('[data-feature-story]')):null;if(!link||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0)return;
- e.preventDefault();const id=link.dataset.featureStory;
- try{const response=await fetch('/news/'+encodeURIComponent(id)+'/story',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('Unavailable');const d=await response.json();if(typeof d.id!=='string')throw Error('Invalid');opened=d.id;openedStory=d;renderArticle();if(!$('reader').open)$('reader').showModal();recordRead(d.id);loadComments(d.id);}
- catch(error){window.location.assign(link.href);}
+document.addEventListener('click',e=>{
+ if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ const back=e.target.closest('[data-story-back]');
+ if(back&&history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){
+  e.preventDefault();
+  history.back();
+  return;
+ }
+ if(e.target.closest('a,button,details,summary,.ai-image-label'))return;
+ const link=e.target.closest('[data-feature-card]')?.querySelector('a[data-feature-story]');
+ if(link)window.location.assign(link.href);
 });
-async function openSharedStory(){
- if(deepLinkOpened)return;deepLinkOpened=true;const id=new URLSearchParams(window.location.search).get('story');if(!id||!/^\d+$/.test(id))return;
- try{const r=await fetch('/news/'+id+'/story',{headers:{Accept:'application/json'}});if(!r.ok)return;const d=await r.json();if(typeof d.id!=='string')return;opened=id;openedStory=d;renderArticle();if(!$('startDialog').open)$('reader').showModal();recordRead(id);loadComments(id);}catch(e){}
-}
-
 if(isDetail){recordRead(detailStory.id);loadComments(detailStory.id);}
 
 function lightspotReportMarkup(id){return '<p class="newspaper-report"><a href="/melden/article/'+encodeURIComponent(id)+'?lang='+lang+'">'+(lang==='nl'?'Bijdrage melden':'Report contribution')+'</a></p>';}

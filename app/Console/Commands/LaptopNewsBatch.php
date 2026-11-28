@@ -56,7 +56,7 @@ class LaptopNewsBatch extends Command {
     if($this->state){File::ensureDirectoryExists(dirname($this->path).'/completed');File::replace(dirname($this->path).'/completed/laptop-batch-'.bin2hex(random_bytes(8)).'.json',json_encode($this->state,JSON_THROW_ON_ERROR));}
     $this->state=['version'=>1,'target'=>(int)$raw,'started_at'=>now()->toIso8601String(),'selected'=>[],'cursors'=>[],'exhausted'=>[],'visits'=>[],'finished'=>false,'retry_at'=>null];$this->save();
    }elseif(!$this->option('resume')&&$this->state['target']!==(int)$raw){$this->error('De open ronde heeft een ander doel. Gebruik --resume.');return self::FAILURE;}
-   $this->info('Eenmalige ronde: '.$this->state['target'].' per categorie, '.($this->state['target']*6).' in totaal. Bestaande publicaties blijven behouden.');
+   $this->info('Eenmalige ronde: '.$this->state['target'].' per categorie, '.($this->state['target']*count(NewsCategoryBalance::CATEGORIES)).' in totaal. Bestaande publicaties blijven behouden.');
    if($this->state['retry_at']&&\Carbon\CarbonImmutable::parse($this->state['retry_at'])->isFuture()){$this->warn('Wacht op het volgende AI-/bronmoment.');$this->report();return self::SUCCESS;}
    $this->state['retry_at']=null;$this->deadline=microtime(true)+max(10,min(120,(int)config('laptop-images.news_batch_seconds',75)));
    $steps=max(1,min(100,(int)config('laptop-images.news_batch_steps',12)));$seen=[];$assessed=false;

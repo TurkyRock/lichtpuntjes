@@ -62,3 +62,29 @@
 }
 @media(min-width:768px) and (max-width:850px){.site-header.site-content-aligned .site-brand{font-size:17px;gap:3px}.site-header.site-content-aligned .site-sun{width:20px}.site-header.site-content-aligned .site-tools{gap:3px}.site-header.site-content-aligned .site-language a,.site-header.site-content-aligned .site-language button{font-size:11px;padding-inline:4px}.site-header.site-content-aligned .site-weather{width:34px;height:36px}}
 @media(min-width:1151px){.site-header.site-content-aligned .site-nav{gap:8px}.site-header.site-content-aligned .site-links{gap:5px}}
+
+.site-header .site-account { position: relative; }
+.site-header .site-account summary { list-style: none; }
+.site-header .site-account summary::-webkit-details-marker { display: none; }
+.site-header .site-account summary::after { content: "▾"; }
+.site-header .site-account-menu {
+    position: absolute;
+    z-index: 2;
+    inset-inline-end: 0;
+    min-width: 11rem;
+    padding: 6px;
+    background: #fffef9;
+    border: 1px solid #dce3d6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px #203e3626;
+}
+.site-header .site-account-menu .site-text { justify-content: flex-start; width: 100%; }
+.site-header .site-account-menu .site-logout { border: 0; padding: 0; }
+.site-header .site-account summary:focus-visible { outline: 3px solid #a5802b; }
+.site-header .site-language a { display: inline-flex; align-items: center; min-height: 40px; }
+@media (max-width: 1023px) {
+    .home-unified .site-header .site-account-menu { position: static; box-shadow: none; }
+}
+@media (max-width: 767px) {
+    .site-header .site-account-menu { position: static; box-shadow: none; }
+}

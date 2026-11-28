@@ -218,3 +218,45 @@
   padding: 5px 8px;
   border-radius: 4px;
 }
+
+/* Keep the artwork in its original proportions and reserve width for the label. */
+.weather-page.weather-outside { background-size: 100% auto; background-position: center top; }
+.weather-outside .weather-location > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    width: 100%;
+    min-width: 0;
+}
+.weather-outside .weather-location select {
+    min-width: 0;
+    width: 100%;
+    background-color: #fff9e9;
+    color: #244e38;
+    border-color: #8c9e82;
+}
+.weather-outside .weather-location button[type="submit"] {
+    width: auto;
+    min-width: 64px;
+    padding-inline: 12px;
+    background: #315747 url('/images/button-paper-grain.svg');
+    border-color: #315747;
+    color: #fffef8;
+    white-space: nowrap;
+}
+.weather-outside .weather-location button[type="submit"]::before { content: none; }
+.weather-outside .weather-outfit-illustration { height: auto; object-fit: contain; }
+.weather-outside .weather-walk-photo img { object-fit: cover; }
+.weather-outside .weather-today-copy,
+.weather-outside .weather-daily-advice > section,
+.weather-outside .weather-daypart { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+    .weather-page.weather-outside { background-size: max(560px, 100%) auto; background-position: right top; }
+    .weather-outside .weather-location { max-width: 100%; }
+    .weather-outside .weather-heading > div { padding-right: clamp(15px, 12vw, 86px); }
+    .weather-outside .weather-clothesline::before { inset-inline: 0; }
+}
+@media (max-width: 370px) {
+    .weather-outside .weather-outfit-heading { grid-template-columns: minmax(0, 1fr) 72px; }
+    .weather-outside .weather-daypart { padding-inline: 3px; }
+}

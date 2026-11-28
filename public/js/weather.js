@@ -84,6 +84,10 @@
         const levelLabel = level === null ? text('Zonverwachting nog niet beschikbaar', 'Sunshine forecast not yet available') : labels[level];
         write('weatherLevel', levelLabel);
         write('weatherMax', temperature(day.max));
+        write('weatherSun', duration(day.sun));
+        write('weatherCurrent', index === 0
+            ? text('Nu ', 'Now ') + temperature(forecast.current?.temperature)
+            : text('Min. ', 'Min. ') + temperature(day.min));
         ['10:00','14:00','20:00'].forEach((time, i) => {
             const hour = day.hours.find(item => item.time === time);
             const partIcon = page.querySelector('#weatherPart' + i + 'Icon');

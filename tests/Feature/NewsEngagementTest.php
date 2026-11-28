@@ -37,6 +37,22 @@ class NewsEngagementTest extends TestCase {
     private function account():User {
         $u=User::create(['name'=>'Zonnetje','email'=>Str::uuid().'@example.com','password'=>'SunnyPassword123']);$u->forceFill(['email_verified_at'=>now(),'community_accepted_at'=>now()])->save();return $u;
     }
+    public function test_guest_heart_is_saved_after_login_and_returns_to_the_same_article(): void {
+        $article=$this->story();
+        $reader=$this->account();
+        $this->post('/news/'.$article->id.'/heart-login?lang=en')->assertRedirect('/inloggen?lang=en');
+        $this->get('/inloggen?lang=en')->assertSee('Log in to give this article a heart.');
+        $this->assertDatabaseMissing('user_article_likes',['article_id'=>$article->id,'user_id'=>$reader->id]);
+
+        $path=\App\Support\StorySeo::path($article,'en');
+        $this->post('/inloggen',['email'=>$reader->email,'password'=>'SunnyPassword123'])
+            ->assertRedirect($path.'#article-heart')
+            ->assertSessionMissing('pending_article_heart');
+        $this->assertDatabaseHas('user_article_likes',['article_id'=>$article->id,'user_id'=>$reader->id]);
+        $this->assertSame(1,(int)$article->fresh()->likes_count);
+        $this->get($path)->assertOk()->assertSee('Heart given');
+    }
+
     public function test_like_and_unlike_are_idempotent_and_personal(): void {
         $a=$this->story();$first=$this->account();$second=$this->account();$this->actingAs($first);
         $this->postJson('/news/'.$a->id.'/like',['liked'=>true])->assertOk()->assertJsonPath('likes_count',1);
