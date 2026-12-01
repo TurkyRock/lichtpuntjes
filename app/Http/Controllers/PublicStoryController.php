@@ -18,13 +18,14 @@ class PublicStoryController extends Controller {
   abort_unless(isset(StorySeo::CATEGORIES[$category]),404);
   app()->setLocale($locale);$request->session()->put('lichtpunt_locale',$locale);
   $request->query->set('lang',$locale);$request->query->set('category',$category);
+  $highlights=[];foreach(app(\App\Services\DailySpotlight::class)->highlights() as $item){$story=app(NewsEngagementController::class)->story($request,$item['article'])->getData(true);$highlights[]=['kind'=>$item['kind'],'story'=>$story];}
+  $request->query->set('exclude',array_column(array_column($highlights,'story'),'id'));
   $feed=app(NewsEngagementController::class)->index($request)->getData(true);
   $feed['articles']=array_map(function($story){foreach(['nl','en'] as $lang){$story[$lang]['teaser']=(string)($story[$lang]['teaser']??'');}return $story;},$feed['articles']);
   $page=$feed['pagination']['current_page'];
   if((int)$request->query('page',1)>$page)return redirect(StorySeo::home($locale,$category,$page),301);
   $seo=StorySeo::meta($locale,$category,$page);
   if($category!=='all'&&$feed['pagination']['total']===0)$seo['robots']='noindex, follow';
-  $highlights=[];foreach(app(\App\Services\DailySpotlight::class)->highlights() as $item){$story=app(NewsEngagementController::class)->story($request,$item['article'])->getData(true);$highlights[]=['kind'=>$item['kind'],'story'=>$story];}
   $momentHighlights=\App\Models\PositiveMoment::publicVisible()->with('user.profilePhoto')->withCount(['hearts'=>fn($q)=>$q->where('is_suspended',false)])->latest('id')->limit(30)->get()->unique('user_id')->take(4)->values();
   $likedMomentIds=$request->user()?\Illuminate\Support\Facades\DB::table('moment_hearts')->where('user_id',$request->user()->id)->whereIn('moment_id',$momentHighlights->pluck('id'))->pluck('moment_id')->all():[];
   $showMomentPrompt=now('Europe/Amsterdam')->hour>=19&&(!$request->user()||!\App\Models\PositiveMoment::where('user_id',$request->user()->id)->whereDate('moment_date',now('Europe/Amsterdam')->toDateString())->exists());

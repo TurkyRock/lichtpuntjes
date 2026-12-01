@@ -22,9 +22,11 @@ class NewsEngagementController extends Controller {
             'category'=>'sometimes|in:'.implode(',',array_keys(\App\Support\StorySeo::CATEGORIES)),
             'q'=>'sometimes|nullable|string|max:200','lang'=>'sometimes|in:nl,en',
             'view'=>'sometimes|in:all,for-you,nearby','sort'=>'sometimes|in:newest,reads,likes','archive'=>'sometimes|boolean',
+            'exclude'=>'sometimes|array|max:3','exclude.*'=>'required|integer|min:1',
         ]);
         $language=$input['lang']??'nl';
         $query=Article::visible();
+        $query->whereNotIn('articles.id',$input['exclude']??[]);
         if($request->boolean('archive'))$query->where('origin','news')->where('published_at','<',now()->subDays(config('retention.archive_days',90)));
         else $query->where(fn($q)=>$q->where('origin','community')->orWhere('published_at','>=',now()->subDays(config('retention.archive_days',90))));
         $category=$input['category']??'all';
@@ -82,7 +84,7 @@ class NewsEngagementController extends Controller {
             'articles'=>$items->getCollection()->map(fn($a)=>[
                 'id'=>(string)$a->id,'story_urls'=>\App\Support\StorySeo::urls($a),'cat'=>$a->origin==='community'?'community':$a->category,'date'=>$a->published_at?->format('Y-m-d'),
                 'attribution'=>$a->source_attribution,'places'=>$a->story_places??[], 'local'=>($personalized || $nearby) && (\App\Support\StoryLocation::matches($a->story_places??[],$request->user()->news_preferences??[]) || (bool)array_intersect(\App\Services\NewsFeeds\Regions::selected($request->user()),\App\Services\NewsFeeds\Regions::fromPlaces($a->story_places??[]))),
-                'origin'=>$a->origin,'source'=>$a->source_name,'url'=>$a->source_url,'nl'=>$a->nl,'en'=>$a->en,'photo'=>$a->photo,
+                'origin'=>$a->origin,'source'=>$a->source_name,'url'=>$a->source_url,'nl'=>$a->nl,'en'=>$a->en,'summary_headings'=>['nl'=>\App\Support\StorySeo::summaryHeadings($a,'nl'),'en'=>\App\Support\StorySeo::summaryHeadings($a,'en')],'photo'=>$a->photo,
                 'views_count'=>(int)$a->views_count,'likes_count'=>(int)$a->likes_count,
                 'liked'=>in_array($a->id,$liked),
             ])->values(),
@@ -108,7 +110,7 @@ class NewsEngagementController extends Controller {
     }
     public function story(Request $request,Article $article){
         abort_unless(Article::visible()->whereKey($article->id)->exists(),404);
-        return response()->json(['id'=>(string)$article->id,'story_urls'=>\App\Support\StorySeo::urls($article),'cat'=>$article->origin==='community'?'community':$article->category,'date'=>$article->published_at?->format('Y-m-d'),'attribution'=>$article->source_attribution,'places'=>$article->story_places??[],'origin'=>$article->origin,'source'=>$article->source_name,'url'=>$article->source_url,'nl'=>$article->nl,'en'=>$article->en,'photo'=>$article->photo,'views_count'=>(int)$article->views_count,'likes_count'=>(int)$article->likes_count,'liked'=>$request->user()?DB::table('user_article_likes')->where('user_id',$request->user()->id)->where('article_id',$article->id)->exists():false])->header('Cache-Control','private, no-store');
+        return response()->json(['id'=>(string)$article->id,'story_urls'=>\App\Support\StorySeo::urls($article),'cat'=>$article->origin==='community'?'community':$article->category,'date'=>$article->published_at?->format('Y-m-d'),'attribution'=>$article->source_attribution,'places'=>$article->story_places??[],'origin'=>$article->origin,'source'=>$article->source_name,'url'=>$article->source_url,'nl'=>$article->nl,'en'=>$article->en,'summary_headings'=>['nl'=>\App\Support\StorySeo::summaryHeadings($article,'nl'),'en'=>\App\Support\StorySeo::summaryHeadings($article,'en')],'photo'=>$article->photo,'views_count'=>(int)$article->views_count,'likes_count'=>(int)$article->likes_count,'liked'=>$request->user()?DB::table('user_article_likes')->where('user_id',$request->user()->id)->where('article_id',$article->id)->exists():false])->header('Cache-Control','private, no-store');
     }
     public function like(Request $request, Article $article) {
         abort_unless(Article::visible()->whereKey($article->id)->exists(),404);

@@ -205,3 +205,13 @@
 /* Keep the new shared rounded footer, rather than the former extra mobile ending. */
 @media(max-width:1023px){.home-unified .mobile-home-ending{display:none}.home-unified>.site-footer.site-footer-paper{display:block}.home-unified .mobile-daily-greeting{display:flex}.home-unified .site-menu-toggle.has-unread-lightpoints{overflow:visible}.home-unified .site-menu-toggle.has-unread-lightpoints .lightpoint-attention-count{display:block!important}.home-unified .personal-news-switch{margin:4px 0 15px}.home-unified .mobile-header-tagline{flex:1;min-width:0}}
 @media(max-width:1023px){.home-unified.daily-light-enhanced #stories .mobile-topic-control{display:block}.home-unified #stories .seo-list-intro,.home-unified .home-paper-board>.seo-editorial-links{display:none}}
+@media (max-width:1023px){
+ .home-unified .daily-return-cards{display:none}
+ .home-unified .daily-highlights .highlight-card:is(.highlight-main,.highlight-small),.home-unified #grid>.card{display:grid;grid-template-columns:24% minmax(0,1fr);align-items:center;gap:12px;padding:9px 4px;min-height:0}
+ .home-unified .daily-highlights .highlight-card .highlight-art,.home-unified #grid>.card>.picture{grid-column:1;grid-row:1;align-self:center;width:100%;height:auto;min-height:0;aspect-ratio:2/1;border-radius:6px}
+ .home-unified .daily-highlights .highlight-card .highlight-copy,.home-unified #grid>.card .cardbody{grid-column:2;grid-row:1;min-width:0;padding:0}
+ .home-unified .daily-highlights .highlight-card .highlight-copy h2,.home-unified #grid>.card .cardbody h3{display:block;overflow:visible;-webkit-line-clamp:unset;max-height:none;white-space:normal;margin:0;font:700 clamp(15px,3.8cqw,20px)/1.2 DailyLight,Georgia,serif;letter-spacing:-.15px;overflow-wrap:anywhere}
+ .home-unified .daily-highlights .highlight-copy h2 a,.home-unified #grid>.card .cardbody h3 a{overflow-wrap:anywhere;white-space:normal}
+ .home-unified .daily-highlights .highlight-main .card-metadata{position:static;max-width:none}
+ .home-unified .daily-highlights .highlight-card::after{display:none}
+}

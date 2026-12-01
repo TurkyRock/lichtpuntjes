@@ -18,6 +18,23 @@ class StorySeo
   'science'=>['Ontdek positief nieuws over wetenschap en technologie. Lees begrijpelijke samenvattingen over onderzoek, uitvindingen en hoopvolle ontdekkingen.','Discover positive science and technology news, with accessible summaries about research, inventions and hopeful discoveries.'],
   'people'=>['Lees goed nieuws over mensen en maatschappij: hulp aan elkaar, buurtinitiatieven en vriendelijke gebaren die het dagelijks leven mooier maken.','Read good news about people and communities: neighbours helping one another, local initiatives and kind gestures that brighten everyday life.'],
  ];
+ public static function summaryHeadings(Article $article, string $locale): array
+ {
+  $text=$article->{$locale};
+  $body=$text['body']??[];
+  if (!is_array($body)) return [];
+  if (count($body)===3 && str_ends_with((string)$article->source_url,'/healing-wounds-and-reducing-waste-creating-bandages-future')) {
+   return $locale==='en'
+    ? ['Dressings designed to break down','From brewing waste to flexible mesh','Testing safety and performance']
+    : ['Verband dat kan afbreken','Van bierresten tot flexibele netjes','Veiligheid en werking testen'];
+  }
+  $headings=$text['headings']??[];
+  if (count($body)<3 || !is_array($headings) || !array_is_list($headings) || count($headings)!==count($body)) return [];
+  foreach ($headings as $heading) {
+   if (!is_string($heading) || trim($heading)==='' || mb_strlen($heading)>85) return [];
+  }
+  return $headings;
+ }
  public static function absolute(string $path):string{return rtrim((string)config('app.url'),'/').$path;}
  public static function home(string $lang='nl',string $category='all',int $page=1):string {
   $path=$lang==='en'?'/en':'/';

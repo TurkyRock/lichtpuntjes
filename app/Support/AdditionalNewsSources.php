@@ -85,8 +85,52 @@ $sources['govuk']=[
     'automatic'=>true,'name'=>'GOV.UK','hosts'=>['www.gov.uk'],'paths'=>['/government/news/'],
     'landing'=>'https://www.gov.uk/api/search.json','editorial_markup'=>'govuk',
     'organisations'=>['department-for-energy-security-and-net-zero','department-for-digital-culture-media-and-sport','department-for-culture-media-and-sport'],
+    'gaming_organisation'=>'department-for-digital-culture-media-and-sport',
     'license'=>'Open Government Licence v3.0','license_url'=>'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
     'policy'=>'https://www.gov.uk/help/reuse-govuk-content','credit'=>'Contains public sector information licensed under the Open Government Licence v3.0.',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-01','author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+$sources['frontiers-computer-science']=[
+    'automatic'=>true,'name'=>'Frontiers in Computer Science','hosts'=>['www.frontiersin.org'],
+    'paths'=>['/journals/computer-science/articles/10.3389/fcomp.','/articles/10.3389/fcomp.'],
+    'feed'=>'https://www.frontiersin.org/journals/computer-science/rss','editorial_markup'=>'frontiers',
+    'policy'=>'https://www.frontiersin.org/journals/computer-science/for-authors/author-guidelines',
+    'license'=>'Per artikel','commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-01',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['gamesphere']=[
+    'automatic'=>true,'name'=>'GameSphere Magazine','hosts'=>['gamespheremagazine.com'],'paths'=>['/20'],
+    'feed'=>'https://gamespheremagazine.com/feed/','editorial_markup'=>'gamesphere',
+    'policy'=>'https://gamespheremagazine.com/content-license/',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-01',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sustainabilityPublishers = [
+    'pbl' => [
+        'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/'],
+        'feed'=>'https://www.pbl.nl/feed/topic/17/article/rss.xml',
+        'topic_feeds'=>['https://www.pbl.nl/feed/topic/1/article/rss.xml','https://www.pbl.nl/feed/article/rss.xml'],
+        'policy'=>'https://www.pbl.nl/over-het-pbl/copyright','language'=>'nl',
+    ],
+    'eea' => [
+        'name'=>'European Environment Agency','hosts'=>['www.eea.europa.eu'],'paths'=>['/en/newsroom/news/'],
+        'feed'=>'https://www.eea.europa.eu/en/newsroom/newsletter/eea-press-releases-rss-feed/rss.xml',
+        'policy'=>'https://www.eea.europa.eu/en/legal-notice',
+    ],
+    'us-doe' => [
+        'name'=>'U.S. Department of Energy','hosts'=>['www.energy.gov'],
+        'paths'=>['/articles/','/cmei/articles/','/cmei/ammto/articles/','/cmei/systems/articles/','/cmei/wind/articles/','/cmei/solar/articles/'],
+        'landing'=>'https://www.energy.gov/cmei/ammto/advanced-materials-and-manufacturing-technologies-office',
+        'policy'=>'https://www.energy.gov/web-policies',
+        'license'=>'U.S. government public domain','license_url'=>'https://www.energy.gov/web-policies',
+    ],
+];
+foreach ($sustainabilityPublishers as $key=>$publisher) {
+    $sources[$key]=$publisher+[
+        'automatic'=>true,'editorial_markup'=>$key,'language'=>'en','license'=>'CC BY 4.0',
+        'license_url'=>'https://creativecommons.org/licenses/by/4.0/','reviewed'=>'2026-12-01',
+        'commercial_reuse'=>true,'adaptations'=>true,'author_required'=>true,'no_endorsement'=>true,
+    ];
+}
 return $sources;

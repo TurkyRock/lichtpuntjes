@@ -13,6 +13,32 @@ class PublicSeoTest extends TestCase {
   $this->assertStringNotContainsString('noindex',(string)$r->headers->get('X-Robots-Tag'));
   $this->assertStringContainsString('class="article-page"',$r->getContent());
  }
+ public function test_photo_summary_actions_and_credits_are_rendered_in_reading_order():void {
+  $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 12:00:00'));
+  $url='https://projects.research-and-innovation.ec.europa.eu/en/horizon-magazine/healing-wounds-and-reducing-waste-creating-bandages-future';
+  $text='Brontekst voor de rechtencontrole.';
+  $a=$this->article(['source_url'=>$url,'source_description'=>$text,
+   'source_attribution'=>['source_key'=>'horizon','author'=>'Originele auteur','verified_item'=>true,'original_url'=>$url,
+    'original_title'=>'Original story','license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/','text_hash'=>hash('sha256',$text)],
+   'nl'=>['title'=>'Nieuw verband in ontwikkeling','teaser'=>'Een onderzoek naar verband.', 'body'=>['Eerste alinea.','Tweede alinea.','Derde alinea.']],
+  ]);
+  $this->get(StorySeo::path($a))->assertOk()->assertSeeInOrder([
+   'class="article-photo newspaper-photo"','class="newspaper-photo-label"','class="newspaper-title"',
+   '<h2>Verband dat kan afbreken</h2>','<h2>Van bierresten tot flexibele netjes</h2>',
+   '<h2>Veiligheid en werking testen</h2>','id="article-heart"','class="newspaper-credits"',
+   'Originele auteur','CC BY 4.0',
+  ],false);
+ }
+ public function test_highlights_are_excluded_from_the_homepage_and_feed_pagination():void {
+  $author=User::factory()->create();
+  $featured=$this->article(['origin'=>'community','author_id'=>$author->id]);
+  $other=$this->article(['origin'=>'community','author_id'=>$author->id,'nl'=>['title'=>'Ander lichtpuntje','teaser'=>'Een ander verhaal','body'=>['Een andere samenvatting.']]]);
+  $this->mock(\App\Services\DailySpotlight::class,fn($mock)=>$mock->shouldReceive('highlights')->andReturn([['kind'=>'daily','article'=>$featured]]));
+  $this->get('/')->assertOk()->assertSee('data-feature-card="'.$featured->id.'"',false)
+   ->assertDontSee('data-read="'.$featured->id.'"',false)->assertSee('data-read="'.$other->id.'"',false);
+  $this->getJson('/news/feed?exclude[]='.$featured->id)->assertOk()
+   ->assertJsonPath('pagination.total',1)->assertJsonPath('articles.0.id',(string)$other->id);
+ }
  public function test_language_is_determined_by_url_even_with_other_session_language():void {
   $a=$this->article();$this->withSession(['lichtpunt_locale'=>'nl'])->get(StorySeo::path($a,'en'))->assertOk()->assertSee('<html lang="en">',false)->assertSee('The story is available directly in the HTML.')->assertSee('href="'.StorySeo::path($a).'"',false);
   $this->withSession(['lichtpunt_locale'=>'en'])->get('/')->assertSee('<html lang="nl">',false);

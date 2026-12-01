@@ -45,7 +45,8 @@ class Pool
                     $regions=$source['regions']??[];
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
-                    $category=$this->category($entry['title'])??$this->category($entry['body'])??'science';
+                    $category=$key==='gamesphere'?'games':($this->category($entry['title'])??$this->category($entry['body'])??'science');
+                    if ($key==='frontiers-computer-science' && $category!=='games') continue;
                     $check['new_entries']+=DB::table('news_feed_entries')->insertOrIgnore($entry+[
                         'source_key'=>$key,'url_hash'=>hash('sha256',$entry['url']),'category'=>$category,
                         'regions'=>json_encode(array_unique($regions)),'places'=>json_encode($source['places']??[]),
@@ -62,9 +63,9 @@ class Pool
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(30))->where('status','queued')->delete();
     }
     private function category(string $text):?string {
-        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports)\b/iu',$text))return 'games';
+        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility))\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation/iu',$text))return 'nature';
-        if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|energy transition|textile waste/iu',$text))return 'energy';
+        if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/sport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
         if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';

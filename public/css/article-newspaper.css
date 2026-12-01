@@ -14,6 +14,15 @@
 @media(forced-colors:active){.newspaper-story :is(button,.button,.primary,.reply-button,.answers-toggle,.share-story){border:1px solid ButtonText;filter:none}.newspaper-story :is(button,.button,.primary,.reply-button,.answers-toggle,.share-story)::before{background:Canvas;mask:none;-webkit-mask:none}.newspaper-story .newspaper-ribbon{background:Canvas;color:CanvasText;border:1px solid CanvasText}.newspaper-story .newspaper-views{color:CanvasText}.newspaper-article{background:Canvas;border:1px solid CanvasText}}
 
 /* Source attribution next to the action, and compact comment permissions. */
+.newspaper-story .newspaper-photo{width:100%;margin:0 auto 20px;transform:none}
+.newspaper-story .newspaper-photo img{max-height:min(52vh,500px)}
+.newspaper-story .newspaper-photo-label{position:absolute;right:17px;bottom:17px}
+.newspaper-story .newspaper-photo-label .ai-image-label{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 8px;background:#fffdf5;color:#213f36;border-radius:6px}
+.newspaper-story .newspaper-copy{max-width:76ch;margin:0 auto 24px}
+.newspaper-story .newspaper-copy .newspaper-summary-label{font-size:.875rem;margin:0 0 10px;color:#536862}
+.newspaper-story .newspaper-copy :is(h2,h3){font:700 clamp(19px,2.4vw,25px)/1.2 Georgia,serif;margin:22px 0 8px}
+.newspaper-story .newspaper-credits{padding:18px 0;background:none;color:#536862}
+.newspaper-story .newspaper-credits :is(.article-source,.source-attribution,.photo-credit){margin:0 0 8px}
 .newspaper-story .sourcebox{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
 .newspaper-story .sourcebox-name{font:600 14px/1.5 system-ui,sans-serif;color:#365b50;overflow-wrap:anywhere;min-width:0}
 .newspaper-story .comment-processing-note,.newspaper-story .comment-privacy-details{font:400 13px/1.6 system-ui,sans-serif;color:#4d6557;margin:14px 0}

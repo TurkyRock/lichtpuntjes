@@ -27,10 +27,14 @@ class PublisherArticles
     {
         if (($source['editorial_markup']??null)==='govuk') {
             $links=[];
+            $searches=[[$source['gaming_organisation'],'in-person gaming',1]];
             foreach ($source['organisations'] as $organisation) {
-                $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release','order'=>'-public_timestamp','count'=>3];
-                if (str_ends_with($organisation,'-sport')) {
-                    $parameters['q']='grassroots sport';
+                $searches[]=[$organisation,str_ends_with($organisation,'-sport')?'grassroots sport':null,3];
+            }
+            foreach ($searches as [$organisation,$term,$count]) {
+                $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release','order'=>'-public_timestamp','count'=>$count];
+                if ($term) {
+                    $parameters['q']=$term;
                     unset($parameters['order']);
                 }
                 $query=http_build_query($parameters);
@@ -58,7 +62,8 @@ class PublisherArticles
             return is_array($data)?$this->rotterdamNewsLinks($data,$source):[];
         }
         $links = [];
-        foreach ($page->query('//a[@href]') as $link) {
+        $linksQuery=($source['editorial_markup']??null)==='us-doe'?'//main//a[@href]':'//a[@href]';
+        foreach ($page->query($linksQuery) as $link) {
             try {$target=(string)UriResolver::resolve(new Uri($url), new Uri($link->getAttribute('href')))->withFragment('');}
             catch (\InvalidArgumentException) {continue;}
             if ($target === $url || !$this->reader->allowed($target,$source)) continue;
@@ -94,12 +99,19 @@ class PublisherArticles
     {
         if (!$this->reader->allowed($url,$source)) return null;
         if (($source['editorial_markup']??null)==='govuk') return $this->govUkArticle($url,$source);
-        if (isset($source['journal'])) {
+        $frontiers=($source['editorial_markup']??null)==='frontiers';
+        if ($frontiers || isset($source['journal'])) {
             parse_str(parse_url($url,PHP_URL_QUERY)??'', $params);
             $doi=$params['id']??null;
-            if (!is_string($doi) || !preg_match('~^10\.1371/journal\.[a-z]+\.\d+$~D',$doi)) return null;
-            $xml='https://journals.plos.org/'.$source['journal'].'/article/file?id='.$doi.'&type=manuscript';
-            $xp=$this->document($this->reader->download($xml,$source,$doi),true);
+            if ($frontiers) {
+                if (!preg_match('~^/(?:journals/computer-science/)?articles/(10\.3389/fcomp\.\d{4}\.\d+)(?:/full)?/?$~D',parse_url($url,PHP_URL_PATH),$match)) return null;
+                $doi=$match[1];
+                $xml='https://www.frontiersin.org/journals/computer-science/articles/'.$doi.'/xml';
+            } else {
+                if (!is_string($doi) || !preg_match('~^10\.1371/journal\.[a-z]+\.\d+$~D',$doi)) return null;
+                $xml='https://journals.plos.org/'.$source['journal'].'/article/file?id='.$doi.'&type=manuscript';
+            }
+            $xp=$this->document($this->reader->download($xml,$source,$frontiers?null:$doi),true);
             $meta='/article/front/article-meta';
             if ($xp->evaluate("string($meta/article-id[@pub-id-type='doi'])")!==$doi || $xp->evaluate('string(/article/@article-type)')!=='research-article') return null;
             $license=$xp->evaluate("string($meta/permissions/license/@*[local-name()='href'])");
@@ -112,6 +124,11 @@ class PublisherArticles
             $body=$xp->evaluate("string($meta/abstract[1])");
             $date=$meta."/pub-date[@pub-type='epub'][1]";
             $published=implode('-',array_map(fn($part)=>$xp->evaluate("string($date/$part)"),['year','month','day']));
+            if ($frontiers) {
+                if ($xp->evaluate('string(/article/front/journal-meta/journal-title-group/journal-title)')!==$source['name']) return null;
+                $license=$xp->evaluate("string($meta/permissions/license/*[local-name()='license_ref'])");
+                $published=$xp->evaluate("string($meta/pub-date[@date-type='pub']/@iso-8601-date)");
+            }
         } else {
             $xp=$this->document($this->reader->download($url,$source));
             if (isset($source['editorial_markup'])) return $this->editorialArticle($xp,$url,$source);
@@ -173,6 +190,10 @@ class PublisherArticles
         $type=$source['editorial_markup'];
         $path=parse_url($url,PHP_URL_PATH);
         $scope=match($type){
+            'pbl'=>'//main[@id="main-content"][.//div[contains(@class,"node-article-full__published-date")]]',
+            'eea'=>'//main[.//h1[contains(@class,"documentFirstHeading")] and .//time[@datetime]]',
+            'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
+            'gamesphere'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
             'horizon'=>'//main//article[contains(concat(" ",normalize-space(@class)," ")," hm-article ")]',
             'cbs'=>preg_match('~^/nl-nl/nieuws/\d{4}/\d{1,2}/[^/]+$~D',$path)?'//main//article[.//h1 and .//time]':null,
             'utrecht'=>preg_match('~^/nieuws/nieuwsbericht-gemeente-utrecht/[^/]+/?$~D',$path)?'//article[.//h1 and .//time]':null,
@@ -188,6 +209,7 @@ class PublisherArticles
         $title=trim($xp->evaluate('string((.//h1)[1])',$article));
         if (!$title && in_array($type,['scp','government'],true)) $title=trim($xp->evaluate('string((//h1[contains(concat(" ",normalize-space(@class)," ")," nav-bar__page-title ")])[1])'));
         $date=trim($xp->evaluate('string((.//time[@datetime])[1]/@datetime)',$article));
+        if ($type==='us-doe') $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
         if ($type==='onderzoek-amsterdam') {
             $props=json_decode($xp->evaluate('string(//script[@id="__NEXT_DATA__"])'),true)['props']['pageProps']??[];
             $date=!empty($props['showDate'])&&is_string($props['publicationDate']??null)?$props['publicationDate']:'';
@@ -215,6 +237,8 @@ class PublisherArticles
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}/',$date)) return null;
         $author=match($type){
+            'pbl','eea','us-doe'=>$source['name'],
+            'gamesphere'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," vcard ")])[1])',$article)),
             'horizon'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," article--author_name ")])[1])',$article)),
             'utrecht'=>trim($xp->evaluate('string(//meta[@name="author"]/@content)'))==='Gemeente Utrecht'?'Gemeente Utrecht':'',
             'cbs'=>trim($xp->evaluate('string(//meta[@name="DCTERMS.authority"]/@content)'))==='Centraal Bureau voor de Statistiek'?'CBS':'',
@@ -224,6 +248,10 @@ class PublisherArticles
         };
         $paragraphs=[];
         $paragraphQuery=match($type){
+            'pbl'=>'.//div[contains(@class,"node-article-full__content")]//p[ancestor::div[contains(@class,"paragraph-text-partial__body-item") or contains(@class,"node-article-full__body-item text-basic-html")] and not(ancestor::blockquote or ancestor::figure or .//q)]',
+            'eea'=>'.//p[(ancestor::div[contains(@class,"documentDescription") or contains(@class,"column-blocks-wrapper")]) and not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
+            'us-doe'=>'.//article[@typeof="schema:Article"]//div[contains(@class,"field--name-field-text")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
+            'gamesphere'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite)]',
             'eurostat'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," ecl-u-type-paragraph ") and not(ancestor::article or ancestor::figure)]',
             'owid'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," article-block__text ") and not(ancestor::figure)]',
             'onderzoek-amsterdam'=>'.//p[(contains(concat(" ",normalize-space(@class)," ")," mb-40 ") or contains(concat(" ",normalize-space(@class)," ")," mb-56 ")) and not(ancestor::figure)]',
@@ -233,6 +261,11 @@ class PublisherArticles
             $paragraphs[]=trim(preg_replace('/\s+/u',' ',$p->textContent));
         }
         $body=implode("\n\n",$paragraphs);
+        if (in_array($type,['pbl','eea','us-doe'],true) && (
+            preg_match('/third.party|third.party content|guest (?:post|author)|auteursrecht van derden|overgenomen van|not covered by|non.commercial|no derivatives/iu',$body)
+            || $xp->query('.//*[contains(@class,"byline") or contains(@class,"guest-author")]',$article)->length
+        )) return null;
+        if ($type==='gamesphere' && ($date<'2026-10-01' || preg_match('/rights reserved|copyright|licen[cs]e terms|licensed under|courtesy of|quoted from|disclosure|sponsor|affiliate/iu',$article->textContent))) return null;
         if ($type==='owid' && (preg_match('/\b(?:data|figures|estimates|statistics) (?:from|by|provided by)\b|\b(?:IRENA|World Bank|UNICEF|WHO|third.party)\b/iu',$body)
             || $xp->query('.//iframe|.//figure',$article)->length)) return null;
         if ($type==='eurostat' && (preg_match('/third.party|external source|copyright|non.commercial|national statistical (?:office|institute)/iu',$body)

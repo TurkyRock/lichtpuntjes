@@ -60,7 +60,9 @@ class FeedReader
             $author=mb_substr(trim((string)$item->children('http://purl.org/dc/elements/1.1/')->creator),0,250);
             // This feed discovers links; the original article supplies the author, text and licence.
             if(mb_strlen($title)<5)continue;
-            try{$date=\Carbon\CarbonImmutable::parse((string)$item->pubDate);if(!(string)$item->pubDate)continue;}catch(\Throwable $e){continue;}
+            $published=trim((string)($item->pubDate ?? $item->pubdate));
+            if ($published==='') continue;
+            try{$date=\Carbon\CarbonImmutable::parse($published);}catch(\Throwable $e){continue;}
             if($date->isFuture()||$date->lt(now()->subDays(30)))continue;
             $entries[]=['url'=>$url,'title'=>mb_substr($title,0,1000),'body'=>mb_substr($body,0,12000),'author'=>$author?:null,'published_at'=>$date];
         }
