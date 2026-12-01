@@ -29,3 +29,15 @@ yarn-error.log
 /public/news-images/**
 
 *.zip
+
+# Local news-source verification output
+/output/controle-*.jsonl
+/output/controle-nieuwsbronnen.md
+/output/nieuwsbronnen-2026-11-30.md
+/output/check-news-sources.php
+/output/inspect-news-metadata.php
+/output/test-news-collect.php
+/output/test-news-hour.php
+/output/test-news-pipeline.php
+/storage/framework/testing/worker-hour-*/
+/storage/framework/testing/real-hour-*/

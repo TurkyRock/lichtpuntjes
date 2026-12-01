@@ -8,10 +8,19 @@ use Tests\TestCase;
 class CommentThreadsTest extends TestCase
 {
  use RefreshDatabase;
- private function story():Article {return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'source_title'=>'Goed nieuws','source_name'=>'Bron','source_url'=>'https://example.com/news','status'=>'published','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Goed nieuws','body'=>['Mooi verhaal']],'en'=>['title'=>'Good news','body'=>['Happy story']]]);}
+ private function story():Article {return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'source_attribution'=>['source_key'=>'horizon'],'source_title'=>'Goed nieuws','source_name'=>'Bron','source_url'=>'https://example.com/news','status'=>'published','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Goed nieuws','body'=>['Mooi verhaal']],'en'=>['title'=>'Good news','body'=>['Happy story']]]);}
  private function author(bool $suspended=false):User {return User::forceCreate(['name'=>'Vriend','email'=>bin2hex(random_bytes(8)).'@example.com','password'=>'TestPassword123','is_suspended'=>$suspended]);}
  private function comment(Article $a,User $u,array $extra=[]):Comment {return Comment::create($extra+['article_id'=>$a->id,'user_id'=>$u->id,'status'=>'approved','body'=>'Een vriendelijk antwoord.']);}
 
+ public function test_article_renders_reply_target_and_nested_thread():void {
+  $a=$this->story();$u=$this->author();$u->forceFill(['email_verified_at'=>now(),'community_accepted_at'=>now()])->save();
+  $root=$this->comment($a,$u,['body'=>'Eerste bijdrage']);
+  $child=$this->comment($a,$u,['body'=>'Eerste antwoord','parent_id'=>$root->id]);
+  $this->comment($a,$u,['body'=>'Tweede antwoord','parent_id'=>$child->id]);
+  $this->actingAs($u)->get(\App\Support\StorySeo::path($a,'nl').'?reply_to='.$child->id)
+   ->assertOk()->assertSeeInOrder(['Eerste bijdrage','Eerste antwoord','Tweede antwoord'])
+   ->assertSee('Beantwoorden')->assertSee('name="parent_id" value="'.$child->id.'"',false);
+ }
  public function test_roots_and_replies_are_separate_with_visible_counts_and_nested_answers():void {
   $a=$this->story();$u=$this->author();$root=$this->comment($a,$u,['body'=>'Eerste reactie']);
   $reply=$this->comment($a,$u,['parent_id'=>$root->id,'body'=>'Eerste antwoord']);

@@ -10,8 +10,8 @@ use Illuminate\Support\Sleep;
 
 class HourlyNewsCollection extends Command
 {
-    protected $signature='news:hourly {--per-category= : Nieuwe artikelen per nieuwscategorie; standaard 3} {--resume : Hervat alleen een bestaande onafgeronde ronde}';
-    protected $description='Vul een hervatbare uurronde met drie nieuwe, gecontroleerde artikelen met beeld per nieuwscategorie';
+    protected $signature='news:hourly {--per-category= : Nieuwe artikelen per nieuwscategorie; standaard 1} {--resume : Hervat alleen een bestaande onafgeronde ronde}';
+    protected $description='Vul een hervatbare uurronde met gecontroleerde artikelen met beeld per nieuwscategorie';
     private array $state=[];
     private float $deadline;
     private string $path;
@@ -48,7 +48,7 @@ class HourlyNewsCollection extends Command
         }
         if(!app(\App\Services\Maintenance\StorageUsage::class)->importsAllowed()){$this->warn('Nieuwsimport gepauzeerd: opslag bijna vol. Zie /beheer/opslag.');return self::SUCCESS;}
 
-        $raw=(string)($this->option('per-category')??config('news_hourly.per_category',3));
+        $raw=(string)($this->option('per-category')??config('news_hourly.per_category',1));
         if(!ctype_digit($raw)||(int)$raw<1||(int)$raw>20){$this->error('--per-category moet tussen 1 en 20 liggen.');return self::INVALID;}
         $this->target=(int)$raw;$this->path=(string)config('news_hourly.state_file');
         $seconds=max(60,(int)config('news_hourly.max_seconds',3300));if(config('news.use_local_text_ai'))$seconds=min($seconds,45);$this->deadline=microtime(true)+$seconds;
@@ -64,8 +64,7 @@ class HourlyNewsCollection extends Command
             if($this->option('resume')&&(!$this->state||$this->state['hour']!==$hour||($this->state['finished']??false)))return self::SUCCESS;
             if(!empty($this->state['retry_at'])){
                 $retryAt=\Carbon\CarbonImmutable::parse($this->state['retry_at']);
-                if($retryAt->isFuture()){$this->info('NewsData heeft tijdelijk een aanvraaglimiet bereikt. Hervatten vanaf '.$retryAt->timezone('Europe/Amsterdam')->format('d-m H:i').'.');return self::SUCCESS;}
-                $this->state['retry_at']=null;$this->save();
+                if(!$retryAt->isFuture()){$this->state['retry_at']=null;$this->save();}
             }
             if($this->state&&($this->state['finished']??false)&&$this->state['hour']===$hour){$this->info('Deze uurronde is al afgerond. Er worden geen extra artikelen geplaatst.');return self::SUCCESS;}
             if(!$this->state||$this->state['hour']!==$hour){
@@ -110,6 +109,7 @@ class HourlyNewsCollection extends Command
                     if($assessed&&!config('news.use_local_text_ai'))Sleep::for(max(0,(int)config('news_hourly.assessment_delay',8)))->seconds();$assessed=true;
                     $this->line('#'.$candidate->id.' positief nieuws beoordelen');
                     try{$importer->assess($candidate,true,'news_ready');}
+                    catch(\App\Services\LocalAiPending $e){throw $e;}
                     catch(GeminiTemporaryException $e){
                         preg_match('/^Gemini HTTP (408|429|500|502|503|504)\.$/D',$e->getMessage(),$status);
                         $cause=$e instanceof \App\Services\AiWaitException?$e->reason:(isset($status[1])?'HTTP '.$status[1]:'verbindingsfout of time-out');
@@ -128,6 +128,9 @@ class HourlyNewsCollection extends Command
                     }
                     $this->line('#'.$candidate->id.' '.$candidate->fresh()->status);continue;
                 }
+                if(!empty($this->state['retry_at'])){
+                    return $this->paused('NewsData heeft tijdelijk een aanvraaglimiet bereikt. Nieuwe aanvragen vanaf '.\Carbon\CarbonImmutable::parse($this->state['retry_at'])->timezone('Europe/Amsterdam')->format('d-m H:i').'.',self::SUCCESS);
+                }
                 $sources=array_values(array_diff($missing,$exhausted));
                 if(!$sources){
                     if(config('news-feeds.strict_publisher_rights',true)){
@@ -139,7 +142,7 @@ class HourlyNewsCollection extends Command
                 if((int)config('news_hourly.max_pages',0)>0&&$pages>=(int)config('news_hourly.max_pages'))return $this->paused('Bronpaginalimiet voor deze uitvoering bereikt. De ronde is nog niet compleet.');
                 usort($sources,fn($a,$b)=>(($visits[$a]??0)<=>($visits[$b]??0))?:($counts[$a]<=>$counts[$b]));$cat=$sources[0];
                 $page=$importer->fetchPage($cursors[$cat]??null,$cat);$pages++;$visits[$cat]=($visits[$cat]??0)+1;
-                if(empty($page['next'])||$page['next']===($cursors[$cat]??null))$exhausted[]=$cat;
+                if(empty($page['next'])||($page['next']===($cursors[$cat]??null)&&!NewsImporter::advancedPublisherCursor($page,$cat)))$exhausted[]=$cat;
                 $cursors[$cat]=$page['next']??null;$this->state['cursors']=$cursors;$this->state['exhausted']=array_values(array_unique($exhausted));$this->state['visits']=$visits;$this->save();
                 $this->line(StorySeo::CATEGORIES[$cat][0].': '.count($page['created']).' nieuwe kandidaten opgehaald.');
             }

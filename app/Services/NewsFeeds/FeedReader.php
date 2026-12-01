@@ -15,16 +15,25 @@ class FeedReader
         foreach($source['paths'] as $path)if(str_starts_with($parts['path']??'/',$path))return true;
         return false;
     }
-    public function download(string $url,array $source):string {
+    public function download(string $url,array $source,?string $plosDoi=null):string {
         if(!$this->allowed($url,$source,true))throw new RuntimeException('Bronadres niet toegelaten.');
         // No cookies, account locations, secrets or private preferences go to publishers.
-        $r=Http::withHeaders(['User-Agent'=>'JouwLichtpuntjes/1.0 (+https://jouwlichtpuntjes.nl/werkwijze)','Accept'=>'application/rss+xml, application/atom+xml, application/xml, text/xml'])
-            ->withOptions(['allow_redirects'=>false,'stream'=>true])->connectTimeout(5)->timeout(12)->get($url);
+        $request=Http::withHeaders(['User-Agent'=>'JouwLichtpuntjes/1.0 (+https://jouwlichtpuntjes.nl/werkwijze)','Accept'=>'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, application/json'])
+            ->withOptions(['allow_redirects'=>false,'stream'=>true])->connectTimeout(5)->timeout(12);
+        $r=$request->get($url);
+        if ($plosDoi && $r->redirect()) {
+            $target=$r->header('Location');
+            $prefix='https://corpus-prod.f505aadad1e46610c8f8563037eb3c4b.r2.cloudflarestorage.com/'.$plosDoi.'/';
+            if (preg_match('~^'.preg_quote($prefix,'~').'[0-9]+/[a-z0-9.]+\.xml(?:\?|$)~',$target)) {
+                $r=$request->get($target);
+            }
+        }
         if(!$r->successful())throw new RuntimeException('Bron HTTP '.$r->status().'.');
         $stream=$r->toPsrResponse()->getBody();$body='';
         while(!$stream->eof()){
             $chunk=$stream->read(min(65536,2097153-strlen($body)));
-            if($chunk==='')throw new RuntimeException('Geen volledige RSS-feed ontvangen.');
+            if($chunk==='' && $stream->eof())break;
+            if($chunk==='')throw new RuntimeException('Geen volledige respons van de bron ontvangen.');
             $body.=$chunk;
             if(strlen($body)>2097152)throw new RuntimeException('Feed te groot; niet verwerkt.');
         }
@@ -47,10 +56,10 @@ class FeedReader
             $title=$this->text((string)$item->title);
             $rights=(string)$item->children('http://purl.org/dc/elements/1.1/')->rights;
             // Do not import exceptions, sponsored text, non-derivative licences or externally copyrighted stories.
-            if(preg_match('/all rights reserved|rights reserved|no derivatives|no.derivatives|CC.BY.(?:NC|ND)|sponsored|gesponsord|advertorial|©|copyright (?!NASA)/iu',$rights.' '.$body))continue;
+            if(preg_match('/all rights reserved|rights reserved|no derivatives|no.derivatives|CC.BY.(?:NC|ND)|sponsored|gesponsord|advertorial/iu',$rights.' '.$body))continue;
             $author=mb_substr(trim((string)$item->children('http://purl.org/dc/elements/1.1/')->creator),0,250);
-            if(($source['author_required']??false)&&$author==='')continue;
-            if(mb_strlen($title)<5||mb_strlen($body)<120)continue;
+            // This feed discovers links; the original article supplies the author, text and licence.
+            if(mb_strlen($title)<5)continue;
             try{$date=\Carbon\CarbonImmutable::parse((string)$item->pubDate);if(!(string)$item->pubDate)continue;}catch(\Throwable $e){continue;}
             if($date->isFuture()||$date->lt(now()->subDays(30)))continue;
             $entries[]=['url'=>$url,'title'=>mb_substr($title,0,1000),'body'=>mb_substr($body,0,12000),'author'=>$author?:null,'published_at'=>$date];

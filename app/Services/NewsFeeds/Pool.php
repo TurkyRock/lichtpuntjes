@@ -7,23 +7,45 @@ use Illuminate\Support\Facades\{Cache,DB};
 class Pool
 {
     public function approved(array $source):bool {
-        try{return !empty($source['commercial_reuse']) && !empty($source['adaptations']) && !empty($source['policy']) && !empty($source['license']) && \Carbon\CarbonImmutable::parse($source['reviewed'])->addDays(90)->isFuture();}
+        try{return ($source['automatic']??false) && !empty($source['commercial_reuse']) && !empty($source['adaptations']) && !empty($source['policy']) && !empty($source['license']) && \Carbon\CarbonImmutable::parse($source['reviewed'])->addDays(90)->isFuture();}
         catch(\Throwable $e){return false;}
     }
     public function collect():void {
         foreach(config('news-feeds.sources',[]) as $key=>$source){
+            if (!($source['automatic']??false)) continue;
             if(!\App\Support\NewsImportWindow::isOpen())return;
             $last=DB::table('news_feed_checks')->where('source_key',$key)->first();
             if($last?->checked_at && \Carbon\CarbonImmutable::parse($last->checked_at)->gt(now()->subMinutes(55)))continue;
             $check=['checked_at'=>now(),'new_entries'=>0];
             try{
                 if(!$this->approved($source))throw new \RuntimeException('Rechtencontrole verlopen; bron gepauzeerd.');
-                $reader=app(FeedReader::class);$entries=$reader->parse($reader->download($source['feed'],$source),$source);
+                $reader=app(FeedReader::class);
+                if (isset($source['landing'])) {
+                    $entries=[];
+                    $publisher=app(PublisherArticles::class);
+                    $checked=0;
+                    foreach ($publisher->discover($source) as $url) {
+                        if (DB::table('news_feed_entries')->where('url_hash',hash('sha256',$url))->exists()) continue;
+                        if ($checked++>=5) break;
+                        try {$item=$publisher->read($url,$source);} catch (\Exception) {continue;}
+                        if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(30))) continue;
+                        $entries[]=array_intersect_key($item,array_flip(['url','title','body','author','published_at']));
+                    }
+                } else {
+                    $entries=$reader->parse($reader->download($source['feed'],$source),$source);
+                    foreach ($source['topic_feeds']??[] as $feed) {
+                        try {$entries=[...$entries,...$reader->parse($reader->download($feed,$source),$source)];}
+                        catch (\Exception) {}
+                    }
+                }
                 foreach($entries as $entry){
+                    $entry['author']=mb_substr($entry['author']??'',0,250);
+                    $entry['title']=mb_substr($entry['title'],0,1000);
+                    $entry['body']=mb_substr($entry['body'],0,12000);
                     $regions=$source['regions']??[];
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
-                    $category=$this->category($entry['title'].' '.$entry['body']);
+                    $category=$this->category($entry['title'])??$this->category($entry['body'])??'science';
                     $check['new_entries']+=DB::table('news_feed_entries')->insertOrIgnore($entry+[
                         'source_key'=>$key,'url_hash'=>hash('sha256',$entry['url']),'category'=>$category,
                         'regions'=>json_encode(array_unique($regions)),'places'=>json_encode($source['places']??[]),
@@ -39,28 +61,33 @@ class Pool
         }
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(30))->where('status','queued')->delete();
     }
-    private function category(string $text):string {
+    private function category(string $text):?string {
+        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports)\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation/iu',$text))return 'nature';
-        if(preg_match('/renewable|solar|recycl|hergebruik|duurzaam|zonne.energie|windenergie/iu',$text))return 'energy';
+        if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|energy transition|textile waste/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
-        if(preg_match('/sport|football|voetbal|athlet/iu',$text))return 'sport';
+        if(preg_match('/sport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
         if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';
-        return 'science';
+        return null;
     }
     public function paused():bool {
         $s=app(\App\Services\PipelineStatus::class)->snapshot();
         return $s['images']['queued']+$s['images']['processing']+$s['images']['generated'] >= config('news-feeds.queue_pause_at',10)
             || $s['text']['queued']+$s['text']['processing']>=config('news-feeds.queue_pause_at',10);
     }
-    public function select(bool $regional,?string $category=null):?Article {
+    public function select(?bool $regional,?string $category=null):?Article {
         if($this->paused() || !\App\Support\NewsImportWindow::isOpen())return null;
         return Cache::lock('lichtpunt-feed-selection',15)->block(2,function()use($regional,$category){
             $now=now('UTC');$start=$now->copy()->startOfHour();
-            $quota=(int)config($regional?'news-feeds.regional_per_hour':'news-feeds.international_per_hour',2);
-            $used=DB::table('news_feed_entries')->where('selected_at','>=',$start)->whereJsonLength('regions',$regional?'>':'=',0)->count();
+            $quota=$regional===null
+                ? 3*(int)config('news_hourly.per_category',1)*count(\App\Services\NewsCategoryBalance::CATEGORIES)
+                : (int)config($regional?'news-feeds.regional_per_hour':'news-feeds.international_per_hour',2);
+            $used=DB::table('news_feed_entries')->where('selected_at','>=',$start)
+                ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))->count();
             if($used>=$quota)return null;
             $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(30))
-                ->whereJsonLength('regions',$regional?'>':'=',0)->when($category,fn($q)=>$q->where('category',$category))->latest('published_at')->limit(100)->get();
+                ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))
+                ->when($category,fn($q)=>$q->where('category',$category))->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
                 $rows=$rows->sortBy(fn($r)=>min(array_map(fn($region)=>(int)($counts[$region]??0),json_decode($r->regions,true))));
@@ -72,10 +99,14 @@ class Pool
             foreach($rows as $row){
                 $source=config('news-feeds.sources.'.$row->source_key);
                 if(!$source || !$this->approved($source))continue;
-                $values=['source_title'=>$row->title,'source_description'=>$row->body,'source_name'=>$source['name'],'source_url'=>$row->url,'category'=>$row->category,'published_at'=>$row->published_at,
-                    'status'=>$regional?'feed_pending':'pending','source_language'=>$source['language'],
-                    'source_attribution'=>['source_key'=>$row->source_key,'author'=>$row->author,'license'=>$source['license'],'license_url'=>$source['license_url'],'credit'=>$source['credit'],
-                        'regions'=>json_decode($row->regions,true),'places'=>json_decode($row->places,true),'reviewed'=>$source['reviewed']]];
+                try {$original=app(Rights::class)->original($row->url);} catch (\Exception) {continue;}
+                if (!$original) {
+                    DB::table('news_feed_entries')->where('id',$row->id)->update(['status'=>'excluded','updated_at'=>now()]);
+                    continue;
+                }
+                $values=['source_title'=>mb_substr($original['title'],0,1000),'source_description'=>mb_substr($original['body'],0,12000),
+                    'source_name'=>$source['name'],'source_url'=>$row->url,'category'=>$row->category,'published_at'=>$original['published_at'],
+                    'status'=>$regional?'feed_pending':'pending','source_language'=>$source['language'],'source_attribution'=>array_replace($original['attribution'],['regions'=>json_decode($row->regions,true),'places'=>json_decode($row->places,true)])];
                 $article=Cache::lock('lichtpunt-news-title-import',30)->block(2,function()use($row,$values){
                     return DB::transaction(function()use($row,$values){
                         if(app(\App\Services\NewsDuplicates::class)->find(new Article($values))){DB::table('news_feed_entries')->where('id',$row->id)->update(['status'=>'duplicate','updated_at'=>now()]);return null;}

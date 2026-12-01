@@ -4,8 +4,8 @@ use Illuminate\Database\Eloquent\Model;
 class Article extends Model {
     protected static function booted(): void {
         static::saved(fn(Article $article)=>app(\App\Services\NewsFeeds\Regions::class)->sync($article));
-        static::updating(function(Article $article){
-            if($article->isDirty('status')&&$article->status==='published' && !app(\App\Services\NewsFeeds\Rights::class)->permitted($article)){
+        static::saving(function(Article $article){
+            if($article->isDirty(['status','source_url','source_description','source_attribution','origin'])&&$article->status==='published' && !app(\App\Services\NewsFeeds\Rights::class)->permitted($article)){
                 $article->status='draft';$article->reason='Bronrechten niet vastgesteld; publicatie tegengehouden.';
             }
             // Likes, reads and background scores must not pretend the story was edited.
@@ -14,7 +14,13 @@ class Article extends Model {
         });
     }
     public function author(){return $this->belongsTo(User::class,'author_id');}
-    public function scopeVisible($q){return $q->where('status','published')->whereNull('hidden_at')->where(function($q){$q->where('origin','news')->orWhere(function($q){$q->where('origin','community')->whereHas('author',fn($q)=>$q->where('is_suspended',false));});});}
+    public function scopeVisible($q){return $q->where('status','published')->whereNull('hidden_at')->where(function($q){$q->where(function($news){
+            $news->where('origin','news');
+            if(!app()->environment('local') && config('news-feeds.strict_publisher_rights',true)){
+                $sources=collect(config('news-feeds.sources',[]))->filter(fn($source)=>app(\App\Services\NewsFeeds\Pool::class)->approved($source));
+                $news->where('source_attribution->verified_item',true)->whereIn('source_attribution->source_key',$sources->keys()->all());
+            }
+        })->orWhere(function($q){$q->where('origin','community')->whereHas('author',fn($q)=>$q->where('is_suspended',false));});});}
     protected $guarded = ['id'];
     protected function casts(): array {
         return ['source_attribution'=>'array','content_updated_at'=>'datetime','interest_topics'=>'array','story_places'=>'array','audience_groups'=>'array','source_countries'=>'array','daily_score'=>'integer','daily_reason'=>'array','daily_scored_at'=>'datetime','hidden_at'=>'datetime','views_count'=>'integer', 'likes_count'=>'integer', 'photo_next_attempt_at'=>'datetime', 'photo'=>'array', 'nl'=>'array', 'en'=>'array', 'published_at'=>'datetime', 'attempts'=>'integer'];

@@ -114,7 +114,9 @@ class NewsEngagementController extends Controller {
         abort_unless(Article::visible()->whereKey($article->id)->exists(),404);
         $desired=(bool)$request->validate(['liked'=>'required|boolean'])['liked'];
         abort_unless($request->user(),401);abort_if($request->user()->is_suspended,403);abort_unless($request->user()->community_accepted_at,403,'Bevestig de huisregels in je profiel.');
-        return response()->json($this->setHeart($request->user(), $article, $desired))->header('Cache-Control','private, no-store');
+        $stats=$this->setHeart($request->user(), $article, $desired);
+        if(!$request->expectsJson())return redirect(\App\Support\StorySeo::path($article,app()->getLocale()).'#article-heart');
+        return response()->json($stats)->header('Cache-Control','private, no-store');
     }
 
     public function setHeart(\App\Models\User $user, Article $article, bool $desired): array
@@ -132,7 +134,14 @@ class NewsEngagementController extends Controller {
                     'article_id'=>$a->id,'user_id'=>$userId,'created_at'=>now(),
                 ]);
                 if ($added) $a->increment('likes_count');
-                if((int)$a->author_id!==$userId)$awarded=app(\App\Services\Lightpoints::class)->award($user,'heart:article:'.now('Europe/Amsterdam')->toDateString().':'.$a->id,'heart',1,'Je gaf wat liefde met een hartje');
+                if ($added && (int)$a->author_id !== $userId) {
+                    // Older rewards included the day in their reference.
+                    $legacyReward = DB::table('lightpoint_events')->where('user_id', $userId)
+                        ->where('reference', 'like', 'heart:article:____-__-__:'.$a->id)->exists();
+                    if (!$legacyReward) {
+                        $awarded = app(\App\Services\Lightpoints::class)->award($user, 'heart:article:'.$a->id, 'heart', 1, 'Je gaf wat liefde met een hartje');
+                    }
+                }
             } else {
                 $deleted=$likes->delete();
                 if ($deleted&&$a->likes_count>0) $a->decrement('likes_count');

@@ -5,22 +5,37 @@ use App\Models\Article;
 
 class Rights
 {
-    public function attribution(string $url,?string $author=null):?array {
-        foreach(config('news-feeds.sources',[]) as $key=>$source){
-            if(!app(Pool::class)->approved($source)||!app(FeedReader::class)->allowed($url,$source))continue;
-            if(($source['author_required']??false)&&!$author)return null;
-            return ['source_key'=>$key,'author'=>$author,'license'=>$source['license'],'license_url'=>$source['license_url'],'credit'=>$source['credit'],
-                'regions'=>$source['regions']??[],'places'=>$source['places']??[],'reviewed'=>$source['reviewed']];
+    public function original(string $url): ?array
+    {
+        foreach (config('news-feeds.sources',[]) as $key=>$source) {
+            if (!app(Pool::class)->approved($source) || !app(FeedReader::class)->allowed($url,$source)) continue;
+            $entry=app(PublisherArticles::class)->read($url,$source);
+            if (!$entry) return null;
+            $entry['attribution']=[
+                'source_key'=>$key,'original_url'=>$url,'original_title'=>$entry['title'],
+                'original_date'=>$entry['published_at']->toDateString(),'author'=>$entry['author'],
+                'license'=>$entry['license'],'license_url'=>$entry['license_url'],
+                'credit'=>$key==='eurostat'
+                    ? 'First published in English by Eurostat on the European Union’s official website Europa · © European Union, '.$entry['published_at']->year.'. Dutch translation and summary by Jouw Lichtpuntjes, © '.now()->year.'. Jouw Lichtpuntjes is solely responsible for this adaptation. In case of discrepancy, the original text prevails.'
+                    : ($source['credit']??$source['name']).' · '.$entry['published_at']->toDateString(),
+                'no_endorsement'=>$source['no_endorsement']??false,
+                'regions'=>$source['regions']??[],'places'=>$source['places']??[],
+                'reviewed'=>$source['reviewed'],'verified_item'=>true,
+                'text_hash'=>hash('sha256',mb_substr($entry['body'],0,12000)),
+            ];
+            return $entry;
         }
         return null;
     }
-    public function permitted(Article $a):bool {
-        if(!config('news-feeds.strict_publisher_rights',true)||$a->origin!=='news')return true;
+
+    public function permitted(Article $a):bool
+    {
+        if ($a->origin==='community') return true;
         $at=$a->source_attribution??[];
-        // Existing aggregator summaries use their own terms/factual-summary route; no claim of a publisher licence.
-        if(!$at)return true;
         $source=config('news-feeds.sources.'.($at['source_key']??''));
-        return $source && app(Pool::class)->approved($source) && app(FeedReader::class)->allowed($a->source_url,$source)
-            && (!($source['author_required']??false)||!empty($at['author']));
+        return $source && ($at['verified_item']??false)===true && !empty($at['author'])
+            && ($at['original_url']??null)===$a->source_url && app(Pool::class)->approved($source)
+            && app(FeedReader::class)->allowed($a->source_url,$source)
+            && ($at['text_hash']??null)===hash('sha256',(string)$a->source_description);
     }
 }

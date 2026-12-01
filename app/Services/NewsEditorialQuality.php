@@ -9,6 +9,7 @@ final class NewsEditorialQuality
     public const POLICY = <<<'POLICY'
 EDITORIAL STANDARD v2026-11-18-JOY-INDEPENDENT (new imported news only):
 Write a short independent factual summary in your own wording, not a sentence-by-sentence translation or lightly reworded copy. Do not reproduce long source passages, distinctive narrative phrasing or quotations. Keep numbers and facts accurate. When the source contains few facts, keep the summary short instead of filling gaps.
+Draft from a short list of verified facts, then write new sentences without following the source's sentence structure. In the source language, check each paragraph against the original and rewrite any sequence of 16 consecutive matching words. Preserve official names as needed but place them in your own sentences.
 Lichtpuntjes is a gentle break from the business-news cycle. The reader should leave with a small smile, warmth, wonder or grounded hope. Prioritise animal rescues and recoveries, species returning, nature restoration and beautiful discoveries; everyday kindness, friendship and community volunteering; play, creativity, accessible cultural enjoyment, joyful shared activities and grassroots sporting achievements. Small, well-sourced stories are valuable; they need not be economically significant.
 Reject a story whose main news value is commercial success: corporate partnerships, contracts, financing rounds, executive appointments, turnover, sales records, market forecasts, share performance, business awards or a new commercial product/service. A sustainability/innovation label or speculative 'could improve lives' ending does not turn a business announcement into a human or nature story. Keep a business-related story only when the supplied source clearly centres a specific delivered benefit for people, animals or their environment (for example reliable power now installed at a hospital, volunteers restoring a habitat, or an accessible community activity). Name companies only when necessary to understand that benefit; never replace their sales pitch with invented joy.
 Nature includes animals, seasonal experiences and restoration, not only climate threats and policy. Science should offer understandable wonder or a tangible benefit, not a software/enterprise launch. Sport should feature participants, inclusion, play or achievement, not betting or commercial deals. Media should offer creativity, cultural pleasure or a meaningful joyful milestone, not routine publicity or celebrity drama. Community stories should focus on people doing something kind or enjoyable together.
@@ -35,15 +36,21 @@ POLICY;
         return null;
     }
 
-    public function issues(array $result): array
+    public function issues(array $result, ?Article $article = null): array
     {
         $issues=[];
+        $observational=$article && preg_match('/\b(?:cross[- ]sectional|observational study|association between)\b/iu',$article->source_title.' '.$article->source_description);
         foreach(['nl','en'] as $language){
             $text=$result[$language]??[];
             $body=$text['body']??[];
             $all=implode(' ',array_merge([$text['title']??'',$text['teaser']??''],$body));
+            $causalHeadline=$language==='nl'
+                ? '/\b(?:verbetert|verbeteren|verhoogt|verlaagt|vermindert|bevordert|leidt tot|zorgt voor|veroorzaakt)\b/iu'
+                : '/\b(?:improves?|boosts?|increases?|reduces?|enhances?|leads? to|causes?)\b/iu';
+            if($observational && preg_match($causalHeadline,$text['title']??''))$issues[]="$language: kop trekt een oorzakelijke conclusie uit een waargenomen verband";
             if(preg_match('/<\/?[a-z][^>]*>|```/iu',$all))$issues[]="$language: opmaakcode in de tekst";
             if($language==='nl'){
+                if(preg_match('/\bschoon\s+energie(?:banen|[- ]industrie|[- ]beroepen)\b/iu',$all))$issues[]='nl: gebruik banen in de schone energiesector';
                 if(preg_match('/\bbajante\b/iu',$all))$issues[]='nl: onvertaald Spaans woord (bajante)';
                 $words=preg_split('/[^\p{L}\p{N}]+/u',mb_strtolower($all),-1,PREG_SPLIT_NO_EMPTY);
                 $english=count(array_filter($words,fn($w)=>in_array($w,['the','and','with','this','that','has','have','will','from','was','were'],true)));

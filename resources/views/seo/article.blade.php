@@ -30,12 +30,16 @@
 @if(session('article_heart_status'))
 <p role="status">{{ session('article_heart_status')==='given'?($en?'Heart given':'Hartje gegeven'):($en?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') }}</p>
 @endif<div class="newspaper-engagement" data-engagement="{{ $seoArticle->id }}">
-<button type="button" class="like-button newspaper-like" data-newspaper-like data-like="{{ $seoArticle->id }}" aria-pressed="{{ $isLiked?'true':'false' }}" aria-label="{{ $isLiked?($en?'Remove heart':'Hartje verwijderen'):($en?'Give a heart':'Geef een hartje') }}"><span class="newspaper-like-inner"><span class="newspaper-heart" aria-hidden="true">{{ $isLiked?'♥':'♡' }}</span><span>{{ $isLiked?($en?'Heart given':'Hartje gegeven'):($en?'Give a heart':'Geef een hartje') }}</span><span class="newspaper-number">{{ number_format((int)$seoArticle->likes_count,0,$en?'.':',',$en?',':'.') }}</span></span></button>
+<form method="post" action="/news/{{ $seoArticle->id }}/{{ auth()->check()?'like':'heart-login' }}?lang={{ $locale }}">
+@csrf
+<input type="hidden" name="liked" value="{{ $isLiked?'0':'1' }}"><button type="submit" class="like-button newspaper-like" data-newspaper-like aria-pressed="{{ $isLiked?'true':'false' }}" aria-label="{{ $isLiked?($en?'Remove heart':'Hartje verwijderen'):($en?'Give a heart':'Geef een hartje') }}"><span class="newspaper-like-inner"><span class="newspaper-heart" aria-hidden="true">{{ $isLiked?'♥':'♡' }}</span><span>{{ $isLiked?($en?'Heart given':'Hartje gegeven'):($en?'Give a heart':'Geef een hartje') }}</span><span class="newspaper-number">{{ number_format((int)$seoArticle->likes_count,0,$en?'.':',',$en?',':'.') }}</span></span></button></form>
 <span class="newspaper-views"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-read-count aria-live="polite"><span class="newspaper-number">{{ number_format((int)$seoArticle->views_count,0,$en?'.':',',$en?',':'.') }}</span><span>{{ $en?'reads':'keer gelezen' }}</span></span></span>
 </div><button type="button" class="share-story newspaper-share-toggle" data-share="{{ $seoArticle->id }}" aria-controls="shareOptions" aria-expanded="false">{{ $en?'Share this bright spot':'Deel dit lichtpuntje' }}</button></div>
 </article>
+@include('article.initial-comments')
+
 @if(isset($relatedArticles)&&$relatedArticles->isNotEmpty())
 <aside class="newspaper-related"><h3>{{ $en?'More bright spots to discover':'Meer lichtpuntjes om te ontdekken' }}</h3><div class="newspaper-related-grid">@foreach($relatedArticles as $related)<a class="newspaper-related-card" href="{{ \App\Support\StorySeo::path($related,$locale) }}" data-related-story="{{ $related->id }}">@if(\App\Support\StorySeo::safeUrl($related->photo['url']??null))<img src="{{ $related->photo['url'] }}" alt="" loading="lazy" width="100" height="82">@else<span class="related-paper-sun" aria-hidden="true">☀</span>@endif<span><strong>{{ $related->{$locale}['title'] }}</strong><span>{{ $en?'Read this bright spot →':'Lees dit lichtpuntje →' }}</span></span></a>@endforeach</div></aside>
 @endif
-<noscript><p class="newspaper-static-note">{{ $en?'You can read the story and follow the source link. Enable JavaScript to like, share or join the conversation.':'Je kunt het verhaal lezen en de bron openen. Zet JavaScript aan om een hartje te geven, te delen of mee te praten.' }}</p></noscript>
+
 </div>

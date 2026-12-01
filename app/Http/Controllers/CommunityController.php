@@ -50,7 +50,9 @@ class CommunityController extends Controller {
    $root=$parentId?app(\App\Services\CommentConversations::class)->root($parent):null;
    return Comment::create(['parent_id'=>$parentId,'thread_root_id'=>$root?->id,'user_id'=>$r->user()->id,'article_id'=>$article->id,'body'=>$body,'status'=>'pending']);
   },3);
-  \App\Services\ContributionConsent::record($r,'comment',$c->id);$moderator->review($c);$c->refresh();return response()->json(['status'=>$c->status,'message'=>match($c->status){'approved'=>'Je glimlach staat erbij! Een goedgekeurde reactie verdient één lichtpunt (maximaal vijf per dag).','rejected'=>'Deze reactie past niet bij onze huisregels en is niet geplaatst. Probeer een vriendelijke, positieve bijdrage.',default=>'Je reactie wacht op een menselijke blik. Hij verschijnt na goedkeuring.'}],201);
+  \App\Services\ContributionConsent::record($r,'comment',$c->id);$moderator->review($c);$c->refresh();$result=['status'=>$c->status,'message'=>match($c->status){'approved'=>'Je glimlach staat erbij! Een goedgekeurde reactie verdient één lichtpunt (maximaal vijf per dag).','rejected'=>'Deze reactie past niet bij onze huisregels en is niet geplaatst. Probeer een vriendelijke, positieve bijdrage.',default=>'Je reactie wacht op een menselijke blik. Hij verschijnt na goedkeuring.'}];
+  if(!$r->expectsJson())return redirect(\App\Support\StorySeo::path($article,app()->getLocale()).'#comments')->with('comment_status',$result['message']);
+  return response()->json($result,201);
  }
  public function appeal(Request $r,Comment $comment){
   abort_unless($comment->user_id===$r->user()->id,403);

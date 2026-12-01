@@ -26,6 +26,9 @@ class ArticleNewspaperTest extends TestCase {
   $r=$this->actingAs($u)->get(StorySeo::path($a))->assertOk()->assertSee('Van onze community')->assertSee('Zonnetje');
   $doc=new \DOMDocument();@$doc->loadHTML($r->getContent());$xpath=new \DOMXPath($doc);$this->assertSame(0,$xpath->query('//div[contains(@class,"sourcebox")]')->length);$this->capture($r,'community-nl');
   $this->getJson('/news/'.$a->id.'/comments')->assertOk()->assertJsonPath('can_comment',true);
+  $r->assertSee('id="initial-comment"',false)->assertSee('id="comments"',false);
+  $this->post('/news/'.$a->id.'/like',['liked'=>1])->assertRedirect(StorySeo::path($a).'#article-heart');
+  $this->assertDatabaseHas('user_article_likes',['article_id'=>$a->id,'user_id'=>$u->id]);
  }
  public function test_missing_photo_long_titles_and_untrusted_text_remain_readable_and_escaped():void {
   $a=$this->story(['photo'=>null,'nl'=>['title'=>str_repeat('Een hoopvol verhaal ',8).'<script>bad()</script>','teaser'=>'','body'=>['<img src=x onerror=bad()>','Gewone tekst blijft gewone tekst.']]]);

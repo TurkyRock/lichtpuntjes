@@ -80,6 +80,7 @@ class FreshNewsCollection extends Command
     private function publish(ArticlePhotoFinder $finder):void {
         DB::transaction(function()use($finder){
             $ids=$this->ready($finder);if(count($ids)!==$this->target)throw new NewsServiceException('De nieuwe collectie is nog niet compleet.');
+            foreach(Article::whereIn('id',$ids)->lockForUpdate()->get() as $a)if(!app(\App\Services\NewsFeeds\Rights::class)->permitted($a))throw new NewsServiceException('Bronrechten ontbreken.');
             // All old news was backed up and deleted before fetching. Remove only unused
             // candidates from THIS run; never delete unrelated community contributions.
             Article::where('origin','news')->whereIn('id',$this->state['new_ids'])->whereNotIn('id',$ids)->delete();

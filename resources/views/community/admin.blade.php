@@ -16,7 +16,15 @@
 @endif</div>
 @if($comment->moderator_note)<p>Vorige beheernotitie: {{ $comment->moderator_note }}</p>
 @endif
+
+@if($comment->status==='approved')
+<details><summary>{{ app()->getLocale()==='en'?'Change decision':'Beslissing wijzigen' }}</summary>
+@endif
 <form method="post" action="/beheer/comments/{{ $comment->id }}">@csrf<label>Jouw beslissing<select name="decision" required><option value="" selected disabled>Kies een beslissing</option><option value="approved">Goedkeuren ☀</option><option value="rejected">Afwijzen</option><option value="doubt">In twijfel laten</option></select></label><label>Reden / notitie<textarea name="note" minlength="3" maxlength="1000" required></textarea></label><p><button>Beslissing bewaren</button></p></form>
+@if($comment->status==='approved')
+</details>
+@endif
+
 <p><a class="button quiet" href="/beheer/gebruikers/{{ $comment->user_id }}">Gebruiker bekijken</a></p>
 @if(!$comment->user->is_admin && $comment->user_id!==auth()->id())<form method="post" action="/beheer/users/{{ $comment->user_id }}">@csrf<input type="hidden" name="suspended" value="{{ $comment->user->is_suspended?0:1 }}"><label>Reden<input name="note" minlength="3" maxlength="1000" required></label><button class="{{ $comment->user->is_suspended?'quiet':'danger' }}">{{ $comment->user->is_suspended?'Account weer activeren':'Account pauzeren' }}</button></form>
 @endif</section>

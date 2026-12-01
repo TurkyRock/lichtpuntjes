@@ -83,7 +83,7 @@ class ReplaceNewsCollection extends Command {
    foreach($articles as $article){
     $valid=true;
     foreach(['nl','en'] as $language){$text=$article->{$language};if(!is_array($text)||!is_string($text['title']??null)||trim($text['title'])===''||!is_array($text['body']??null)||count($text['body'])===0||count(array_filter($text['body'],'is_string'))!==count($text['body'])){$valid=false;break;}}
-    if($valid&&$finder->current($article))$ids[]=$article->id;
+    if($valid&&app(\App\Services\NewsFeeds\Rights::class)->permitted($article)&&$finder->current($article))$ids[]=$article->id;
    }
    if($ids)Article::whereIn('id',$ids)->update(['status'=>'published']);
    return $ids;
@@ -98,6 +98,7 @@ class ReplaceNewsCollection extends Command {
    $new=Article::whereIn('id',$ids)->lockForUpdate()->get();
    if(count($ids)!==$this->target||$new->count()!==$this->target||$new->whereIn('status',['replacement','published'])->count()!==$this->target)throw new NewsServiceException('De nieuwe collectie is niet compleet. Niets verwijderd.');
    foreach($new as $a)if(!$finder->current($a)||($this->trial()&&($a->photo['style']??'')!==$this->targetStyle()))throw new NewsServiceException('Een nieuwe illustratie ontbreekt. Niets verwijderd.');
+   foreach($new as $a)if(!app(\App\Services\NewsFeeds\Rights::class)->permitted($a))throw new NewsServiceException('Bronrechten ontbreken.');
    $removeQuery=Article::whereNotIn('id',$ids)->where('origin','news')->whereNull('hidden_at');
    if($this->trial())$removeQuery->where('status','published');
    $remove=$removeQuery->pluck('id')->all();

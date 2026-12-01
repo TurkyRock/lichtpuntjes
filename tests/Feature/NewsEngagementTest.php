@@ -19,7 +19,7 @@ class NewsEngagementTest extends TestCase {
     private function story(array $extra=[]): Article {
         $id=(string)Str::uuid();
         return Article::create(array_merge(['fingerprint'=>hash('sha256',$id),'source_title'=>'Good news',
-            'source_description'=>'Description','source_name'=>'Test source','source_url'=>'https://example.org/'.$id,
+            'source_attribution'=>['source_key'=>'horizon'],'source_description'=>'Description','source_name'=>'Test source','source_url'=>'https://example.org/'.$id,
             'status'=>'published','category'=>'media','published_at'=>'2026-10-10 07:00:00',
             'nl'=>['title'=>'Goed nieuws','teaser'=>'Een lichtpuntje','body'=>['Een mooi verhaal.']],
             'en'=>['title'=>'Good news','teaser'=>'A bright spot','body'=>['A happy story.']]],$extra));
@@ -62,6 +62,16 @@ class NewsEngagementTest extends TestCase {
         $this->postJson('/news/'.$a->id.'/like',['liked'=>false])->assertJsonPath('likes_count',1);
         $this->actingAs($first)->postJson('/news/'.$a->id.'/like',['liked'=>false])->assertJsonPath('likes_count',0);
         $this->postJson('/news/'.$a->id.'/like',['liked'=>false])->assertJsonPath('likes_count',0);
+    }
+    public function test_switching_a_heart_on_again_the_next_day_gives_no_extra_point(): void {
+        $article = $this->story();
+        $this->actingAs($this->account());
+        $url = '/news/'.$article->id.'/like';
+        $this->postJson($url, ['liked'=>true])->assertOk()->assertJsonPath('points_awarded', 1);
+        $this->postJson($url, ['liked'=>false])->assertOk();
+        $this->travel(1)->days();
+        $this->postJson($url, ['liked'=>true])->assertOk()->assertJsonPath('points_awarded', 0);
+        $this->assertDatabaseCount('lightpoint_events', 1);
     }
     public function test_reading_rewards_five_distinct_articles_per_account_per_day(): void {
         $reader=$this->account();

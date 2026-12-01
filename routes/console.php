@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Schedule;
 })->purpose('Bevestig dat de minuutplanner actief is');
 Schedule::command('pipeline:heartbeat')->everyMinute();
 if(config('news_hourly.enabled')) {
- Schedule::exec(\Illuminate\Console\Application::phpBinary().' -d memory_limit=512M '.\Illuminate\Console\Application::artisanBinary().' news:hourly --per-category='.(int)config('news_hourly.per_category',3))->cron('0 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(70)->appendOutputTo(storage_path('logs/news-hourly.log'));
+ Schedule::exec(\Illuminate\Console\Application::phpBinary().' -d memory_limit=512M '.\Illuminate\Console\Application::artisanBinary().' news:hourly --per-category='.(int)config('news_hourly.per_category',1))->cron('0 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(70)->appendOutputTo(storage_path('logs/news-hourly.log'));
 }
 if(config('news_cycle.enabled')) {
  if(!config('news_hourly.enabled')) Schedule::command('news:cycle')->cron('0 7,10,13,16,19 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(180);
@@ -25,7 +25,7 @@ Schedule::command('news:daily')->dailyAt('07:00')->timezone('Europe/Amsterdam')-
 
 // Local text and laptop images can both pause an unfinished round.
 if(config('news_hourly.enabled')&&(config('news.use_local_text_ai')||app(\App\Services\LaptopImages::class)->enabled())) {
- Schedule::command('news:hourly --resume --per-category='.(int)config('news_hourly.per_category',3))
+ Schedule::command('news:hourly --resume --per-category='.(int)config('news_hourly.per_category',1))
   ->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-hourly.log'));
 }
 
@@ -67,5 +67,5 @@ Schedule::command('support:thank --limit=5')->everyMinute()->withoutOverlapping(
 // Shared public feed stock; no user preferences are sent to publishers.
 if(config('news-feeds.enabled')){
  Schedule::command('news:sources --collect')->cron('5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
- Schedule::command('news:sources --tick')->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
+ if(!config('news_hourly.enabled')) Schedule::command('news:sources --tick')->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
 }
