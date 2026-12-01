@@ -5,7 +5,7 @@
 @endphp
 <div class="newspaper-story" data-newspaper-story>
 <article class="newspaper-article">
-<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a data-story-back href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></nav>
+<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a data-story-back href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><span class="newspaper-topic">@unless($own)<span class="newspaper-summary-label">{{ $en?'AI-generated summary':'AI-samenvatting' }}</span>@endunless<a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></span></nav>
 @if($hasPhoto)
 <figure class="article-photo newspaper-photo"><img src="{{ $seoArticle->photo['url'] }}" alt="{{ $seoArticle->photo['description']??$storyText['title'] }}" width="1024" height="576" fetchpriority="high" decoding="async" data-article-photo>
 @if($seoArticle->photo['generated']??false)
@@ -16,7 +16,6 @@
 <h1 class="newspaper-title" id="articleTitle">{{ $storyText['title'] }}</h1>
 @if($seoArticle->story_places)<p class="meta">{{ $en?'Story location: ':'Dit verhaal speelt in: ' }}{{ implode(' · ',array_map(fn($place)=>mb_convert_case($place,MB_CASE_TITLE,'UTF-8'),$seoArticle->story_places)) }}</p>@endif
 <div class="newspaper-copy">
-@unless($own)<p class="newspaper-summary-label">{{ $en?'AI-generated summary':'AI-samenvatting' }}</p>@endunless
 @foreach($storyText['body'] as $paragraph)@if(isset($seoStory['summary_headings'][$locale][$loop->index]))<h2>{{ $seoStory['summary_headings'][$locale][$loop->index] }}</h2>@endif<p>{{ $paragraph }}</p>@endforeach
 @if(!$own && \App\Support\StorySeo::safeUrl($seoArticle->source_url))<div class="sourcebox"><a class="primary" href="{{ $seoArticle->source_url }}" target="_blank" rel="noopener noreferrer">{{ $en?'Read more at the source ↗':'Lees verder bij de bron ↗' }}</a><span class="sourcebox-name">{{ $en?'Source: ':'Bron: ' }}{{ $seoArticle->source_name }}</span></div>@endif
 </div>

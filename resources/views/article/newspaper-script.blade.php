@@ -22,7 +22,8 @@ function renderArticle(){
  if(!same)actionMessage='';
  const keepFocus=same&&target.contains(active)&&active.id==='commentBody',selection=keepFocus?[active.selectionStart,active.selectionEnd]:null,readerTop=$('reader').scrollTop;
  const sourceUrl=safeWebUrl(d.url),by=own?'<span>'+(nl?'Van onze community':'From our community')+'</span><strong>'+esc(d.source)+'</strong>':(sourceUrl?'<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">'+esc(d.source)+' ↗</a>':'<strong>'+esc(d.source)+'</strong>');
- const crumb='<nav class="story-breadcrumb" aria-label="'+(nl?'Kruimelpad':'Breadcrumb')+'"><a href="'+homePath('all')+'">← '+(nl?'Terug naar lichtpuntjes':'Back to bright spots')+'</a><a class="news-category" href="'+homePath(d.cat)+'">'+esc(t[d.cat]||d.cat)+'</a></nav>';
+ const summaryLabel=own?'':'<span class="newspaper-summary-label">'+(nl?'AI-samenvatting':'AI-generated summary')+'</span>';
+ const crumb='<nav class="story-breadcrumb" aria-label="'+(nl?'Kruimelpad':'Breadcrumb')+'"><a href="'+homePath('all')+'">← '+(nl?'Terug naar lichtpuntjes':'Back to bright spots')+'</a><span class="newspaper-topic">'+summaryLabel+'<a class="news-category" href="'+homePath(d.cat)+'">'+esc(t[d.cat]||d.cat)+'</a></span></nav>';
  const photo=usablePhoto(d)?'<figure class="article-photo newspaper-photo">'+photoMarkup(d,true)+(d.photo.generated?'<div class="newspaper-photo-label">'+aiImageLabel(d)+'</div>':'')+'</figure>':'';
  const location=Array.isArray(d.places)&&d.places.length?'<p class="meta">'+(nl?'Dit verhaal speelt in: ':'Story location: ')+d.places.map(p=>esc(p)).join(' · ')+'</p>':'';
  const at=d.attribution,license=at?safeWebUrl(at.license_url):'';
@@ -33,14 +34,13 @@ function renderArticle(){
  const share='<button type="button" class="share-story newspaper-share-toggle" aria-controls="shareOptions" aria-expanded="'+(shareMenuId===d.id)+'" data-share="'+esc(d.id)+'"'+(shareSending?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 3 6 6-6 6V11C8 11 5 13 3 19c0-9 4-13 12-13Z"/></svg>'+(nl?'Deel dit lichtpuntje':'Share this bright spot')+'</button>';
  $('readerCat').textContent=t[d.cat]||d.cat;
  const headingTag=isDetail?'h2':'h3';
- const summaryLabel=own?'':'<p class="newspaper-summary-label">'+(nl?'AI-samenvatting':'AI-generated summary')+'</p>';
  const body=d[lang].body.map((p,i)=>{
   const heading=d.summary_headings?.[lang]?.[i];
   return (heading?'<'+headingTag+'>'+esc(heading)+'</'+headingTag+'>':'')+'<p>'+esc(p)+'</p>';
  }).join('');
  const metadata='<div class="article-source">'+by+'<span aria-hidden="true">·</span><time datetime="'+esc(d.date||'')+'">'+date(d.date)+'</time>'+(d.content_updated_at?'<span>'+(nl?'Bijgewerkt':'Updated')+' <time datetime="'+esc(d.content_updated_at)+'">'+date(d.content_updated_at)+'</time></span>':'')+'</div>';
  const titleTag=isDetail?'h1':'h2';
- target.innerHTML='<div class="newspaper-story" data-newspaper-story><article class="newspaper-article">'+crumb+photo+'<'+titleTag+' class="newspaper-title" id="articleTitle">'+esc(d[lang].title)+'</'+titleTag+'>'+location+'<div class="newspaper-copy">'+summaryLabel+body+source+'</div><div class="newspaper-ribbon"'+(isDetail?' id="article-heart"':'')+'>'+newspaperEngagement(d)+share+shareMarkup(d.id)+'<p class="action-notice" data-article-notice role="status">'+esc(actionMessage)+'</p></div><footer class="newspaper-credits">'+metadata+credit+(d.photo?.generated?'':photoCredit(d))+'</footer></article>'+communityMarkup(d.id)+lightspotReportMarkup(d.id)+newspaperRelatedMarkup(d)+'</div>';
+ target.innerHTML='<div class="newspaper-story" data-newspaper-story><article class="newspaper-article">'+crumb+photo+'<'+titleTag+' class="newspaper-title" id="articleTitle">'+esc(d[lang].title)+'</'+titleTag+'>'+location+'<div class="newspaper-copy">'+body+source+'</div><div class="newspaper-ribbon"'+(isDetail?' id="article-heart"':'')+'>'+newspaperEngagement(d)+share+shareMarkup(d.id)+'<p class="action-notice" data-article-notice role="status">'+esc(actionMessage)+'</p></div><footer class="newspaper-credits">'+metadata+credit+(d.photo?.generated?'':photoCredit(d))+'</footer></article>'+communityMarkup(d.id)+lightspotReportMarkup(d.id)+newspaperRelatedMarkup(d)+'</div>';
  target.dataset.newspaperId=d.id;
  if(same)$('reader').scrollTop=readerTop;else $('reader').scrollTop=0;
  if(keepFocus&&$('commentBody')){const field=$('commentBody');field.focus({preventScroll:true});field.setSelectionRange(...selection);}
