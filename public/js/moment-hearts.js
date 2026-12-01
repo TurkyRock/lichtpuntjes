@@ -16,15 +16,105 @@
    if (String(result.moment_id) !== id || typeof result.liked !== 'boolean' || !Number.isInteger(result.hearts_count) || result.hearts_count < 0) throw new Error('Invalid response');
    sameForms(id).forEach(f => {
     const b = f.querySelector('button'), en = document.documentElement.lang === 'en';
-    b.textContent = (result.liked ? '♥' : '♡') + ' ' + result.hearts_count;
+    b.textContent = f.hasAttribute('data-heart-list-separated') ? (result.liked ? '−' : '+')
+      : (result.liked ? '♥' : '♡') + ' ' + result.hearts_count;
+    const counter = f.parentElement.querySelector('[data-heart-total]');
+    if (counter) counter.textContent = result.hearts_count;
     b.setAttribute('aria-pressed', String(result.liked));
     b.setAttribute('aria-label', en ? (result.liked ? 'Remove heart' : 'Give a heart') : (result.liked ? 'Hartje intrekken' : 'Geef een hartje'));
     f.querySelector('[name="liked"]').value = result.liked ? '0' : '1';
    });
    document.dispatchEvent(new CustomEvent('lichtpunt:points-check', {detail:{}}));
+   document.dispatchEvent(new CustomEvent('lichtpunt:heart-changed', {detail:{url:'/hartjes/moment/'+id,count:result.hearts_count}}));
   } catch (error) {
    sameForms(id).forEach(f => { f.querySelector('[role="status"]').textContent = document.documentElement.lang === 'en' ? 'Could not save your heart. Please try again.' : 'Je hartje kon niet worden opgeslagen. Probeer opnieuw.'; });
   } finally {pending.delete(id); busy(id, false);}
+ });
+})();
+
+(() => {
+ 'use strict';
+ const en = document.documentElement.lang === 'en';
+ const dialog = document.createElement('dialog');
+ dialog.className = 'heart-names-dialog';
+ dialog.setAttribute('aria-labelledby', 'heartNamesTitle');
+ dialog.innerHTML = '<header><h2 id="heartNamesTitle">'+(en?'Hearts':'Hartjes')+'</h2><button type="button" class="heart-names-close" aria-label="'+(en?'Close':'Sluiten')+'">×</button></header><div class="heart-names-panel"></div>';
+ document.body.append(dialog);
+ const panel = dialog.querySelector('.heart-names-panel');
+ let request, opener;
+ dialog.querySelector('button').addEventListener('click', () => dialog.close());
+ dialog.addEventListener('close', () => { request?.abort(); opener?.focus(); });
+
+ async function load(page = 1) {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  if (page === 1) panel.replaceChildren();
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  status.textContent = en ? 'Loading…' : 'Laden…';
+  panel.append(status);
+  try {
+   const url = new URL(opener.dataset.heartNames, window.location.origin);
+   url.searchParams.set('page', page);
+   const response = await fetch(url, {headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
+   if (!response.ok) throw new Error('Heart names unavailable');
+   const result = await response.json();
+   if (controller.signal.aborted) return;
+   let list = panel.querySelector('ul');
+   if (!list && result.members.length) {
+    list = document.createElement('ul');
+    panel.append(list);
+   }
+   for (const member of result.members) {
+    const item = document.createElement('li');
+    const avatar = document.createElement('span');
+    avatar.className = 'heart-names-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = Array.from(member.name.trim())[0]?.toLocaleUpperCase() ?? '♥';
+    if (member.photo && /^\/profielfotos\/\d+$/.test(member.photo)) {
+     const photo = document.createElement('img');
+     photo.alt = '';
+     photo.src = member.photo;
+     photo.addEventListener('error', () => photo.remove(), {once:true});
+     avatar.append(photo);
+    }
+    const name = document.createElement('span');
+    name.textContent = member.name;
+    item.append(avatar,name);
+    list.append(item);
+   }
+   if (list) status.remove();
+   else status.textContent = en ? 'No hearts yet.' : 'Nog geen hartjes.';
+   if (result.next_page) addButton(en?'Show more':'Toon meer', result.next_page);
+  } catch {
+   if (controller.signal.aborted) return;
+   status.textContent = en?'The list could not be loaded.':'De lijst kon niet worden geladen.';
+   addButton(en?'Try again':'Opnieuw proberen', page);
+  }
+
+  function addButton(label, nextPage) {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.textContent = label;
+   button.addEventListener('click', () => { button.remove(); status.remove(); load(nextPage); });
+   panel.append(button);
+  }
+ }
+
+ document.addEventListener('click', event => {
+  const trigger = event.target.closest('button[data-heart-names]');
+  if (!trigger) return;
+  opener = trigger;
+  dialog.showModal();
+  load();
+ });
+ document.addEventListener('lichtpunt:heart-changed', event => {
+  const {url,count} = event.detail;
+  document.querySelectorAll('button[data-heart-names]').forEach(button => {
+   if (button.dataset.heartNames === url) button.querySelector('[data-heart-total]').textContent = count;
+  });
+  if (dialog.open && opener?.dataset.heartNames === url) load();
  });
 })();
 

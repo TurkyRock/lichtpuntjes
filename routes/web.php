@@ -56,6 +56,7 @@ Route::middleware('guest')->group(function(){
 });
 Route::post('/uitloggen',[Accounts::class,'logout'])->middleware('auth');
 Route::middleware(['auth',CommunityActive::class])->group(function(){
+ Route::get('/hartjes/{kind}/{id}',\App\Http\Controllers\HeartNamesController::class)->whereIn('kind',['artikel','moment'])->whereNumber('id')->middleware(['verified','throttle:60,1']);
  Route::post('/lichtpuntjes/meldingen',[\App\Http\Controllers\LightpointNoticeController::class,'collect'])->middleware(['verified','throttle:12,1,lightpoint-notice:']);
  Route::post('/lichtpuntjes/voortgang/bekeken',[\App\Http\Controllers\LightpointNoticeController::class,'acknowledge'])->middleware(['verified','throttle:30,1,lightpoint-progress:']);
  Route::get('/profiel',[Community::class,'profile']);

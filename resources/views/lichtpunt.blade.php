@@ -43,6 +43,7 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 const signedIn=@json(auth()->check());
+const canSeeHeartNames=@json((bool)(auth()->user()?->is_admin && auth()->user()->hasVerifiedEmail()));
 let newsView=@json(($feed['nearby']??false)?'nearby':(request('view')==='all'?'all':(($feed['personalized']??false)?'for-you':'all')));
 const threadState={},commentDrafts={},replyTargets={};let commentSending=false,shareSending=false,shareMenuId=null;
 
@@ -176,7 +177,7 @@ async function setLike(id){
     const d=data.find(d=>d.id===id)||openedStory;
     if(!d||d.id!==id||pendingLikes.has(id))return;
     pendingLikes.add(id);actionMessage='';$('actionNotice').textContent='';const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent='';paintEngagement(id);
-    try{updateStats(id,await postEngagement(id,'like',{liked:!d.liked}));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}
+    try{const result=await postEngagement(id,'like',{liked:!d.liked});updateStats(id,result);document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}));document.dispatchEvent(new CustomEvent('lichtpunt:heart-changed',{detail:{url:'/hartjes/artikel/'+id,count:result.likes_count}}))}
     catch(e){actionMessage=lang==='nl'?(e.message==='Engagement unavailable'?'Je like kon niet worden opgeslagen. Probeer opnieuw.':e.message):'Your like could not be saved. Check your account and try again.';$('actionNotice').textContent=actionMessage;const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent=actionMessage}
     finally{pendingLikes.delete(id);paintEngagement(id)}
 }

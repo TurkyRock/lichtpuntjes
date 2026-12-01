@@ -14,7 +14,7 @@
 #stories .category-clothesline .filters a[data-cat=people]{--tag-bg:url('/images/button-paper-grain.svg');--tag-tone:#ebc6af}
 #stories .category-clothesline .filters a[aria-current=page]{--tag-tone:#245442;--tag-bg:url('/images/button-paper-grain.svg');color:#fffbed;background:none}
 #stories .category-clothesline .filter-icon{width:29px;height:29px;display:block;flex:none;filter:drop-shadow(0 1px 1px #153e3920)}
-.category-label{min-width:0;max-width:100%;overflow-wrap:normal;text-wrap:balance}
+.category-label{min-width:0;max-width:100%;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance}
 #stories .category-clothesline .category-peg{position:absolute;top:-23px;left:calc(50% - 6px);width:13px;height:36px;display:block;z-index:3;pointer-events:none;background:url('/images/category-clothespin.svg') center/contain no-repeat;transform:rotate(5deg);filter:drop-shadow(1px 2px 1px #584a3033)}
 #stories .category-clothesline .filters a:nth-child(even) .category-peg{transform:rotate(-4deg)}
 #stories .category-clothesline .category-chosen{display:none;font:750 11px/1.2 system-ui,sans-serif;padding:3px 5px;color:#234d3b;background:#f6d77e;border-radius:3px;white-space:nowrap}

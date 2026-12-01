@@ -23,17 +23,40 @@ class StorySeo
   $text=$article->{$locale};
   $body=$text['body']??[];
   if (!is_array($body)) return [];
+  preg_match_all('/[\p{L}\p{N}]+/u',implode(' ',array_filter($body,'is_string')),$words);
+  $budget=match(true) {
+   count($words[0])>=240=>3,
+   count($words[0])>=170=>2,
+   count($words[0])>=100=>1,
+   default=>0,
+  };
+  if (!$budget) return [];
+  $headings=$text['headings']??[];
   if (count($body)===3 && str_ends_with((string)$article->source_url,'/healing-wounds-and-reducing-waste-creating-bandages-future')) {
-   return $locale==='en'
+   $headings=$locale==='en'
     ? ['Dressings designed to break down','From brewing waste to flexible mesh','Testing safety and performance']
     : ['Verband dat kan afbreken','Van bierresten tot flexibele netjes','Veiligheid en werking testen'];
   }
-  $headings=$text['headings']??[];
-  if (count($body)<3 || !is_array($headings) || !array_is_list($headings) || count($headings)!==count($body)) return [];
-  foreach ($headings as $heading) {
-   if (!is_string($heading) || trim($heading)==='' || mb_strlen($heading)>85) return [];
+  $result=[];
+  foreach (array_values($body) as $index=>$paragraph) {
+   if (!is_string($paragraph) || trim($paragraph)==='') continue;
+   $heading=is_array($headings)?($headings[$index]??null):null;
+   if (is_string($heading) && trim($heading)!=='' && mb_strlen($heading)<=85
+       && !str_ends_with(trim($heading),'…')
+       && !str_starts_with(Str::slug($paragraph),Str::slug($heading))
+       && Str::slug($heading)!==Str::slug($text['title']??'')) {
+    $result[$index]=trim($heading);
+    continue;
+   }
   }
-  return $headings;
+  if (count($result)<=$budget) return $result;
+  $indices=array_keys($result);
+  $selected=[];
+  for ($section=0;$section<$budget;$section++) {
+   $index=$indices[(int)floor(($section+.5)*count($indices)/$budget)];
+   $selected[$index]=$result[$index];
+  }
+  return $selected;
  }
  public static function absolute(string $path):string{return rtrim((string)config('app.url'),'/').$path;}
  public static function home(string $lang='nl',string $category='all',int $page=1):string {

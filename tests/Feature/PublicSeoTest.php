@@ -20,7 +20,8 @@ class PublicSeoTest extends TestCase {
   $a=$this->article(['source_url'=>$url,'source_description'=>$text,
    'source_attribution'=>['source_key'=>'horizon','author'=>'Originele auteur','verified_item'=>true,'original_url'=>$url,
     'original_title'=>'Original story','license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/','text_hash'=>hash('sha256',$text)],
-   'nl'=>['title'=>'Nieuw verband in ontwikkeling','teaser'=>'Een onderzoek naar verband.', 'body'=>['Eerste alinea.','Tweede alinea.','Derde alinea.']],
+   'nl'=>['title'=>'Nieuw verband in ontwikkeling','teaser'=>'Een onderzoek naar verband.',
+    'body'=>array_fill(0,3,str_repeat('De onderzoekers toetsen de eigenschappen van het nieuwe materiaal. ',9))],
   ]);
   $this->get(StorySeo::path($a))->assertOk()->assertSeeInOrder([
    'class="article-photo newspaper-photo"','class="newspaper-photo-label"','class="newspaper-title"',
@@ -28,6 +29,14 @@ class PublicSeoTest extends TestCase {
    '<h2>Veiligheid en werking testen</h2>','id="article-heart"','class="newspaper-credits"',
    'Originele auteur','CC BY 4.0',
   ],false);
+ }
+ public function test_summary_headings_follow_word_count_and_skip_copied_openings():void {
+  $article=new Article(['nl'=>['title'=>'Een ontwikkeling','body'=>array_fill(0,3,'Een korte alinea.'),'headings'=>['Eerste kop','Tweede kop','Derde kop']]]);
+  $this->assertSame([],StorySeo::summaryHeadings($article,'nl'));
+  $article->nl=['title'=>'Een ontwikkeling',
+   'body'=>array_fill(0,3,str_repeat('De onderzoekers verrichten verschillende metingen. ',8)),
+   'headings'=>['De onderzoekers verrichten verschillende metingen','Meetmethoden','De resultaten']];
+  $this->assertSame([2=>'De resultaten'],StorySeo::summaryHeadings($article,'nl'));
  }
  public function test_highlights_are_excluded_from_the_homepage_and_feed_pagination():void {
   $author=User::factory()->create();

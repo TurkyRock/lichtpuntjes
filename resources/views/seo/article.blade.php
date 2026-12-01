@@ -24,10 +24,11 @@
 @if(session('article_heart_status'))
 <p role="status">{{ session('article_heart_status')==='given'?($en?'Heart given':'Hartje gegeven'):($en?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') }}</p>
 @endif<div class="newspaper-engagement" data-engagement="{{ $seoArticle->id }}">
-<form method="post" action="/news/{{ $seoArticle->id }}/{{ auth()->check()?'like':'heart-login' }}?lang={{ $locale }}">
+<div class="heart-names-anchor"><form method="post" action="/news/{{ $seoArticle->id }}/{{ auth()->check()?'like':'heart-login' }}?lang={{ $locale }}">
 @csrf
 <input type="hidden" name="liked" value="{{ $isLiked?'0':'1' }}"><button type="submit" class="like-button newspaper-like" data-newspaper-like aria-pressed="{{ $isLiked?'true':'false' }}" aria-label="{{ $isLiked?($en?'Remove heart':'Hartje verwijderen'):($en?'Give a heart':'Geef een hartje') }}"><span class="newspaper-like-inner"><span class="newspaper-heart" aria-hidden="true">{{ $isLiked?'♥':'♡' }}</span><span>{{ $isLiked?($en?'Heart given':'Hartje gegeven'):($en?'Give a heart':'Geef een hartje') }}</span><span class="newspaper-number">{{ number_format((int)$seoArticle->likes_count,0,$en?'.':',',$en?',':'.') }}</span></span></button></form>
-<span class="newspaper-views"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-read-count aria-live="polite"><span class="newspaper-number">{{ number_format((int)$seoArticle->views_count,0,$en?'.':',',$en?',':'.') }}</span><span>{{ $en?'reads':'keer gelezen' }}</span></span></span>
+@include('shared.heart-names',['kind'=>'artikel','id'=>$seoArticle->id,'count'=>(int)$seoArticle->likes_count])
+</div><span class="newspaper-views"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-read-count aria-live="polite"><span class="newspaper-number">{{ number_format((int)$seoArticle->views_count,0,$en?'.':',',$en?',':'.') }}</span><span>{{ $en?'reads':'keer gelezen' }}</span></span></span>
 </div><button type="button" class="share-story newspaper-share-toggle" data-share="{{ $seoArticle->id }}" aria-controls="shareOptions" aria-expanded="false">{{ $en?'Share this bright spot':'Deel dit lichtpuntje' }}</button></div>
 <footer class="newspaper-credits"><div class="article-source">
 @if($own)<span>{{ $en?'From our community':'Van onze community' }}</span><strong>{{ $seoArticle->source_name }}</strong>
