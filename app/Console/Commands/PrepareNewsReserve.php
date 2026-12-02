@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Article;
+use App\Services\AiAvailability;
 use App\Services\{ArticleImageRejected, ArticlePhotoFinder, GeminiTemporaryException, ImageBudgetException, ImagePendingException, LichtpuntIllustrationPrompt, LocalAiPending, NewsCategoryBalance, NewsImporter};
 use App\Services\Maintenance\StorageUsage;
 use App\Services\NewsFeeds\{Pool, Rights};
@@ -38,8 +39,11 @@ class PrepareNewsReserve extends Command
             $stock = $this->stock($photos,$rights);
             // Stop starting work before the next hourly publication slot.
             $deadline = microtime(true) + 40;
-            $textAvailable = true;
-            foreach (NewsCategoryBalance::CATEGORIES as $category) {
+            $availability = app(AiAvailability::class);
+            $textAvailable = $availability->newsTextRetryAt() === null;
+            $categories = NewsCategoryBalance::CATEGORIES;
+            usort($categories, fn ($left, $right) => ($stock->get($left)?->count()??0) <=> ($stock->get($right)?->count()??0));
+            foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || !NewsImportWindow::isOpen()) break;
                 $prepared = $stock->get($category);
                 if (($prepared?->count()??0)>=$target) continue;
@@ -72,7 +76,9 @@ class PrepareNewsReserve extends Command
                     }
                 } catch (ImagePendingException|LocalAiPending) {
                     continue;
-                } catch (GeminiTemporaryException) {
+                } catch (GeminiTemporaryException $error) {
+                    $retry = $availability->deferNewsText($error);
+                    $this->warn('Gemini tijdelijk niet beschikbaar voor de voorraad. Nieuwe tekstpoging vanaf '.$retry->timezone('Europe/Amsterdam')->format('d-m H:i').'.');
                     $textAvailable = false;
                 } catch (ImageBudgetException $error) {
                     $this->warn($error->getMessage());

@@ -55,12 +55,12 @@ class NewsImporter {
         }
         $query=['apikey' =>config('news.newsdata_key'),'language'=>'en,nl,es,fr,de','category'=>$category===null?'entertainment,sports,environment,science,technology':$sources[$category],'size'=>10];
         // Environment covers both wildlife and sustainability. A keyword narrows these two feeds.
-        if($category==='nature')$query['q']='wildlife OR animals OR biodiversity OR conservation OR natuur OR dieren OR especies';
+        if($category==='nature')$query['q']='wildlife OR animals OR biodiversity OR conservation OR rescue OR "new species" OR natuur OR dieren OR especies';
         if($category==='energy')$query['q']='renewable OR solar OR recycling OR sustainability OR duurzaamheid';
         if($category==='games')$query['q']='videogame OR videogames OR gaming OR esports OR computerspel';
         if($dutch){
             $query['country']='nl';$query['language']='nl,en';
-            if($category==='nature')$query['q']='natuur OR dieren OR biodiversiteit OR natuurherstel OR wildlife OR conservation';
+            if($category==='nature')$query['q']='natuur OR dieren OR biodiversiteit OR natuurherstel OR dierenredding OR wildlife OR conservation';
             if($category==='energy')$query['q']='duurzaamheid OR zonneenergie OR windenergie OR hergebruik OR circulair OR renewable OR recycling';
         }
         if($cursor)$query['page']=$cursor;

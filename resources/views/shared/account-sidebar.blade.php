@@ -10,10 +10,12 @@
   ['activity', $accountEn ? 'My activity' : 'Mijn activiteit', [
    ['/profiel', 'badges', $accountEn ? 'Bright points & badges' : 'Lichtpunten & badges', request()->is('profiel') && $sidebarSection === 'badges', 'trophy'],
    ['/profiel', 'comments', $accountEn ? 'My comments' : 'Mijn reacties', request()->is('profiel') && $sidebarSection === 'comments', 'heart'],
+   ['/profiel/reactiemeldingen', null, $accountEn ? 'Reply notifications' : 'Reactiemeldingen', request()->is('profiel/reactiemeldingen'), 'replies'],
    ['/profiel', 'points', $accountEn ? 'Points history' : 'Puntenoverzicht', request()->is('profiel') && $sidebarSection === 'points', 'plus'],
    ['/mijn-bijdragen', null, $accountEn ? 'My donations' : 'Mijn donaties', request()->is('mijn-bijdragen'), 'donations'],
   ]],
   ['account', 'Account', [
+   ['/profiel/mail', null, $accountEn ? 'Email preferences' : 'Mailvoorkeuren', request()->is('profiel/mail'), 'mail'],
    ['/profiel', 'invite', $accountEn ? 'Invite a friend' : 'Nodig iemand uit', request()->is('profiel') && $sidebarSection === 'invite', 'invite'],
    ['/privacy/verzoeken', null, $accountEn ? 'My data' : 'Mijn gegevens', request()->is('privacy/verzoeken','profiel/email/*','beveiliging','beveiliging/*'), 'settings'],
    ['/mijn-momentjes/prullenbak', null, $accountEn ? 'Trash' : 'Prullenbak', request()->is('mijn-momentjes/prullenbak'), 'trash'],

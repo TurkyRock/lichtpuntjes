@@ -140,10 +140,10 @@ class SiteMailTest extends TestCase
         MomentReply::create(['user_id'=>$sender->id,'moment_id'=>$moment->id,'body'=>'Nog in behandeling']);
 
         $this->actingAs($owner)->get('/profiel/reactiemeldingen')->assertOk()
-            ->assertSee('site-reply-bell')->assertSee('Een vriendelijke lezer')
+            ->assertSee('Account, ongelezen reacties')->assertSee('Reactiemeldingen, ongelezen reacties')->assertSee('Een vriendelijke lezer')
             ->assertSee('Wat leuk om te lezen!')->assertSee('Dank je voor je reactie!')->assertDontSee('Nog in behandeling');
         $this->post('/profiel/reactiemeldingen/gelezen')->assertRedirect();
-        $this->get('/profiel/reactiemeldingen')->assertOk()->assertDontSee('site-reply-bell')
+        $this->get('/profiel/reactiemeldingen')->assertOk()->assertDontSee('has-unread-replies')
             ->assertSee('Wat leuk om te lezen!');
         $this->actingAs($sender)->get('/profiel/reactiemeldingen')->assertOk()->assertDontSee('Wat leuk om te lezen!');
     }

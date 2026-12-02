@@ -30,8 +30,8 @@ Schedule::command('news:daily')->dailyAt('07:00')->timezone('Europe/Amsterdam')-
 
 // Local text and laptop images can both pause an unfinished round.
 if(config('news_hourly.enabled')) {
- Schedule::command('news:hourly --resume --per-category='.(int)config('news_hourly.per_category',1))
-  ->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-hourly.log'));
+ Schedule::command('news:hourly --resume --start-missed --per-category='.(int)config('news_hourly.per_category',1))
+  ->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen() && now('Europe/Amsterdam')->minute>0)->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-hourly.log'));
 }
 
 // Also resumes quota-paused text checks, even when the laptop is offline.

@@ -85,23 +85,64 @@ class HourlyNewsCollectionTest extends TestCase
     }
     public function test_exhausted_sources_do_not_lower_the_quality_bar_or_loop_forever():void {
         $this->mock(NewsImporter::class,fn($m)=>$m->shouldReceive('fetchPage')->times(7)->andReturn(['created'=>[],'next'=>null]));
-        $this->mock(ArticlePhotoFinder::class,fn($m)=>$m->shouldNotReceive('attach'));
+        $this->photos(1);
         $this->artisan('news:hourly')->assertSuccessful();$this->assertDatabaseCount('articles',0);
+        $this->story('nature');
+        $this->artisan('news:hourly',['--resume'=>true])->assertSuccessful();
+        $this->assertSame(1,Article::visible()->count());
     }
-    public function test_temporary_gemini_failure_finishes_the_hour_with_candidate_still_private():void {
-        foreach(NewsCategoryBalance::CATEGORIES as $cat)for($i=0;$i<($cat==='nature'?2:3);$i++)$this->story($cat);
+    public function test_temporary_gemini_failure_allows_ready_stock_and_resumes_within_the_hour():void {
+        foreach(NewsCategoryBalance::CATEGORIES as $cat)for($i=0;$i<(in_array($cat,['nature','games'])?2:3);$i++)$this->story($cat);
         $pending=$this->story('nature','pending');
-        $this->photos(20);
+        $this->photos(21);
         $this->mock(NewsImporter::class,function($m)use($pending){
             $m->shouldReceive('assess')->once()->withArgs(fn($a,$stage,$status)=>$a->id===$pending->id&&$stage===true&&$status==='news_ready')
                 ->andThrow(new GeminiTemporaryException('Gemini HTTP 503.'));
+            $m->shouldReceive('assess')->once()->withArgs(fn($a)=>$a->id===$pending->id)->andReturnUsing(fn($a)=>$a->update(['status'=>'news_ready']));
             $m->shouldNotReceive('fetchPage');
         });
         $this->artisan('news:hourly')->assertSuccessful();
+        $this->assertSame(19,Article::where('status','published')->count());
+        $this->story('games');
         $this->artisan('news:hourly',['--resume'=>true])->assertSuccessful();
         $this->assertSame('pending',$pending->fresh()->status);
         $this->assertSame(20,Article::where('status','published')->count());
-        $this->assertSame('gemini_unavailable',json_decode(File::get($this->folder.'/state.json'),true)['finish_reason']);
+        $this->assertFalse(json_decode(File::get($this->folder.'/state.json'),true)['finished']);
+        $this->travel(2)->minutes();
+        $this->artisan('news:hourly',['--resume'=>true])->assertSuccessful();
+        $this->assertThreeNew();
+    }
+
+    public function test_minute_scheduler_can_start_a_missed_hour_once():void {
+        config(['news_hourly.per_category'=>1]);
+        $this->ready(1);
+        $this->photos(7);
+        $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));
+        $this->travel(1)->minutes();
+        $this->artisan('news:hourly',['--resume'=>true])->assertSuccessful();
+        $this->assertSame(0,Article::visible()->count());
+        $this->artisan('news:hourly',['--resume'=>true,'--start-missed'=>true])->assertSuccessful();
+        $this->artisan('news:hourly',['--resume'=>true,'--start-missed'=>true])->assertSuccessful();
+        $this->assertSame(7,Article::visible()->count());
+    }
+
+    public function test_text_assessment_rotates_between_open_categories():void {
+        config(['news_hourly.per_category'=>1,'news-feeds.enabled'=>false]);
+        $this->ready(1);
+        Article::whereIn('category',['science','games'])->update(['status'=>'pending']);
+        $rejected=$this->story('science','pending');
+        $this->photos(7);
+        $assessed=[];
+        $this->mock(NewsImporter::class,function($m)use(&$assessed,$rejected){
+            $m->shouldNotReceive('fetchPage');
+            $m->shouldReceive('assess')->times(3)->andReturnUsing(function(Article $article)use(&$assessed,$rejected){
+                $assessed[]=$article->category;
+                $article->update(['status'=>$article->is($rejected)?'rejected':'news_ready']);
+            });
+        });
+        $this->artisan('news:hourly')->assertSuccessful();
+        $this->assertSame(['science','games','science'],$assessed);
+        $this->assertSame(7,Article::visible()->count());
     }
 
     public function test_production_target_publishes_one_per_category_and_keeps_extra_news_ready():void {

@@ -95,7 +95,9 @@ class Pool
             }else{
                 // Rotate publishers to stop a busy source swallowing all supplement slots.
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
-                $rows=$rows->sortBy(fn($r)=>$r->source_key===$last?1:0);
+                $rows=$rows->sortBy(fn($r)=>(
+                    \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
+                )+($r->source_key===$last?1:0));
             }
             foreach($rows as $row){
                 $source=config('news-feeds.sources.'.$row->source_key);

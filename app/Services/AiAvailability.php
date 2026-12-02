@@ -2,8 +2,19 @@
 namespace App\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 class AiAvailability {
  private function key():string{return 'gemini:'.config('news.gemini_model');}
+ public function newsTextRetryAt():?CarbonImmutable {
+  if(config('news.use_local_text_ai'))return null;
+  $retry=Cache::get('news-text-retry:'.$this->key());
+  return is_string($retry)&&CarbonImmutable::parse($retry)->isFuture()?CarbonImmutable::parse($retry):null;
+ }
+ public function deferNewsText(GeminiTemporaryException $error):CarbonImmutable {
+  $retry=$error instanceof AiWaitException?$error->retryAt:CarbonImmutable::now('UTC')->addMinutes(2);
+  Cache::put('news-text-retry:'.$this->key(),$retry->toIso8601String(),$retry);
+  return $retry;
+ }
  public function check():void {
   if(config('local-ai.enabled'))return;
   $row=DB::table('ai_service_pauses')->where('service',$this->key())->first();

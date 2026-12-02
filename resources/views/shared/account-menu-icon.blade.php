@@ -9,6 +9,8 @@
 @case('plus')<path d="M12 3v18M3 12h18"/>@break
 @case('donations')<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9h18M7 14h5"/>@break
 @case('invite')<path d="m3 10 18-7-7 18-4-7Z M10 14 21 3"/>@break
+@case('replies')<path d="M21 11a7 7 0 0 1-7 7H8l-5 3V11a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7Z"/>@break
+@case('mail')<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>@break
 @case('settings')<path d="m9 3 1-2h4l1 2 3 2 2 1v4l-2 2v3l-1 2-3 1-2 3-3-2-3-1-1-3v-3l-2-2V6l2-1Z" transform="translate(1 1) scale(.92)"/><circle cx="12" cy="11" r="3"/>@break
 @case('trash')<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>@break
 @endswitch

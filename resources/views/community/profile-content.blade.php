@@ -10,7 +10,6 @@ $sectionTitles = [
 @endphp
 <div data-account-section="{{ $accountSection }}">
 <h1>{{ $sectionTitles[$accountSection] }}</h1>
-@if($accountSection==='overview')<p><a href="/profiel/reactiemeldingen?lang={{ app()->getLocale() }}">{{ $profileEn?'Reply notifications':'Reactiemeldingen' }}</a> · <a href="/profiel/mail?lang={{ app()->getLocale() }}">{{ $profileEn?'Email preferences':'Mailvoorkeuren' }}</a></p>@endif
 @if($accountSection === 'overview')
 <p class="account-intro">{{ $profileEn ? 'Good to see you, '.$user->name.'. Here are your little joys and kind contributions.' : 'Fijn dat je er bent, '.$user->name.'. Hier vind je jouw kleine gelukjes en vriendelijke bijdragen.' }}</p>
 @if(!$user->news_preferences_answered_at)
