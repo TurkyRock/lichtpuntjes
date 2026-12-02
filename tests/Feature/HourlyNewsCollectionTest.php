@@ -131,6 +131,83 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame(1,Article::visible()->where('category','nature')->count());
     }
 
+    public function test_publisher_pool_can_fill_all_categories_during_newsdata_cooldown():void {
+        config(['news_hourly.per_category'=>1,'news-feeds.enabled'=>true,'news.newsdata_key'=>'test']);
+        Http::fake(['newsdata.io/*'=>Http::response([],429)]);
+        $pool=$this->partialMock(\App\Services\NewsFeeds\Pool::class);
+        $pool->shouldReceive('select')->with(null,'nature')->once()->andReturnNull();
+        $importer=app(NewsImporter::class);
+        for($i=0;$i<2;$i++){
+            try{
+                $importer->fetchPage('provider-continuation','nature');
+                $this->fail('Expected the provider cooldown.');
+            }catch(\App\Services\NewsDataRateLimitException $e){
+                $this->assertSame(now()->addMinutes(15)->timestamp,$e->retryAt->timestamp);
+            }
+        }
+        Http::assertSentCount(1);
+        $pool->shouldReceive('select')->with(null,'nature')->once()->andReturnNull();
+        foreach(NewsCategoryBalance::CATEGORIES as $category){
+            $pool->shouldReceive('select')->with(null,$category)->once()->andReturnUsing(fn()=>$this->story($category));
+        }
+        $this->photos(7);
+        $this->artisan('news:hourly')->assertSuccessful();
+        $this->assertSame(7,Article::visible()->count());
+        Http::assertSentCount(1);
+    }
+
+    public function test_pending_image_does_not_hold_other_categories():void {
+        config(['news_hourly.per_category'=>1]);
+        $this->ready(1);
+        $this->mock(ArticlePhotoFinder::class,function($m){
+            $m->shouldReceive('attach')->times(7)->andReturnUsing(function(Article $article){
+                if ($article->category==='games') throw new \App\Services\ImagePendingException('Wacht op de worker.');
+                return true;
+            });
+            $m->shouldReceive('current')->times(6)->andReturn(true);
+        });
+        $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));
+        $this->artisan('news:hourly')->assertSuccessful();
+        $this->assertSame(6,Article::visible()->count());
+        $this->assertFalse(json_decode(File::get($this->folder.'/state.json'),true)['finished']);
+    }
+
+    public function test_two_hours_publish_one_per_category_from_the_private_reserve_during_a_newsdata_limit():void {
+        config(['news_hourly.per_category'=>1,'news_hourly.reserve_per_category'=>2,'news.newsdata_key'=>'test']);
+        foreach (NewsCategoryBalance::CATEGORIES as $category) {
+            $this->story($category,'pending');
+            $this->story($category,'pending');
+        }
+        Http::fake(['newsdata.io/*'=>Http::response([],429,['Retry-After'=>'10800'])]);
+        try {
+            app(NewsImporter::class)->fetchPage('provider-continuation','nature');
+            $this->fail('Expected the provider cooldown.');
+        } catch (\App\Services\NewsDataRateLimitException) {
+            Http::assertSentCount(1);
+        }
+        $this->mock(NewsImporter::class,function($m){
+            $m->shouldReceive('assess')->times(14)->andReturnUsing(fn(Article $article)=>$article->update(['status'=>'news_ready']));
+            $m->shouldNotReceive('fetchPage');
+        });
+        $this->mock(ArticlePhotoFinder::class,function($m){
+            $m->shouldReceive('current')->andReturnUsing(fn(Article $article)=>($article->photo['style']??null)==='lichtpunt-photo-v1');
+            $m->shouldReceive('attach')->times(14)->andReturnUsing(fn(Article $article)=>$article->update(['photo'=>['style'=>'lichtpunt-photo-v1']]));
+        });
+        $this->artisan('news:reserve')->assertSuccessful();
+        $this->artisan('news:reserve')->assertSuccessful();
+        $this->artisan('news:reserve --status')->expectsOutput('Games: 2/2 publicatieklaar.')->assertSuccessful();
+        $this->assertSame(0,Article::visible()->count());
+        $this->assertSame(14,Article::where('status','news_ready')->count());
+        for($hour=1;$hour<=2;$hour++){
+            $this->artisan('news:hourly')->assertSuccessful();
+            foreach(NewsCategoryBalance::CATEGORIES as $category){
+                $this->assertSame($hour,Article::visible()->where('category',$category)->count());
+            }
+            $this->travel(1)->hours();
+        }
+        Http::assertSentCount(1);
+    }
+
     public function test_local_ai_pending_leaves_the_round_open_for_the_worker():void {
         config(['news_hourly.per_category'=>1,'news.use_local_text_ai'=>true]);
         $candidate=$this->story('nature','pending');

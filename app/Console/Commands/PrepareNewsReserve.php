@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Article;
+use App\Services\{ArticleImageRejected, ArticlePhotoFinder, GeminiTemporaryException, ImageBudgetException, ImagePendingException, LichtpuntIllustrationPrompt, LocalAiPending, NewsCategoryBalance, NewsImporter};
+use App\Services\Maintenance\StorageUsage;
+use App\Services\NewsFeeds\{Pool, Rights};
+use App\Support\NewsImportWindow;
+use App\Support\StorySeo;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\{Cache, Log};
+
+class PrepareNewsReserve extends Command
+{
+    protected $signature = 'news:reserve {--status : Toon alleen de publicatieklare voorraad}';
+    protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
+
+    public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
+    {
+        $target = (int) config('news_hourly.reserve_per_category', 2);
+        if ($this->option('status')) {
+            $stock = $this->stock($photos,$rights);
+            foreach (NewsCategoryBalance::CATEGORIES as $category) {
+                $this->line(StorySeo::CATEGORIES[$category][0].': '.($stock->get($category)?->count()??0).'/'.$target.' publicatieklaar.');
+            }
+            return self::SUCCESS;
+        }
+        if (!$target || !NewsImportWindow::isOpen()) return self::SUCCESS;
+        if (!app(StorageUsage::class)->importsAllowed()) {
+            $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
+            return self::SUCCESS;
+        }
+        $lock = Cache::lock('lichtpunt-import', 900);
+        if (!$lock->get()) return self::SUCCESS;
+
+        try {
+            $stock = $this->stock($photos,$rights);
+            // Stop starting work before the next hourly publication slot.
+            $deadline = microtime(true) + 40;
+            $textAvailable = true;
+            foreach (NewsCategoryBalance::CATEGORIES as $category) {
+                if (microtime(true)>=$deadline || !NewsImportWindow::isOpen()) break;
+                $prepared = $stock->get($category);
+                if (($prepared?->count()??0)>=$target) continue;
+
+                $article = $this->candidates()->where('category',$category)
+                    ->whereNotIn('id',$prepared?->modelKeys()??[])
+                    ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
+                        ->whereIn('status',['pending','error'])->where('attempts','<',3)))
+                    ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
+                    ->latest('published_at')->latest('id')->limit(10)->get()
+                    ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
+                try {
+                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = $pool->select(null,$category);
+                    if (!$article) continue;
+                    if (!$rights->permitted($article)) {
+                        $article->update(['status'=>'draft','reason'=>'Bronrechten niet vastgesteld voor de nieuwsvoorraad.']);
+                        continue;
+                    }
+                    if ($article->status!=='news_ready') {
+                        if (!$textAvailable) continue;
+                        $importer->assess($article,true,'news_ready');
+                        $article->refresh();
+                    }
+                    if ($article->status!=='news_ready' || !StorySeo::readable($article)) continue;
+                    if (($article->photo['requested_style']??null)!==LichtpuntIllustrationPrompt::PHOTO_STYLE) {
+                        $article->update(['photo'=>array_merge($article->photo??[],['requested_style'=>LichtpuntIllustrationPrompt::PHOTO_STYLE])]);
+                    }
+                    if ($photos->attach($article) && $photos->current($article->refresh())) {
+                        $this->line('#'.$article->id.' publicatieklaar in '.StorySeo::CATEGORIES[$article->category][0].'.');
+                    }
+                } catch (ImagePendingException|LocalAiPending) {
+                    continue;
+                } catch (GeminiTemporaryException) {
+                    $textAvailable = false;
+                } catch (ImageBudgetException $error) {
+                    $this->warn($error->getMessage());
+                    break;
+                } catch (ArticleImageRejected) {
+                    $article->update(['status'=>'draft','reason'=>'Beeldcontrole afgekeurd bij voorbereiding voor de nieuwsvoorraad.']);
+                } catch (\Exception $error) {
+                    Log::warning('News reserve preparation deferred',['article_id'=>$article?->id,'exception'=>get_class($error)]);
+                    if ($article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(15));
+                }
+            }
+        } finally {
+            $lock->release();
+        }
+        return self::SUCCESS;
+    }
+
+    private function candidates()
+    {
+        return Article::where('origin','news')->whereNull('hidden_at')->whereBetween('published_at',[now()->subDays(30),now()]);
+    }
+
+    private function stock(ArticlePhotoFinder $photos, Rights $rights)
+    {
+        return $this->candidates()->where('status','news_ready')
+            ->where('photo->style',LichtpuntIllustrationPrompt::PHOTO_STYLE)->get()
+            ->filter(fn(Article $article)=>StorySeo::readable($article) && $rights->permitted($article) && $photos->current($article))
+            ->groupBy('category');
+    }
+}

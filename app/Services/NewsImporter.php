@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 class NewsImporter {
+    private const NEWSDATA_COOLDOWN='lichtpunt-newsdata-retry-at';
     public const FINAL_EDIT_REJECTION_PREFIX='Tweede taalcontrole afgekeurd: ';
     public const FINAL_EDIT_ERROR='Tweede taalcontrole technisch mislukt';
 
@@ -34,6 +35,10 @@ class NewsImporter {
         if($fromFeed)$cursor=null;
         $hourly=config('news_hourly.enabled');
         if((!$fromFeed || $hourly) && !$cursor && config('news-feeds.enabled') && ($extra=app(\App\Services\NewsFeeds\Pool::class)->select($hourly?null:false,$category)))return ['created'=>[$extra->id],'next'=>'lp-feed:'.($category??'all')];
+        if ($retryAt=Cache::get(self::NEWSDATA_COOLDOWN)) {
+            $retryAt=\Carbon\CarbonImmutable::parse($retryAt);
+            if ($retryAt->isFuture()) throw new NewsDataRateLimitException($retryAt);
+        }
         if(!config('news.newsdata_key'))throw new RuntimeException('NEWSDATA_API_KEY ontbreekt.');
         $sources=['media'=>'entertainment','games'=>'entertainment,technology','sport'=>'sports','nature'=>'environment','energy'=>'environment','science'=>'science,technology','people'=>'lifestyle,education,health'];
         if($category!==null&&!isset($sources[$category]))throw new RuntimeException('Ongeldige nieuwscategorie.');
@@ -62,11 +67,12 @@ class NewsImporter {
         try{$r=Http::withOptions(['allow_redirects'=>false])->connectTimeout(10)->timeout(45)->get('https://newsdata.io/api/1/latest',$query);}catch(\Throwable $e){throw new RuntimeException('NewsData verbinding mislukt.');}
         if($r->status()===429){
             // A 429 is a provider cooldown, not a reason to retry on every scheduler tick.
-            $retryAt=Carbon::now('UTC')->addMinutes(15);
+            $retryAt=Carbon::now('UTC')->addMinutes(15)->toImmutable();
             $retryHeader=$r->header('Retry-After');
             if(is_string($retryHeader)&&trim($retryHeader)!==''){
                 try{$candidate=ctype_digit(trim($retryHeader))?Carbon::now('UTC')->addSeconds(max(60,(int)$retryHeader)):Carbon::parse($retryHeader,'UTC');if($candidate->isFuture())$retryAt=$candidate->toImmutable();}catch(\Throwable $e){}
             }
+            Cache::put(self::NEWSDATA_COOLDOWN,$retryAt->toIso8601String(),$retryAt);
             throw new NewsDataRateLimitException($retryAt);
         }
         if(!$r->successful())throw new RuntimeException('NewsData HTTP '.$r->status().'.');

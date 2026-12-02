@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('pipeline:heartbeat')->everyMinute();
 if(config('news_hourly.enabled')) {
  Schedule::exec(\Illuminate\Console\Application::phpBinary().' -d memory_limit=512M '.\Illuminate\Console\Application::artisanBinary().' news:hourly --per-category='.(int)config('news_hourly.per_category',1))->cron('0 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(70)->appendOutputTo(storage_path('logs/news-hourly.log'));
+ if(config('news_hourly.reserve_per_category')>0) Schedule::command('news:reserve')->cron('2-47/5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve.log'));
 }
 if(config('news_cycle.enabled')) {
  if(!config('news_hourly.enabled')) Schedule::command('news:cycle')->cron('0 7,10,13,16,19 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(180);
@@ -24,7 +25,7 @@ Schedule::command('news:daily')->dailyAt('07:00')->timezone('Europe/Amsterdam')-
 \Illuminate\Support\Facades\Schedule::command('profiles:cleanup')->dailyAt('03:15')->withoutOverlapping();
 
 // Local text and laptop images can both pause an unfinished round.
-if(config('news_hourly.enabled')&&(config('news.use_local_text_ai')||app(\App\Services\LaptopImages::class)->enabled())) {
+if(config('news_hourly.enabled')) {
  Schedule::command('news:hourly --resume --per-category='.(int)config('news_hourly.per_category',1))
   ->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-hourly.log'));
 }

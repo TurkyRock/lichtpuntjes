@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 use App\Models\Article;
 use App\Services\{ArticlePhotoFinder,GeminiTemporaryException,ImageBudgetException,LichtpuntIllustrationPrompt,NewsCategoryBalance,NewsDuplicates,NewsImporter};
 use App\Support\StorySeo;
+use App\Services\NewsFeeds\Pool;
+use App\Services\NewsDataRateLimitException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\{Cache,DB,File,Log};
 use Illuminate\Support\Sleep;
@@ -19,7 +21,8 @@ class HourlyNewsCollection extends Command
 
     private function save():void {
         File::ensureDirectoryExists(dirname($this->path));
-        File::replace($this->path,json_encode($this->state,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT));
+        $json=json_encode($this->state,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT);
+        retry(3,fn()=>File::replace($this->path,$json),40,fn($error)=>$error instanceof \ErrorException);
     }
     private function counts():array {
         $counts=array_fill_keys(NewsCategoryBalance::CATEGORIES,0);
@@ -73,13 +76,17 @@ class HourlyNewsCollection extends Command
             }elseif($this->state['target']!==$this->target){$this->error('Er staat nog een ronde open met --per-category='.$this->state['target'].'. Rond die eerst af.');return self::FAILURE;}
             $this->state+=['cursors'=>[],'exhausted'=>[],'visits'=>[],'retry_at'=>null];
             $this->info('Doel: '.$this->target.' nieuwe artikelen met beeld per categorie, '.($this->target*count(NewsCategoryBalance::CATEGORIES)).' in totaal. Bestaande artikelen blijven behouden.');
-            $cursors=$this->state['cursors'];$exhausted=$this->state['exhausted'];$visits=$this->state['visits'];$imageFailed=[];$pages=0;$assessed=false;
+            $cursors=$this->state['cursors'];$exhausted=$this->state['exhausted'];$visits=$this->state['visits'];$imageFailed=[];$waitingImages=[];$pages=0;$assessed=false;
             while(true){
                 if(!\App\Support\NewsImportWindow::isOpen())return $this->paused(\App\Support\NewsImportWindow::PAUSED,self::SUCCESS);
                 $counts=$this->counts();$missing=array_keys(array_filter($counts,fn($count)=>$count<$this->target));
                 if(!$missing){$this->state['finished']=true;$this->state['finished_at']=now()->toIso8601String();$this->save();$this->report();$this->info('Uurronde compleet: '.($this->target*count(NewsCategoryBalance::CATEGORIES)).' nieuwe artikelen met beeld.');return self::SUCCESS;}
                 if(microtime(true)>=$this->deadline)return $this->paused('Uitvoeringstijd bereikt. De volgende uitvoering gaat verder met deze ronde.');
-                $ready=Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready')->whereIn('category',$missing)->whereNotIn('id',$imageFailed)->latest('published_at')->latest('id')->first();
+                $waitingByCategory=array_count_values($waitingImages);
+                $needsCandidates=array_values(array_filter($missing,fn($cat)=>$counts[$cat]+($waitingByCategory[$cat]??0)<$this->target));
+                $readyQuery=Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready')->whereIn('category',$needsCandidates)->whereNotIn('id',[...$imageFailed,...array_keys($waitingImages)])->latest('published_at')->latest('id');
+                $ready=(clone $readyQuery)->where('published_at','>=',now()->subDays(30))
+                    ->where('photo->style',LichtpuntIllustrationPrompt::PHOTO_STYLE)->first() ?? $readyQuery->first();
                 if($ready){
                     if(!app(\App\Services\NewsFeeds\Rights::class)->permitted($ready)){$ready->update(['status'=>'draft','reason'=>'Bronrechten niet vastgesteld; geen nieuw beeld of publicatie.']);continue;}
                     if(app(NewsDuplicates::class)->hideIfDuplicate($ready)){$ready->save();continue;}
@@ -90,8 +97,11 @@ class HourlyNewsCollection extends Command
                             if(!$photos->attach($ready)){$imageFailed[]=$ready->id;continue;}
                         }
                         $ready->refresh();if(!$photos->current($ready)){$imageFailed[]=$ready->id;continue;}
-                    }catch(\App\Services\ImagePendingException $e){return $this->paused($e->getMessage().' Voortgang bewaard.',self::SUCCESS);}
-                    catch(\App\Services\LocalAiPending $e){return $this->paused('Lokale tekst-/beeldopdracht staat in de wachtrij. Voortgang bewaard.',self::SUCCESS);}
+                    }catch(\App\Services\ImagePendingException|\App\Services\LocalAiPending $e){
+                        $waitingImages[$ready->id]=$ready->category;
+                        $this->line('#'.$ready->id.' wacht op beeld of beeldcontrole. Andere categorieën gaan verder.');
+                        continue;
+                    }
                     catch(\App\Services\ArticleImageRejected $e){$imageFailed[]=$ready->id;$this->warn('#'.$ready->id.' '.$e->getMessage());continue;}
                     catch(ImageBudgetException $e){return $this->paused($e->getMessage());}
                     catch(\Throwable $e){Log::warning('Hourly news image deferred',['article_id'=>$ready->id,'exception'=>get_class($e)]);$imageFailed[]=$ready->id;$this->warn('#'.$ready->id.' technische beeldfout ('.class_basename($e).'); ander artikel zoeken.');continue;}
@@ -104,7 +114,7 @@ class HourlyNewsCollection extends Command
                     $this->line('#'.$ready->id.' '.$ready->fresh()->status);continue;
                 }
                 $candidate=Article::where('origin','news')->whereNull('hidden_at')->whereIn('status',['pending','error'])->where('attempts','<',3)
-                    ->where(fn($q)=>$q->whereIn('category',$missing)->orWhereNull('category'))->latest('published_at')->latest('id')->first();
+                    ->where(fn($q)=>$q->whereIn('category',$needsCandidates)->orWhereNull('category'))->latest('published_at')->latest('id')->first();
                 if($candidate){
                     if($assessed&&!config('news.use_local_text_ai'))Sleep::for(max(0,(int)config('news_hourly.assessment_delay',8)))->seconds();$assessed=true;
                     $this->line('#'.$candidate->id.' positief nieuws beoordelen');
@@ -128,11 +138,21 @@ class HourlyNewsCollection extends Command
                     }
                     $this->line('#'.$candidate->id.' '.$candidate->fresh()->status);continue;
                 }
+                if (!$needsCandidates) return $this->paused('De resterende artikelen wachten op beeld of beeldcontrole.',self::SUCCESS);
+                if (config('news-feeds.enabled')) {
+                    foreach ($needsCandidates as $category) {
+                        if ($article=app(Pool::class)->select(null,$category)) {
+                            $this->line(StorySeo::CATEGORIES[$category][0].': kandidaat uit gecontroleerde uitgeversaanvoer #'.$article->id.'.');
+                            continue 2;
+                        }
+                    }
+                }
                 if(!empty($this->state['retry_at'])){
                     return $this->paused('NewsData heeft tijdelijk een aanvraaglimiet bereikt. Nieuwe aanvragen vanaf '.\Carbon\CarbonImmutable::parse($this->state['retry_at'])->timezone('Europe/Amsterdam')->format('d-m H:i').'.',self::SUCCESS);
                 }
-                $sources=array_values(array_diff($missing,$exhausted));
+                $sources=array_values(array_diff($needsCandidates,$exhausted));
                 if(!$sources){
+                    if ($waitingImages) return $this->paused('De resterende beeldopdrachten staan open.',self::SUCCESS);
                     if(config('news-feeds.strict_publisher_rights',true)){
                         $this->state['finished']=true;$this->state['limited_supply']=true;$this->state['finished_at']=now()->toIso8601String();$this->save();$this->report();
                         $this->info('Uurronde afgesloten met beschikbaar toegelaten aanbod; de volgende uurronde probeert opnieuw.');return self::SUCCESS;
@@ -141,18 +161,23 @@ class HourlyNewsCollection extends Command
                 }
                 if((int)config('news_hourly.max_pages',0)>0&&$pages>=(int)config('news_hourly.max_pages'))return $this->paused('Bronpaginalimiet voor deze uitvoering bereikt. De ronde is nog niet compleet.');
                 usort($sources,fn($a,$b)=>(($visits[$a]??0)<=>($visits[$b]??0))?:($counts[$a]<=>$counts[$b]));$cat=$sources[0];
-                $page=$importer->fetchPage($cursors[$cat]??null,$cat);$pages++;$visits[$cat]=($visits[$cat]??0)+1;
+                try {
+                    $page=$importer->fetchPage($cursors[$cat]??null,$cat);
+                } catch (NewsDataRateLimitException $e) {
+                    $this->state['retry_at']=$e->retryAt->toIso8601String();
+                    $this->save();
+                    $this->warn('NewsData heeft de aanvraag tijdelijk begrensd (HTTP 429). Uitgeversaanvoer blijft beschikbaar.');
+                    continue;
+                }
+                $pages++;$visits[$cat]=($visits[$cat]??0)+1;
                 if(empty($page['next'])||($page['next']===($cursors[$cat]??null)&&!NewsImporter::advancedPublisherCursor($page,$cat)))$exhausted[]=$cat;
                 $cursors[$cat]=$page['next']??null;$this->state['cursors']=$cursors;$this->state['exhausted']=array_values(array_unique($exhausted));$this->state['visits']=$visits;$this->save();
                 $this->line(StorySeo::CATEGORIES[$cat][0].': '.count($page['created']).' nieuwe kandidaten opgehaald.');
             }
-        }catch(\App\Services\NewsDataRateLimitException $e){
-            $this->state['retry_at']=$e->retryAt->toIso8601String();$this->save();
-            $this->report();$this->warn('NewsData heeft de aanvraag tijdelijk begrensd (HTTP 429). Voortgang bewaard; volgende poging vanaf '.$e->retryAt->timezone('Europe/Amsterdam')->format('d-m H:i').'.');return self::SUCCESS;
         }catch(\App\Services\LocalAiPending $e){
             return $this->paused('Lokale AI-opdracht staat klaar. Wachten is normaal; de minuutplanning hervat de ronde automatisch.',self::SUCCESS);
         }catch(\Throwable $e){
-            Log::warning('Hourly news paused',['exception'=>get_class($e)]);
+            Log::warning('Hourly news paused',['exception'=>get_class($e),'file'=>basename($e->getFile()),'line'=>$e->getLine()]);
             $message=preg_match('/^(Gemini HTTP \d{3}\.|NewsData HTTP \d{3}\.)$/',$e->getMessage())?$e->getMessage():'Controleer nieuws-/AI-verbinding, configuratie en het Laravel-logboek.';
             if($this->state)return $this->paused('Uurronde onderbroken. '.$message,self::FAILURE);
             $this->error('Voortgang kon niet veilig worden gelezen. Geen artikelen gepubliceerd. '.$message);return self::FAILURE;
