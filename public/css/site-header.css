@@ -67,6 +67,7 @@
 .site-header .site-account summary { list-style: none; }
 .site-header .site-account summary::-webkit-details-marker { display: none; }
 .site-header .site-account summary::after { content: "▾"; }
+.site-header .site-account summary, .site-header .site-account a[href^="/profiel/reactiemeldingen"] { background-color: #fff; }
 .site-header .site-account-menu {
     position: absolute;
     z-index: 2;
