@@ -9,7 +9,7 @@ class CommentBoardTest extends TestCase {
  use RefreshDatabase;
  protected function setUp():void {parent::setUp();Http::preventStrayRequests();Queue::fake();}
  private function person(string $name='Sanne'):User {return User::forceCreate(['name'=>$name,'email'=>uniqid().'@example.test','password'=>'Password12345','email_verified_at'=>now(),'community_accepted_at'=>now()]);}
- private function story():Article {return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'source_title'=>'Een spelcafé brengt de buurt samen','source_name'=>'Bron','source_url'=>'https://example.test/news','status'=>'published','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Een spelcafé brengt de buurt samen'],'en'=>['title'=>'A games café brings neighbours together']]);}
+ private function story():Article {return Article::create(['origin'=>'community','author_id'=>$this->person('Auteur')->id,'fingerprint'=>bin2hex(random_bytes(16)),'source_title'=>'Een spelcafé brengt de buurt samen','source_name'=>'Bron','source_url'=>'https://example.test/news','status'=>'published','category'=>'community','published_at'=>now(),'nl'=>['title'=>'Een spelcafé brengt de buurt samen','body'=>['Samen spelen.']],'en'=>['title'=>'A games café brings neighbours together','body'=>['Playing together.']]]);}
  private function comment(Article $a,User $u,array $v=[]):Comment {return Comment::create($v+['article_id'=>$a->id,'user_id'=>$u->id,'body'=>'Een vriendelijk bericht.','status'=>'approved']);}
  public function test_conversations_group_all_answers_show_real_totals_and_keep_archived_links_disabled():void {
   $me=$this->person('Erik');$other=$this->person();$a=$this->story();$root=$this->comment($a,$me,['body'=>'Dat wil ik ook in Arnhem :)']);
@@ -45,7 +45,7 @@ class CommentBoardTest extends TestCase {
  public function test_nested_replies_use_original_root_and_are_still_moderated():void {
   $u=$this->person();$a=$this->story();$root=$this->comment($a,$this->person());$reply=$this->comment($a,$u,['parent_id'=>$root->id,'thread_root_id'=>$root->id]);
   $this->mock(GeminiJson::class,fn($m)=>$m->shouldReceive('ask')->once()->andReturn(['decision'=>'approve','confidence'=>.99,'reason'=>'Vriendelijk.']));
-  $this->actingAs($u)->postJson('/comments/'.$reply->id.'/reply',['body'=>'Dat lijkt mij ook heel fijn!'])->assertCreated()->assertJsonPath('status','approved');
+  $this->actingAs($u)->postJson('/comments/'.$reply->id.'/reply',['body'=>'Dat lijkt mij ook heel fijn!','sensitive_content'=>'none'])->assertCreated()->assertJsonPath('status','approved');
   $this->assertDatabaseHas('comments',['body'=>'Dat lijkt mij ook heel fijn!','parent_id'=>$reply->id,'thread_root_id'=>$root->id]);
  }
  public function test_migration_preserves_and_groups_existing_nested_comments():void {

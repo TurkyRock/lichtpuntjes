@@ -20,7 +20,21 @@ class CommunityController extends Controller {
   $activityCalendar=$accountSection==='overview'?app(\App\Services\ActivityCalendar::class)->month($u,$accountMonth,$selectedDay):null;
   $recentMoments=$accountSection==='overview'?\App\Models\PositiveMoment::where('user_id',$u->id)->where('status','approved')->orderByDesc('moment_date')->orderByDesc('id')->limit(3)->get():collect();
   $events=DB::table('lightpoint_events')->where('user_id',$u->id)->orderByDesc('id')->limit(25)->get();
-  return view(\App\Support\CommunityViews::name('profile'),['pointsDiary'=>$accountSection==='points'?app(\App\Services\PointsDiary::class)->forUser($u):null,'activityCalendar'=>$activityCalendar,'recentMoments'=>$recentMoments,'accountMonth'=>$accountMonth,'user'=>$u,'accountSection'=>$accountSection,'profilePhotoUpload'=>\App\Models\ProfilePhoto::where('user_id',$u->id)->latest('id')->first(),'progress'=>$points->summary($u),'events'=>$events,'achievementKinds'=>DB::table('lightpoint_events')->where('user_id',$u->id)->where('active',true)->distinct()->pluck('kind'),'commentTotals'=>$accountSection==='comments'?app(\App\Services\CommentConversations::class)->totals($u):[], 'comments'=>$accountSection==='comments'?app(\App\Services\CommentConversations::class)->page($u):null]);
+  $reactionData=[];
+  if($accountSection==='comments'){
+   $seenThrough=now()->toDateTimeString();
+   $conversations=app(\App\Services\CommentConversations::class);
+   $commentTotals=$conversations->totals($u);
+   $reactionData=$conversations->page($u)+[
+    'commentTotals'=>$commentTotals,
+    'receivedHearts'=>$conversations->receivedHearts($u,$commentTotals['hearts']),
+    'momentActivity'=>$conversations->moments($u),
+   ];
+   $u->newQuery()->whereKey($u->id)->where(fn($q)=>$q->whereNull('reply_notifications_seen_at')->orWhere('reply_notifications_seen_at','<',$seenThrough))->update(['reply_notifications_seen_at'=>$seenThrough]);
+   $u->refresh();
+  }
+  $view=view(\App\Support\CommunityViews::name('profile'),$reactionData+['pointsDiary'=>$accountSection==='points'?app(\App\Services\PointsDiary::class)->forUser($u):null,'activityCalendar'=>$activityCalendar,'recentMoments'=>$recentMoments,'accountMonth'=>$accountMonth,'user'=>$u,'accountSection'=>$accountSection,'profilePhotoUpload'=>\App\Models\ProfilePhoto::where('user_id',$u->id)->latest('id')->first(),'progress'=>$points->summary($u),'events'=>$events,'achievementKinds'=>DB::table('lightpoint_events')->where('user_id',$u->id)->where('active',true)->distinct()->pluck('kind')]);
+  return $accountSection==='comments'?response()->view($view->name(),$view->getData())->header('Cache-Control','private, no-store'):$view;
  }
  public function accept(Request $r){$r->validate(['intentions'=>'accepted']);$r->user()->forceFill(['community_accepted_at'=>now(),'community_version'=>'2026-10-10'])->save();return back()->with('status','Fijn dat je meedoet aan een vriendelijke plek.');}
  public function comments(Request $r,Article $article){

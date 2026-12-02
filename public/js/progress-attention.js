@@ -18,7 +18,7 @@
   }
   document.querySelectorAll('a[href]').forEach(link=>{
    let url;try{url=new URL(link.getAttribute('href'),location.href);}catch(e){return;}
-   if(url.origin!==location.origin||url.pathname!=='/profiel')return;
+   if(url.origin!==location.origin||url.pathname!=='/profiel'||link.hasAttribute('data-reply-activity'))return;
    if(link.closest('.account-sidebar')&&url.searchParams.get('section')==='badges')marker(link,Math.max(0,next.badge_new_points||0),en?'New':'Nieuw');
    else if(link.closest('.site-header')||link.hasAttribute('data-lightpoint-account'))marker(link,Math.max(0,next.account_new_points||0),'+'+(next.account_new_points||0));
   });

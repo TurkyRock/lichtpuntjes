@@ -122,29 +122,37 @@ class SiteMailTest extends TestCase
         }
     }
 
-    public function test_account_shows_approved_replies_to_the_owner_and_can_clear_the_bell(): void
+    public function test_account_groups_reactions_and_hearts_and_marks_replies_seen_on_open(): void
     {
         $owner = User::factory()->create(['created_at'=>now()->subDay()]);
         $sender = User::factory()->create(['name'=>'Een vriendelijke lezer']);
-        $article = Article::create(['origin'=>'community','author_id'=>$sender->id,'status'=>'published',
+        $article = Article::create(['origin'=>'community','author_id'=>$owner->id,'status'=>'published',
             'source_url'=>'https://example.test/conversation','fingerprint'=>hash('sha256','site-reply-notification'),
             'source_title'=>'Test','source_name'=>'Community','category'=>'community',
             'nl'=>['title'=>'Een fijn gesprek','body'=>['Een alinea.']],'en'=>['title'=>'A lovely conversation','body'=>['A paragraph.']]]);
         $parent = Comment::create(['user_id'=>$owner->id,'article_id'=>$article->id,'body'=>'Een eerste reactie','status'=>'approved','approved_at'=>now()->subMinute()]);
-        Comment::create(['user_id'=>$sender->id,'article_id'=>$article->id,'parent_id'=>$parent->id,
+        Comment::create(['user_id'=>$sender->id,'article_id'=>$article->id,'parent_id'=>$parent->id,'thread_root_id'=>$parent->id,
             'body'=>'Dank je voor je reactie!','status'=>'approved','approved_at'=>now()]);
+        Comment::create(['user_id'=>$owner->id,'article_id'=>$article->id,'body'=>'Ook een ander gesprek','status'=>'approved']);
+        Comment::create(['user_id'=>$sender->id,'article_id'=>$article->id,'body'=>'Rechtstreeks onder je artikel','status'=>'approved','approved_at'=>now()]);
         $moment = PositiveMoment::create(['user_id'=>$owner->id,'body'=>'Een klein gelukje.','visibility'=>'public',
             'status'=>'approved','moment_date'=>now()->toDateString(),'ai_accepted_at'=>now()]);
         MomentReply::create(['user_id'=>$sender->id,'moment_id'=>$moment->id,'body'=>'Wat leuk om te lezen!',
             'status'=>'approved','approved_at'=>now()]);
         MomentReply::create(['user_id'=>$sender->id,'moment_id'=>$moment->id,'body'=>'Nog in behandeling']);
+        DB::table('user_article_likes')->insert(['article_id'=>$article->id,'user_id'=>$sender->id,'created_at'=>now()]);
+        DB::table('comment_hearts')->insert(['comment_id'=>$parent->id,'user_id'=>$sender->id,'created_at'=>now()]);
+        DB::table('moment_hearts')->insert(['moment_id'=>$moment->id,'user_id'=>$sender->id,'created_at'=>now()]);
 
-        $this->actingAs($owner)->get('/profiel/reactiemeldingen')->assertOk()
-            ->assertSee('Account, ongelezen reacties')->assertSee('Reactiemeldingen, ongelezen reacties')->assertSee('Een vriendelijke lezer')
-            ->assertSee('Wat leuk om te lezen!')->assertSee('Dank je voor je reactie!')->assertDontSee('Nog in behandeling');
-        $this->post('/profiel/reactiemeldingen/gelezen')->assertRedirect();
-        $this->get('/profiel/reactiemeldingen')->assertOk()->assertDontSee('has-unread-replies')
-            ->assertSee('Wat leuk om te lezen!');
-        $this->actingAs($sender)->get('/profiel/reactiemeldingen')->assertOk()->assertDontSee('Wat leuk om te lezen!');
+        $this->actingAs($owner)->get('/profiel')->assertOk()->assertSee('Account, ongelezen reacties')
+            ->assertSee('Mijn reacties, ongelezen reacties');
+        $this->get('/profiel/reactiemeldingen')->assertRedirect('/profiel?section=comments&lang=nl');
+        $page=$this->get('/profiel?section=comments')->assertOk()->assertDontSee('has-unread-replies')
+            ->assertSee('Een vriendelijke lezer')->assertSee('Wat leuk om te lezen!')->assertSee('Dank je voor je reactie!')
+            ->assertSee('Rechtstreeks onder je artikel')->assertSee('Ook een ander gesprek')->assertDontSee('Nog in behandeling')
+            ->assertViewHas('receivedHearts',3)->assertSee('1 op jouw artikel')->assertSee('1 op jouw reacties');
+        $this->assertSame(1,substr_count($page->getContent(),'id="activity-article-'.$article->id.'"'));
+        $this->get('/profiel')->assertOk()->assertDontSee('has-unread-replies');
+        $this->actingAs($sender)->get('/profiel?section=comments')->assertOk()->assertDontSee('Wat leuk om te lezen!');
     }
 }

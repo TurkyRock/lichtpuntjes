@@ -71,6 +71,3 @@ dialog.heart-names-dialog{width:min(28rem,calc(100% - 24px));max-height:80vh;pad
 }
 .site-mail-prompt-actions button[value="subscribe"] { background: #385a49; color: #fffdf5; }
 .site-mail-prompt-actions button[value="dismiss"] { background: transparent; color: inherit; text-decoration: underline; }
-.reply-notifications article { border-top: 1px solid #cbd4bf; padding-block: .9rem; overflow-wrap: anywhere; }
-.reply-notifications article time, .reply-notifications article small { margin-inline-start: .4rem; }
-.reply-notifications article p { white-space: pre-wrap; margin-block: .4rem; }

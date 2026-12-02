@@ -10,7 +10,6 @@
   ['activity', $accountEn ? 'My activity' : 'Mijn activiteit', [
    ['/profiel', 'badges', $accountEn ? 'Bright points & badges' : 'Lichtpunten & badges', request()->is('profiel') && $sidebarSection === 'badges', 'trophy'],
    ['/profiel', 'comments', $accountEn ? 'My comments' : 'Mijn reacties', request()->is('profiel') && $sidebarSection === 'comments', 'heart'],
-   ['/profiel/reactiemeldingen', null, $accountEn ? 'Reply notifications' : 'Reactiemeldingen', request()->is('profiel/reactiemeldingen'), 'replies'],
    ['/profiel', 'points', $accountEn ? 'Points history' : 'Puntenoverzicht', request()->is('profiel') && $sidebarSection === 'points', 'plus'],
    ['/mijn-bijdragen', null, $accountEn ? 'My donations' : 'Mijn donaties', request()->is('mijn-bijdragen'), 'donations'],
   ]],

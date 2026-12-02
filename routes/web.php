@@ -62,8 +62,7 @@ Route::middleware(['auth',CommunityActive::class])->group(function(){
  Route::get('/profiel/mail',[\App\Http\Controllers\SiteMailController::class,'preferences']);
  Route::post('/profiel/mail',[\App\Http\Controllers\SiteMailController::class,'save'])->middleware('throttle:20,1');
  Route::post('/profiel/mail/uitnodiging/{kind}',[\App\Http\Controllers\SiteMailController::class,'prompt'])->whereIn('kind',['daily','replies'])->middleware('throttle:20,1');
- Route::get('/profiel/reactiemeldingen',[\App\Http\Controllers\ReplyNotificationController::class,'index']);
- Route::post('/profiel/reactiemeldingen/gelezen',[\App\Http\Controllers\ReplyNotificationController::class,'read']);
+ Route::get('/profiel/reactiemeldingen',fn()=>redirect('/profiel?'.http_build_query(['section'=>'comments','lang'=>app()->getLocale()])));
  Route::get('/hartjes/{kind}/{id}',\App\Http\Controllers\HeartNamesController::class)->whereIn('kind',['artikel','moment'])->whereNumber('id')->middleware(['verified','throttle:60,1']);
  Route::post('/lichtpuntjes/meldingen',[\App\Http\Controllers\LightpointNoticeController::class,'collect'])->middleware(['verified','throttle:12,1,lightpoint-notice:']);
  Route::post('/lichtpuntjes/voortgang/bekeken',[\App\Http\Controllers\LightpointNoticeController::class,'acknowledge'])->middleware(['verified','throttle:30,1,lightpoint-progress:']);
