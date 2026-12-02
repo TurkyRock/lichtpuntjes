@@ -230,6 +230,14 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertCount(2,$quality->issues($bad,$article));
         $this->assertSame([],$quality->issues($good,$article));
         $this->assertSame(['nl: gebruik banen in de schone energiesector'],$quality->issues(['nl'=>['title'=>'Duizenden schoon energiebanen']]));
+        $this->assertCount(2,$quality->issues([
+            'nl'=>['title'=>'Vogels delen informatie over predatie'],
+            'en'=>['title'=>'Birds share information about predation'],
+        ]));
+        $this->assertSame([],$quality->issues([
+            'nl'=>['title'=>'Vogels waarschuwen elkaar bij gevaar','body'=>['Predatie betekent dat een dier een ander dier vangt en opeet.']],
+            'en'=>['title'=>'Birds warn each other of danger','body'=>['Predation means one animal catches and eats another.']],
+        ]));
     }
 
     public function test_local_news_recovers_from_a_failed_answer_and_rewrites_copied_text():void {

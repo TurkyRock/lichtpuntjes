@@ -19,7 +19,7 @@ class MomentController extends Controller {
  public function store(Request $r){
   $v=$this->validateMoment($r);$image=$r->boolean('image_processing');
   $m=PositiveMoment::create(['user_id'=>$r->user()->id,'body'=>$v['body'],'visibility'=>$v['visibility'],'moment_date'=>now('Europe/Amsterdam')->toDateString(),'ai_accepted_at'=>now(),'image_accepted_at'=>$image?now():null,'image_state'=>$image?'queued':null]);
-  \App\Services\ContributionConsent::record($r,'moment',$m->id,$m->revision,$m->visibility);$this->dispatch($m);return redirect('/mijn-momentjes?lang='.app()->getLocale())->with('status',app()->getLocale()==='en'?'Your moment is being prepared. You can carry on in the meantime.':'Je momentje wordt klaargemaakt. Je kunt ondertussen verder.');
+  \App\Services\ContributionConsent::record($r,'moment',$m->id,$m->revision,$m->visibility);$this->dispatch($m);if($m->visibility==='public')$r->session()->flash('site_reply_prompt',true);return redirect('/mijn-momentjes?lang='.app()->getLocale())->with('status',app()->getLocale()==='en'?'Your moment is being prepared. You can carry on in the meantime.':'Je momentje wordt klaargemaakt. Je kunt ondertussen verder.');
  }
  public function update(Request $r,PositiveMoment $moment){
   abort_unless($moment->user_id===$r->user()->id,403);$v=$this->validateMoment($r,$moment);$oldPath=null;

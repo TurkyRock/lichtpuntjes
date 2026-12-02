@@ -44,3 +44,34 @@ dialog.heart-names-dialog{width:min(28rem,calc(100% - 24px));max-height:80vh;pad
 .heart-names-panel li+li{border-top:1px solid #dfe4d5}
 .heart-names-avatar{position:relative;display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;overflow:hidden;background:#e5eadc;font-weight:650}
 .heart-names-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.site-mail-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem 1rem;
+    margin-block: 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid #cbd4bf;
+    border-radius: .65rem;
+    background: #f5f3e7;
+    color: #233e34;
+    overflow-wrap: anywhere;
+}
+.site-mail-prompt p { margin: .25rem 0 0; }
+.site-mail-prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.site-mail-prompt-actions button {
+    white-space: normal;
+    font: inherit;
+    border: 0;
+    border-radius: .4rem;
+    min-height: 44px;
+    padding: .4rem .7rem;
+    cursor: pointer;
+}
+.site-mail-prompt-actions button[value="subscribe"] { background: #385a49; color: #fffdf5; }
+.site-mail-prompt-actions button[value="dismiss"] { background: transparent; color: inherit; text-decoration: underline; }
+.site-reply-bell { flex: 0 0 auto; color: #80600e; }
+.reply-notifications article { border-top: 1px solid #cbd4bf; padding-block: .9rem; overflow-wrap: anywhere; }
+.reply-notifications article time, .reply-notifications article small { margin-inline-start: .4rem; }
+.reply-notifications article p { white-space: pre-wrap; margin-block: .4rem; }

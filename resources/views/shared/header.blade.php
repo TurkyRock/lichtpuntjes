@@ -10,7 +10,14 @@
 
 @auth
 
-<details class="site-account"><summary class="site-text"><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3Z"/></svg>Account</summary><div class="site-account-menu"><a class="site-text" data-account-link href="/profiel?lang={{ $en ? 'en' : 'nl' }}" @if(request()->is('profiel')) aria-current="page" @endif ><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3Z"/></svg><span data-nav-nl="Mijn account" data-nav-en="My account">{{ $en ? 'My account' : 'Mijn account' }}</span></a>
+<details class="site-account"><summary class="site-text"><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3Z"/></svg>Account
+@if(\App\Support\ReplyNotifications::hasUnread(auth()->user()))
+<svg class="site-icon site-reply-bell" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="{{ $en ? 'New replies' : 'Nieuwe reacties' }}"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
+@endif
+</summary><div class="site-account-menu"><a class="site-text" data-account-link href="/profiel?lang={{ $en ? 'en' : 'nl' }}" @if(request()->is('profiel')) aria-current="page" @endif ><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3Z"/></svg><span data-nav-nl="Mijn account" data-nav-en="My account">{{ $en ? 'My account' : 'Mijn account' }}</span></a>
+<a class="site-text" href="/profiel/reactiemeldingen?lang={{ $en ? 'en' : 'nl' }}" @if(request()->is('profiel/reactiemeldingen')) aria-current="page" @endif>
+<svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
+<span>{{ $en ? 'Reply notifications' : 'Reactiemeldingen' }}</span></a>
 <form method="post" action="/uitloggen" class="site-logout">
 @csrf
 <button type="submit" class="site-text" ><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v18h6M10 12h11m-4-4 4 4-4 4"/></svg><span data-nav-nl="Uitloggen" data-nav-en="Log out">{{ $en ? 'Log out' : 'Uitloggen' }}</span></button></form>

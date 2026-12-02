@@ -12,6 +12,7 @@
  ['/beheer/nieuwsbronnen',$adminEn?'News sources':'Nieuwsbronnen','articles'],
  ['/beheer/lichtpuntjes',$adminEn?'Community stories':'Eigen lichtpuntjes','stories'],
  ['/beheer/momentjes',$adminEn?'Public moments':'Momentjes','stories'],
+ ['/beheer/momentreacties',$adminEn?'Moment replies':'Momentreacties','stories'],
  ['/beheer/profielfotos',$adminEn?'Profile photos':'Profielfoto’s','users'],
  ['/beheer/gebruikers',$adminEn?'Users':'Gebruikers','users'],
  ['/beheer/testgroep',$adminEn?'Test group':'Testgroep','comments'],

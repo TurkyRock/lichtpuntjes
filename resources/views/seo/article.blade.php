@@ -19,6 +19,9 @@
 @foreach($storyText['body'] as $paragraph)@if(isset($seoStory['summary_headings'][$locale][$loop->index]))<h2>{{ $seoStory['summary_headings'][$locale][$loop->index] }}</h2>@endif<p>{{ $paragraph }}</p>@endforeach
 @if(!$own && \App\Support\StorySeo::safeUrl($seoArticle->source_url))<div class="sourcebox"><a class="primary" href="{{ $seoArticle->source_url }}" target="_blank" rel="noopener noreferrer">{{ $en?'Read more at the source ↗':'Lees verder bij de bron ↗' }}</a><span class="sourcebox-name">{{ $en?'Source: ':'Bron: ' }}{{ $seoArticle->source_name }}</span></div>@endif
 </div>
+@if(in_array((string)$seoArticle->id,$featuredMailIds??[],true))
+@include('shared.site-mail-prompt',['mailKind'=>'daily'])
+@endif
 <div class="newspaper-ribbon" id="article-heart">
 @if(session('article_heart_status'))
 <p role="status">{{ session('article_heart_status')==='given'?($en?'Heart given':'Hartje gegeven'):($en?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') }}</p>

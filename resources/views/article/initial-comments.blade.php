@@ -1,5 +1,6 @@
 <section id="comments" class="community-thread newspaper-community">
 <h2>{{ $en?'Comments':'Reacties' }}</h2>
+@if(session('site_reply_article'))@include('shared.site-mail-prompt',['mailKind'=>'replies'])@endif
 @if(session('comment_status'))<p role="status">{{ session('comment_status') }}</p>@endif
 @foreach($errors->all() as $error)<p role="alert">{{ $error }}</p>@endforeach
 @php

@@ -21,7 +21,7 @@ body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.6}mai
 @else
 @include('shared.account-sidebar')
 @endif
-<div class="account-content {{ $adminPage ? 'admin-content' : '' }}">@endif @if(session('status'))<p class="status" role="status">{{ session('status') }}</p>@endif @if($errors->any())<div class="errors" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif @yield('content')@if($accountPage)</div>@endif</main>@include('shared.footer')
+<div class="account-content {{ $adminPage ? 'admin-content' : '' }}">@endif @if(session('site_reply_prompt'))@include('shared.site-mail-prompt',['mailKind'=>'replies'])@endif @if(session('status'))<p class="status" role="status">{{ session('status') }}</p>@endif @if($errors->any())<div class="errors" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif @yield('content')@if($accountPage)</div>@endif</main>@include('shared.footer')
 @include('shared.cookies')
 @include('shared.lightpoint-notice')
 

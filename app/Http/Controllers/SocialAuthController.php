@@ -67,6 +67,7 @@ class SocialAuthController extends Controller
             'existing_password' => 'nullable|string|max:128', 'website' => 'prohibited',
         ]);
         $r->validate(NewsPreferencesController::rules());
+        $r->validate(\App\Support\SiteMailPreferences::rules());
         $created = false;
         try {
             $u = DB::transaction(function () use ($p, $v, &$created) {
@@ -97,7 +98,10 @@ class SocialAuthController extends Controller
         } catch (\Illuminate\Database\QueryException $e) {
             return back()->withErrors(['account' => $this->text('Afronden lukte niet. Probeer opnieuw; mogelijk is dit account ondertussen al aangemaakt.', 'Could not finish. Please try again; this account may have been created in the meantime.')])->onlyInput('name');
         }
-        if($created) NewsPreferencesController::save($r,$u);
+        if($created) {
+            NewsPreferencesController::save($r,$u);
+            \App\Support\SiteMailPreferences::save($r,$u);
+        }
         $r->session()->forget('social.pending');
         if ($created && !$u->hasVerifiedEmail()) {
             try { event(new Registered($u)); }

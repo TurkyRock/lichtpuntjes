@@ -4,6 +4,10 @@ use Illuminate\Support\Facades\Schedule;
  \Illuminate\Support\Facades\Cache::put('lichtpunt-pipeline-scheduler-seen',now()->timestamp,now()->addDays(2));
 })->purpose('Bevestig dat de minuutplanner actief is');
 Schedule::command('pipeline:heartbeat')->everyMinute();
+if(config('site-mail.enabled')) {
+ Schedule::command('site:mail daily --send')->dailyAt('18:10')->timezone(config('site-mail.timezone'))->withoutOverlapping(60);
+ Schedule::command('site:mail replies --send')->dailyAt('18:20')->timezone(config('site-mail.timezone'))->withoutOverlapping(60);
+}
 if(config('news_hourly.enabled')) {
  Schedule::exec(\Illuminate\Console\Application::phpBinary().' -d memory_limit=512M '.\Illuminate\Console\Application::artisanBinary().' news:hourly --per-category='.(int)config('news_hourly.per_category',1))->cron('0 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(70)->appendOutputTo(storage_path('logs/news-hourly.log'));
  if(config('news_hourly.reserve_per_category')>0) Schedule::command('news:reserve')->cron('2-47/5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve.log'));

@@ -22,6 +22,7 @@
 <summary>{{ $en?'Choose your news preferences (optional)':'Kies je nieuwsvoorkeuren (vrijwillig)' }}</summary>
 @include('community.news-preferences-fields',['user'=>null,'registrationForm'=>true])
 </details>
+@include('community.site-mail-fields',['member'=>null])
 <button class="registration-submit" type="submit">{{ $en ? 'Create my account' : 'Maak mijn account' }}</button>
 </form>
 <p class="registration-login">{{ $en ? 'Already have an account?' : 'Al een account?' }} <a href="/inloggen?lang={{ app()->getLocale() }}">{{ $en ? 'Log in' : 'Inloggen' }}</a></p>

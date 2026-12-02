@@ -18,9 +18,10 @@ class CommentConversationController extends Controller
  }
  public function reply(Request $r,Comment $comment,CommentModerator $moderator){
   abort_unless(Comment::visible()->whereKey($comment->id)->exists(),404);$root=app(CommentConversations::class)->root($comment);abort_unless(Comment::visible()->whereKey($root->id)->exists(),404);
-  $r->merge(['parent_id'=>$comment->id]);$response=app(CommunityController::class)->store($r,$comment->article,$moderator);
+  $r->merge(['parent_id'=>$comment->id]);$response=app(CommunityController::class)->store($r,$comment->article,$moderator,true);
   if($r->expectsJson())return $response;
   $data=$response->getData(true);$en=app()->getLocale()==='en';$message=match($data['status']){'approved'=>$en?'Your reply is published.':'Je antwoord staat bij het gesprek.','rejected'=>$en?'Your reply was not published. Your private feedback is shown below.':'Je antwoord is niet geplaatst. Je privéfeedback staat hieronder.',default=>$en?'Your reply is awaiting review.':'Je antwoord wacht op controle.'};
+  if($data['status']!=='rejected')$r->session()->flash('site_reply_prompt',true);
   return redirect('/profiel?section=comments&lang='.app()->getLocale().'#conversation-'.$root->id)->with('status',$message);
  }
 }

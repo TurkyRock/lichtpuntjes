@@ -6,6 +6,10 @@ use App\Models\Article;
 /** Conservative publication checks, not an independent factual verification. */
 final class NewsEditorialQuality
 {
+    public const READABILITY = <<<'POLICY'
+Write for curious adult readers with no specialist knowledge. In every category, especially science, make the headline and teaser understandable on their own. Lead with the concrete finding in familiar words and explain what the researchers actually observed. Replace unnecessary jargon. When a technical term is necessary, explain it in simple language the first time it appears, in the same sentence or immediately after it. Use the same approach in Dutch and English. A short definition can explain the meaning of a term, but must add no facts about the study, outside examples, or speculation. For instance, use ordinary words about birds warning one another about danger; if "predatie" or "predation" is needed in the summary, explain that it means one animal catching and eating another. Use "hing samen met" or "was linked to" for an observed correlation and preserve uncertainty. Before returning, check that a non-specialist can explain what happened after reading only the headline and the first paragraph. If the source is too unclear to do so accurately, request review or mark the item insufficient, according to the response schema.
+POLICY;
+
     public const POLICY = <<<'POLICY'
 EDITORIAL STANDARD v2026-11-18-JOY-INDEPENDENT (new imported news only):
 Write a short independent factual summary in your own wording, not a sentence-by-sentence translation or lightly reworded copy. Do not reproduce long source passages, distinctive narrative phrasing or quotations. Keep numbers and facts accurate. When the source contains few facts, keep the summary short instead of filling gaps.
@@ -49,6 +53,12 @@ POLICY;
                 : '/\b(?:improves?|boosts?|increases?|reduces?|enhances?|leads? to|causes?)\b/iu';
             if($observational && preg_match($causalHeadline,$text['title']??''))$issues[]="$language: kop trekt een oorzakelijke conclusie uit een waargenomen verband";
             if(preg_match('/<\/?[a-z][^>]*>|```/iu',$all))$issues[]="$language: opmaakcode in de tekst";
+            $headlineJargon=$language==='nl'
+                ? '/\b(?:predatie|predatiemodel\w*|gecorreleerd|cross-sectioneel|fylogenetisch\w*)\b/iu'
+                : '/\b(?:predation|cross-sectional|phylogenetic)\b/iu';
+            if(preg_match($headlineJargon,($text['title']??'').' '.($text['teaser']??''))) {
+                $issues[]="$language: vervang vaktaal in kop of intro door gewone woorden";
+            }
             if($language==='nl'){
                 if(preg_match('/\bschoon\s+energie(?:banen|[- ]industrie|[- ]beroepen)\b/iu',$all))$issues[]='nl: gebruik banen in de schone energiesector';
                 if(preg_match('/\bbajante\b/iu',$all))$issues[]='nl: onvertaald Spaans woord (bajante)';

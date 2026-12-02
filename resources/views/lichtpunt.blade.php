@@ -30,6 +30,11 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 </div></div></section>
 <p class="mobile-daily-greeting"><span>{{ $locale==='en'?'A little light for today':'Een beetje licht voor vandaag' }}</span></p>
 @include('homepage.highlights')
+@php($featuredMailIds=$featuredMailIds??array_map('strval',array_column(array_column($highlights??[],'story'),'id')))
+@if($featuredMailIds)
+<template id="dailyMailPrompt">@include('shared.site-mail-prompt',['mailKind'=>'daily','ajaxMailPrompt'=>true])</template>
+@endif
+<template id="replyMailPrompt">@include('shared.site-mail-prompt',['mailKind'=>'replies','ajaxMailPrompt'=>true])</template>
 @if(!isset($seoArticle))@include('homepage.daily-return-cards')@endif
 <section id="stories">@include('homepage.category-line')@if($category==='all' && auth()->guest())@include('homepage.interests-strip')@elseif($category!=='all')@include('seo.category-intro')@endif<p id="actionNotice" class="action-notice" role="status" aria-live="polite"></p><div class="grid" id="grid">@include('seo.cards')</div><p class="count" id="count" aria-live="polite"></p><nav class="pagination" id="pagination" aria-label="{{ $locale==='en'?'News pages':'Nieuwspagina’s' }}" @if($feed['pagination']['last_page']<=1) hidden @endif>@if($feed['pagination']['current_page']>1)<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']-1) }}">{{ $locale==='en'?'Previous':'Vorige' }}</a>@endif @if($feed['pagination']['current_page']<$feed['pagination']['last_page'])<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']+1) }}">{{ $locale==='en'?'Next':'Volgende' }}</a>@endif</nav><div id="afterFeedFeatures"></div></section>
 @include('shared.support-note')@include('homepage.our-story')@if(!isset($seoArticle))<div class="mobile-home-ending"><div class="mobile-bottom-cutout" aria-hidden="true"></div><nav class="mobile-bottom-links" aria-label="{{ $locale==='en'?'Website information':'Website-informatie' }}"><span>© Jouw Lichtpuntjes</span><button type="button" class="mobile-about-toggle" aria-controls="about" aria-expanded="false">{{ $locale==='en'?'About us':'Over ons' }}</button><a href="/contact?lang={{ $locale }}">Contact</a><a href="/privacy?lang={{ $locale }}">Privacy</a><button type="button" data-cookie-settings>{{ $locale==='en'?'Cookies':'Cookies' }}</button><a href="/steun?lang={{ $locale }}">{{ $locale==='en'?'Support us':'Steun ons' }}</a><a href="/archief?lang={{ $locale }}">{{ $locale==='en'?'Archive':'Archief' }}</a></nav></div></div>@endif
@@ -71,6 +76,27 @@ function render(){document.querySelectorAll('[data-nav-nl]').forEach(el=>el.text
  document.querySelectorAll('[data-badge-name]').forEach(el=>el.textContent=el.getAttribute('data-badge-name-'+lang));document.querySelectorAll('[data-badge-points]').forEach(el=>el.textContent=el.getAttribute('data-badge-points')+(lang==='nl'?' lichtpuntjes':' bright points'));document.querySelectorAll("[data-account-link]").forEach(a=>{a.href=a.getAttribute("href").split("?")[0]+"?lang="+lang});renderStart();renderSortTabs();if($('siteShareDialog').open)renderSiteShare();const t=ui[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=t[el.dataset.i]);$('headline').innerHTML=category==='all'||isDetail?t.headline:esc(seoCatalog[lang][category].heading);document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));$('close').setAttribute('aria-label',t.close);$('filters').setAttribute('aria-label',lang==='nl'?'Categorieën':'Categories');$('filters').innerHTML=(compactHome()?['all','community','nature','energy','people','science','media','sport','games']:['all','community','media','sport','energy','nature','science','people','games']).map(c=>categoryLineLink(c,t)).join('');keepSelectedCategoryVisible();renderCards();if(opened)renderArticle()}
 function momentHomeMarkup(){return category==='all'&&currentPage===1?(($('momentHomeTemplate')?.innerHTML||'')+($('homepagePromptsTemplate')?.innerHTML||'')):''}
 function renderCards(){const t=ui[lang],compact=compactHome(),shown=data;document.body.classList.remove('mobile-home-has-more');renderPagination();if(feedState!=='ready'){$('afterFeedFeatures').innerHTML='';const message=feedState==='error'?(lang==='nl'?'Het nieuws kon niet worden geladen. Probeer het later opnieuw.':'News could not be loaded. Please try again later.'):(lang==='nl'?'Lichtpuntjes worden geladen…':'Loading bright spots…');$('grid').innerHTML='<div class="empty" role="status">'+message+(feedState==='error'?'<button class="feed-retry" data-retry>'+(lang==='nl'?'Opnieuw proberen':'Try again')+'</button>':'')+'</div>';$('count').textContent='';return}if(data.length===0&&newsView==='nearby'){$('afterFeedFeatures').innerHTML='';$('grid').innerHTML='<p class="empty">'+(lang==='nl'?'Er zijn nog geen lichtpuntjes met deze plaats of regio als label. Bekijk ook ‘Alle lichtpuntjes’.':'No bright spots are tagged with this town or region yet. Try “All bright spots” too.')+'</p>';$('count').textContent='';return}if(data.length===0){$('afterFeedFeatures').innerHTML='';$('grid').innerHTML='<p class="empty">'+(category!=='all'?t.empty:(lang==='nl'?'De eerste lichtpuntjes worden voorbereid. Er zijn nog geen berichten gepubliceerd.':'The first bright spots are being prepared. No stories have been published yet.'))+'</p>';$('count').textContent='';return}$('grid').innerHTML=shown.map((d,index)=>'<article class="card" data-read="'+d.id+'"><div class="picture">'+photoMarkup(d,false)+'<span class="category">'+t[d.cat]+'</span></div>'+(d.photo?.generated?'':photoCredit(d))+'<div class="cardbody"><div class="card-metadata"><p class="meta">'+(d.origin==='community'?(lang==='nl'?'Community · ':'Community · '):'')+esc(d.source)+(d.local?' · '+(lang==='nl'?'Uit jouw buurt':'Nearby'):'')+' · '+date(d.date)+'</p>'+aiImageLabel(d)+'</div><h3><a class="card-title" href="'+esc(storyPath(d))+'" aria-haspopup="dialog" aria-controls="reader">'+esc(d[lang].title)+'</a></h3><a class="mobile-card-read card-title" href="'+esc(storyPath(d))+'" aria-haspopup="dialog" aria-controls="reader">'+(lang==='nl'?'Lees dit lichtpuntje →':'Read this bright spot →')+'</a><p class="teaser">'+esc(d[lang].teaser)+'</p><div class="card-actions">'+engagementMarkup(d)+'</div></div></article>').join('')||'<p class="empty">'+t.empty+'</p>';$('afterFeedFeatures').innerHTML=momentHomeMarkup();$('count').textContent=pagination.total?(lang==='nl'?'Berichten '+pagination.from+'–'+pagination.to+' van '+pagination.total:pagination.from+'–'+pagination.to+' of '+pagination.total+' stories'):''}
+const initialReplyMailOffer=@json(session('site_reply_article'));
+const featuredMailIds=new Set(@json($featuredMailIds));
+document.addEventListener('submit',async e=>{
+ const form=e.target.closest('form[data-site-mail-prompt]');
+ if(!form)return;
+ e.preventDefault();
+ if(form.dataset.saving || !e.submitter)return;
+ form.dataset.saving='1';
+ const body=new FormData(form);
+ body.set('choice',e.submitter.value);
+ try{
+  const response=await fetch(form.action,{method:'POST',headers:{Accept:'application/json'},body});
+  if(!response.ok)throw Error();
+  const kind=form.dataset.siteMailPrompt;
+  $(kind==='daily'?'dailyMailPrompt':'replyMailPrompt')?.content.replaceChildren();
+  document.querySelectorAll('form[data-site-mail-prompt]').forEach(prompt=>{
+   if(prompt.dataset.siteMailPrompt===kind)prompt.remove();
+  });
+ }catch(error){form.querySelector('[role=alert]').hidden=false;}
+ finally{delete form.dataset.saving;}
+});
 @include('article.newspaper-script')
 
 function brightTitleWord(en){return '<span class="lp-title-word">l<span class="lp-title-i">i<span class="lp-title-rays" aria-hidden="true"></span></span>'+(en?'ghter':'chter')+'</span>';}
@@ -160,6 +186,12 @@ async function recordRead(id){
     if(story)document.dispatchEvent(new CustomEvent('lichtpunt:article-open',{detail:{id:String(id),category:story.origin==='community'?'community':story.cat}}));
     try{updateStats(id,await postEngagement(id,'read'));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}catch(e){} // Lezen blijft mogelijk bij een tellerfout.
 }
+let readStatisticsAllowed=@json(\App\Support\CookieChoice::allowed(request()));
+document.addEventListener('lichtpunt:statistics-consent',event=>{
+    const newlyAllowed=event.detail.allowed && !readStatisticsAllowed;
+    readStatisticsAllowed=event.detail.allowed;
+    if(newlyAllowed && opened)recordRead(opened);
+});
 async function setLike(id){
     if(!signedIn){
         const form=document.createElement('form');
@@ -320,7 +352,7 @@ function compactCommentConsent(id){
 }
 function communityMarkup(id){
  const nl=lang==='nl',s=threadState[id]||{},items=s.comments||[],statusLabels=nl?{pending:'Wacht op keuring',doubt:'De beheerder kijkt mee',rejected:'Niet geplaatst'}:{pending:'Awaiting review',doubt:'Waiting for a human review',rejected:'Not published'};
- let out='<section class="community-thread newspaper-community" aria-label="'+(nl?'Vriendelijke reacties':'Friendly comments')+'"><div class="community-layout"><div class="community-compose"><div class="community-heading"><h3>'+(nl?'Geef een glimlach door':'Pass on a smile')+'</h3></div><p class="community-intro">'+(nl?'Een compliment, een vriendelijke vraag of gewoon iets leuks: je bent welkom.':'A compliment, a friendly question or a little kindness: you are welcome.')+'</p>';
+ let out='<section '+(isDetail?'id="comments" ':'')+'class="community-thread newspaper-community" aria-label="'+(nl?'Vriendelijke reacties':'Friendly comments')+'">'+((s.offerReplyMail || initialReplyMailOffer===String(id))?$('replyMailPrompt').innerHTML:'')+'<div class="community-layout"><div class="community-compose"><div class="community-heading"><h3>'+(nl?'Geef een glimlach door':'Pass on a smile')+'</h3></div><p class="community-intro">'+(nl?'Een compliment, een vriendelijke vraag of gewoon iets leuks: je bent welkom.':'A compliment, a friendly question or a little kindness: you are welcome.')+'</p>';
  if(signedIn&&s.can_comment&&replyTargets[id])out+='<div class="reply-target">'+(nl?'Je antwoordt op de reactie van ':'Replying to ')+esc(replyTargets[id].name)+' <button type="button" data-cancel-reply>'+ (nl?'Annuleren':'Cancel')+'</button></div>';
  if(signedIn&&s.can_comment)out+='<form id="commentForm" data-comment="'+esc(id)+'"><label for="commentBody">'+(replyTargets[id]?(nl?'Jouw vriendelijke antwoord':'Your friendly reply'):(nl?'Jouw positieve bijdrage':'Your positive contribution'))+'</label><textarea id="commentBody" name="body" minlength="3" maxlength="1000" required'+(commentSending?' disabled':'')+' placeholder="'+(nl?'Wat maakt jou blij aan dit verhaal?':'What makes you smile about this story?')+'">'+esc(commentDrafts[id]||'')+'</textarea>'+compactCommentConsent(id)+'<div class="community-honeypot" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div><button class="primary comment-submit"'+(commentSending?' disabled':'')+'>'+(commentSending?(nl?'Je glimlach wordt gekeurd…':'Reviewing your smile…'):(nl?'Verstuur je glimlach ☀':'Send your smile ☀'))+'</button></form>';
  else out+='<p class="community-login"><a href="'+(signedIn?'/profiel':'/inloggen')+'?lang='+lang+'">'+(signedIn?(nl?'Bevestig je e-mail en huisregels om te reageren.':'Confirm your email and community rules to comment.'):(nl?'Log in om een hartje of reactie achter te laten.':'Log in to leave a like or a comment.'))+'</a></p>';
@@ -350,7 +382,7 @@ $('article').addEventListener('submit',async e=>{
  const id=form.dataset.comment,body=commentDrafts[id]||form.querySelector('textarea').value;
  const consentFields={sensitive_content:form.elements.sensitive_content.value,sensitive_consent:form.elements.sensitive_consent.checked?'1':'0'};
  commentSending=true;renderArticle();const state=threadState[id]||(threadState[id]={});
- try{const result=await postEngagement(id,'comments',{body,parent_id:replyTargets[id]?.id||null,...consentFields});state.message=lang==='nl'?result.message:({approved:'Your smile has been published! Approved comments earn one bright point, up to five per day.',rejected:'This comment does not fit our friendly community rules and was not published.',doubt:'Your comment is waiting for a human review.',pending:'Your comment is awaiting review.'}[result.status]||'Your comment has been received.');commentDrafts[id]='';delete commentConsentDrafts[id];delete replyTargets[id];await loadComments(id);}catch(e){state.message=lang==='nl'?e.message:'Your comment could not be sent. Check your account and try again.';}finally{commentSending=false;if(opened===id)renderArticle();}
+ try{const result=await postEngagement(id,'comments',{body,parent_id:replyTargets[id]?.id||null,...consentFields});state.message=lang==='nl'?result.message:({approved:'Your smile has been published! Approved comments earn one bright point, up to five per day.',rejected:'This comment does not fit our friendly community rules and was not published.',doubt:'Your comment is waiting for a human review.',pending:'Your comment is awaiting review.'}[result.status]||'Your comment has been received.');state.offerReplyMail=result.status!=='rejected';commentDrafts[id]='';delete commentConsentDrafts[id];delete replyTargets[id];await loadComments(id);}catch(e){state.message=lang==='nl'?e.message:'Your comment could not be sent. Check your account and try again.';}finally{commentSending=false;if(opened===id)renderArticle();}
 });
 function sharedStoryUrl(id){if(id==='site')return window.location.origin+homePath('all');const d=shareTarget(id);return window.location.origin+storyPath(d);}
 function shareTarget(id){return id==='site'?{nl:{title:'Jouw Lichtpuntjes — Goed nieuws voor je dagelijkse portie positiviteit'},en:{title:'Jouw Lichtpuntjes — Good news for your daily dose of positivity'}}:data.find(x=>x.id===id)||openedStory;}

@@ -11,6 +11,7 @@ use App\Http\Controllers\CommunityAdminController as Admin;
 use App\Http\Middleware\CommunityActive;
 Route::middleware([\App\Http\Middleware\CommunityLocale::class,\App\Http\Middleware\CookiePrivacy::class])->group(function(){
 Route::get('/momentjes',[\App\Http\Controllers\MomentController::class,'feed']);
+Route::get('/momentjes/{moment}/reacties',[\App\Http\Controllers\MomentReplyController::class,'show'])->whereNumber('moment');
 Route::get('/profielfotos/{photo}',[\App\Http\Controllers\ProfilePhotoController::class,'show'])->whereNumber('photo')->middleware('throttle:120,1');
 Route::get('/',[\App\Http\Controllers\PublicStoryController::class,'home']);
 Route::get('/en',[\App\Http\Controllers\PublicStoryController::class,'home'])->defaults('locale','en');
@@ -55,7 +56,14 @@ Route::middleware('guest')->group(function(){
  Route::post('/reset-password',[Accounts::class,'reset'])->middleware('throttle:6,1,password-reset:')->name('password.update');
 });
 Route::post('/uitloggen',[Accounts::class,'logout'])->middleware('auth');
+Route::match(['get','post'],'/mail/afmelden/{user}/{kind}',[\App\Http\Controllers\SiteMailController::class,'unsubscribe'])
+ ->whereNumber('user')->middleware(['signed','throttle:30,1'])->name('site-mail.unsubscribe');
 Route::middleware(['auth',CommunityActive::class])->group(function(){
+ Route::get('/profiel/mail',[\App\Http\Controllers\SiteMailController::class,'preferences']);
+ Route::post('/profiel/mail',[\App\Http\Controllers\SiteMailController::class,'save'])->middleware('throttle:20,1');
+ Route::post('/profiel/mail/uitnodiging/{kind}',[\App\Http\Controllers\SiteMailController::class,'prompt'])->whereIn('kind',['daily','replies'])->middleware('throttle:20,1');
+ Route::get('/profiel/reactiemeldingen',[\App\Http\Controllers\ReplyNotificationController::class,'index']);
+ Route::post('/profiel/reactiemeldingen/gelezen',[\App\Http\Controllers\ReplyNotificationController::class,'read']);
  Route::get('/hartjes/{kind}/{id}',\App\Http\Controllers\HeartNamesController::class)->whereIn('kind',['artikel','moment'])->whereNumber('id')->middleware(['verified','throttle:60,1']);
  Route::post('/lichtpuntjes/meldingen',[\App\Http\Controllers\LightpointNoticeController::class,'collect'])->middleware(['verified','throttle:12,1,lightpoint-notice:']);
  Route::post('/lichtpuntjes/voortgang/bekeken',[\App\Http\Controllers\LightpointNoticeController::class,'acknowledge'])->middleware(['verified','throttle:30,1,lightpoint-progress:']);
@@ -63,6 +71,9 @@ Route::middleware(['auth',CommunityActive::class])->group(function(){
  Route::get('/lichtpuntje/delen',[\App\Http\Controllers\MomentController::class,'choose']);
  Route::get('/mijn-momentjes',[\App\Http\Controllers\MomentController::class,'index']);
  Route::post('/momentjes/{moment}/hart',[\App\Http\Controllers\MomentController::class,'heart'])->whereNumber('moment')->middleware(['verified','throttle:30,1']);
+ Route::post('/momentjes/{moment}/reacties',[\App\Http\Controllers\MomentReplyController::class,'store'])->whereNumber('moment')->middleware(['verified','throttle:5,60,moment-reply:']);
+ Route::get('/beheer/momentreacties',[\App\Http\Controllers\MomentReplyController::class,'admin'])->middleware('verified');
+ Route::post('/beheer/momentreacties/{reply}',[\App\Http\Controllers\MomentReplyController::class,'moderate'])->whereNumber('reply')->middleware(['verified','throttle:30,1']);
  Route::post('/momentjes',[\App\Http\Controllers\MomentController::class,'store'])->middleware(['verified','throttle:5,60,moment-create:']);
  Route::put('/momentjes/{moment}',[\App\Http\Controllers\MomentController::class,'update'])->whereNumber('moment')->middleware(['verified','throttle:8,60,moment-edit:']);
  Route::delete('/momentjes/{moment}',[\App\Http\Controllers\MomentController::class,'destroy'])->whereNumber('moment');

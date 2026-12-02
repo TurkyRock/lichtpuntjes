@@ -38,7 +38,7 @@ class CommunityController extends Controller {
   $own=$r->user()?Comment::where('article_id',$article->id)->where('user_id',$r->user()->id)->where('status','!=','approved')->latest()->limit(5)->get(['id','body','status']):[];
   return response()->json(['comments'=>$comments->getCollection()->map(fn($c)=>['id'=>(string)$c->id,'name'=>$c->user->name,'avatar'=>$c->user->avatarUrl(),'body'=>$c->bodyFor(),'date'=>$c->created_at->toIso8601String(),'hearts_count'=>$c->hearts_count,'hearted'=>(bool)$c->hearted,'can_heart'=>(bool)($r->user()?->hasVerifiedEmail()&&$r->user()?->community_accepted_at&&!$r->user()?->is_suspended&&$r->user()?->id!==$c->user_id),'replies_count'=>$c->replies_count,'parent_id'=>$c->parent_id?(string)$c->parent_id:null,'parent'=>($c->parent&&$c->parent->status==='approved'&&!$c->parent->user->is_suspended)?['name'=>$c->parent->user->name,'body'=>mb_substr($c->parent->bodyFor(),0,180)]:null]),'own'=>$parentId?[]:$own,'page'=>$comments->currentPage(),'last_page'=>$comments->lastPage(),'items_total'=>$comments->total(),'total'=>$visible()->count(),'can_comment'=>(bool)($r->user()?->hasVerifiedEmail()&&$r->user()?->community_accepted_at&&!$r->user()?->is_suspended)])->header('Cache-Control','private, no-store');
  }
- public function store(Request $r,Article $article,CommentModerator $moderator){
+ public function store(Request $r,Article $article,CommentModerator $moderator,bool $forceJson=false){
   $this->contributor($r);abort_unless(Article::visible()->whereKey($article->id)->exists(),404);
   \App\Services\ContributionConsent::validate($r);$v=$r->validate(['body'=>'required|string|min:3|max:1000','website'=>'prohibited','parent_id'=>'nullable|integer|min:1']);$body=trim($v['body']);abort_if(mb_strlen($body)<3,422,'Schrijf een iets langere reactie.');
   $c=DB::transaction(function()use($r,$article,$body,$v){
@@ -51,7 +51,10 @@ class CommunityController extends Controller {
    return Comment::create(['parent_id'=>$parentId,'thread_root_id'=>$root?->id,'user_id'=>$r->user()->id,'article_id'=>$article->id,'body'=>$body,'status'=>'pending']);
   },3);
   \App\Services\ContributionConsent::record($r,'comment',$c->id);$moderator->review($c);$c->refresh();$result=['status'=>$c->status,'message'=>match($c->status){'approved'=>'Je glimlach staat erbij! Een goedgekeurde reactie verdient één lichtpunt (maximaal vijf per dag).','rejected'=>'Deze reactie past niet bij onze huisregels en is niet geplaatst. Probeer een vriendelijke, positieve bijdrage.',default=>'Je reactie wacht op een menselijke blik. Hij verschijnt na goedkeuring.'}];
-  if(!$r->expectsJson())return redirect(\App\Support\StorySeo::path($article,app()->getLocale()).'#comments')->with('comment_status',$result['message']);
+  if(!$forceJson && !$r->expectsJson()){
+   if($c->status!=='rejected')$r->session()->flash('site_reply_article',(string)$article->id);
+   return redirect(\App\Support\StorySeo::path($article,app()->getLocale()).'#comments')->with('comment_status',$result['message']);
+  }
   return response()->json($result,201);
  }
  public function appeal(Request $r,Comment $comment){

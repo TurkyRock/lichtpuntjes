@@ -46,7 +46,9 @@ class PublicStoryController extends Controller {
   $feed=['articles'=>[],'pagination'=>['current_page'=>1,'last_page'=>1,'per_page'=>9,'total'=>0,'from'=>null,'to'=>null]];
   $relatedArticles=Article::visible()->whereKeyNot($article->id)->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END',[$article->category])->latest('published_at')->latest('id')->limit(9)->get()->filter(fn($a)=>StorySeo::readable($a))->take(3);
   $seoRelated=$relatedArticles->map(fn($a)=>app(NewsEngagementController::class)->story($request,$a)->getData(true))->values()->all();
-  return view('lichtpunt',['seo'=>$seo,'feed'=>$feed,'initialComments'=>\App\Models\Comment::where('article_id',$article->id)->visible()->with('user')->orderBy('id')->get(),'seoArticle'=>$article,'seoStory'=>$story,'category'=>$category,'locale'=>$locale,'relatedArticles'=>$relatedArticles,'seoRelated'=>$seoRelated]);
+  $featuredMailIds=\App\Support\SiteMailPreferences::showPrompt($request->user(),'daily')
+   ? array_map(fn($item)=>(string)$item['article']->id,app(\App\Services\DailySpotlight::class)->highlights()) : [];
+  return view('lichtpunt',['seo'=>$seo,'feed'=>$feed,'initialComments'=>\App\Models\Comment::where('article_id',$article->id)->visible()->with('user')->orderBy('id')->get(),'seoArticle'=>$article,'seoStory'=>$story,'category'=>$category,'locale'=>$locale,'relatedArticles'=>$relatedArticles,'seoRelated'=>$seoRelated,'featuredMailIds'=>$featuredMailIds]);
  }
  public function sitemap(){
   return response()->stream(function(){

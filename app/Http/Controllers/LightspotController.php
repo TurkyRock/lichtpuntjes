@@ -25,6 +25,7 @@ class LightspotController extends Controller {
    abort_if(LightspotSubmission::where('user_id',$user->id)->where('body',$v['body'])->exists(),422,'Je hebt dit verhaal al gedeeld.');
    return LightspotSubmission::create($v+['user_id'=>$user->id,'status'=>'pending']);
   });\App\Services\ContributionConsent::record($r,'story',$s->id,$s->revision);ProcessLightspot::dispatch($s->id);
+  $r->session()->flash('site_reply_prompt',true);
   return redirect('/mijn-lichtpuntjes')->with('status',app()->getLocale()==='en'?'Your story is saved. We review it first, then create an illustration.':'Je verhaal is opgeslagen. Eerst keuren we het, daarna maken we de illustratie.');
  }
  public function edit(Request $r,LightspotSubmission $submission){abort_unless($submission->user_id===$r->user()->id,403);abort_unless($submission->status==='rejected',422);return view('community.lightspot-write',['submission'=>$submission]);}
