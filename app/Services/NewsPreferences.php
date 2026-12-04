@@ -46,10 +46,16 @@ class NewsPreferences
         };
         $interests = array_values(array_intersect($p['interests'] ?? [], array_keys(self::TOPICS)));
         if ($interests) {
-            $q = Article::query()->where(function ($q) use ($interests) {
+            // A broad category is only a safe fallback when all its topics were selected.
+            // In particular, technology alone must not imply an interest in all science.
+            $fallbackCategories = array_values(array_unique(array_map(fn($t)=>self::TOPICS[$t][2], $interests)));
+            foreach (self::TOPICS as $topic=>$labels) {
+                if (!in_array($topic, $interests, true)) $fallbackCategories = array_values(array_diff($fallbackCategories, [$labels[2]]));
+            }
+            $q = Article::query()->where(function ($q) use ($interests, $fallbackCategories) {
                 foreach ($interests as $topic) $q->orWhereJsonContains('interest_topics', $topic);
-                // Existing articles without new topic tags remain useful immediately.
-                $q->orWhere(fn($q) => $q->whereNull('interest_topics')->whereIn('category', array_unique(array_map(fn($t)=>self::TOPICS[$t][2], $interests))));
+                // Avoid guessing a narrower interest from an untagged category.
+                $q->orWhere(fn($q) => $q->whereNull('interest_topics')->whereIn('category', $fallbackCategories));
             });
             $condition($q, 40);
         }
@@ -61,6 +67,8 @@ class NewsPreferences
             });
             $condition($q, -80);
         }
+        $topicScore = implode(' + ', $parts);
+        $topicBindings = $bindings;
         $geography = $p['geography'] ?? 'mixed';
         if ($geography !== 'world') $condition(Article::query()->where('story_country','NL'), $geography === 'netherlands' ? 24 : 8);
         // Region and town are separate explicit choices; no GPS, address or inferred writer location.
@@ -80,7 +88,7 @@ class NewsPreferences
             $condition(Article::query()->where('origin','news')->where('category',$category), $weight);
         }
         if ($profile['read_ids']) $condition(Article::query()->whereIn('articles.id',$profile['read_ids']), -12);
-        return [implode(' + ', $parts), $bindings];
+        return [implode(' + ', $parts), $bindings, $topicScore, $topicBindings];
     }
 
     public static function metadataSchema(): array

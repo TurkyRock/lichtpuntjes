@@ -1,3 +1,43 @@
+UPDATE 4 DECEMBER 2026 - ZEVEN ONAFHANKELIJKE CATEGORIEEN
+
+De onderstaande oude instructie uit oktober is vervangen voor de automatische planning:
+- Standaard 1 nieuw artikel per categorie per uur, 7 in totaal.
+- Iedere categorie heeft een eigen achtergrondtaak, elke minuut tussen 06:00 en 22:00.
+- Iedere taak hervat de voortgang van het huidige uur totdat haar doel is gehaald.
+- Lege bronzoekrondes worden na 5 minuten opnieuw geprobeerd. Afwijzingen verbruiken
+  geen gedeeld quotum van 21 kandidaten meer.
+- Wachten op tekst of beeld houdt alleen de eigen categorie op. Limieten van een
+  gedeelde externe dienst gelden wel voor alle categorieen die die dienst gebruiken.
+- Publicatie blijft afhankelijk van geschikt aanbod, vertaling en goedgekeurd beeld.
+- Geen stapeling van gemiste uren: een volgend uur krijgt een nieuw doel; bestaande
+  kandidaten en beeldopdrachten blijven bruikbaar.
+- Nieuwsoverzicht en reserve worden per categorie vergrendeld. Handmatige imports
+  en vervangacties zijn wederzijds uitgesloten met actieve categorietaken.
+
+INSTALLATIE OP DE SERVER
+Werk de gewijzigde projectbestanden inclusief app/Services/NewsImportLock.php bij.
+Er is geen nieuwe databasemigratie. Laat eerst lopende oude importtaken afronden;
+start tijdens de overgang niet tegelijk oude en nieuwe code.
+De bestaande minuutplanning (php artisan schedule:run) blijft nodig.
+Controleer met php artisan schedule:list dat news:hourly zeven keer voorkomt,
+ieder met een andere --category, --resume en --start-missed.
+Bij een langlevende lokale schedule:work: herstart die na het bijwerken.
+
+CONTROLE
+Voortgang: storage/app/news-hourly/categories/<categorie>/state.json
+Logboeken: storage/logs/news-hourly-<categorie>.log
+De beveiligde worker-healthstatus bevat nu pipeline.hourly: per categorie het
+werkelijke aantal gepubliceerde artikelen, doel, status en wachtreden.
+Bestaande publicaties van de oude gezamenlijke uurronde worden meegenomen om
+bij het overstappen binnen hetzelfde uur dubbele aantallen te voorkomen.
+
+Een categorie handmatig starten/hervatten, bijvoorbeeld:
+php -d memory_limit=512M artisan news:hourly --category=sport --resume --start-missed
+
+======================================================================
+HISTORISCHE INSTRUCTIE - OKTOBER 2026 (OUDE AANTALLEN EN PLANNING)
+======================================================================
+
 JOUW LICHTPUNTJE - DRIE NIEUWE ARTIKELEN PER CATEGORIE - 29 OKTOBER 2026
 
 INSTALLEREN

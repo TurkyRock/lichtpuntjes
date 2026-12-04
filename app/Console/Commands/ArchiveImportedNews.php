@@ -24,7 +24,7 @@ class ArchiveImportedNews extends Command
             return self::FAILURE;
         }
 
-        $lock = Cache::lock('lichtpunt-import', 120);
+        $lock = new \App\Services\NewsImportLock(120);
         if (!$lock->get()) {
             $this->error('Er draait nog een import. Probeer opnieuw zodra die klaar is.');
             return self::FAILURE;

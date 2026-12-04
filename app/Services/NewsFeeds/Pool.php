@@ -45,7 +45,7 @@ class Pool
                     $regions=$source['regions']??[];
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
-                    $category=$key==='gamesphere'?'games':($this->category($entry['title'])??$this->category($entry['body'])??'science');
+                    $category=$this->categoryForSource($key,$entry['title'],$entry['body']);
                     if ($key==='frontiers-computer-science' && $category!=='games') continue;
                     $check['new_entries']+=DB::table('news_feed_entries')->insertOrIgnore($entry+[
                         'source_key'=>$key,'url_hash'=>hash('sha256',$entry['url']),'category'=>$category,
@@ -62,9 +62,18 @@ class Pool
         }
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(30))->where('status','queued')->delete();
     }
+    public function categoryForSource(string $source,string $title,string $body):string {
+        if($source==='gamesphere')return 'games';
+        return $this->category($title)??$this->category($body)??match($source){
+            'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
+            'raad-voor-cultuur'=>'media',
+            default=>'science',
+        };
+    }
+
     private function category(string $text):?string {
         if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility))\b/iu',$text))return 'games';
-        if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation/iu',$text))return 'nature';
+        if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/sport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
@@ -77,15 +86,17 @@ class Pool
             || $s['text']['queued']+$s['text']['processing']>=config('news-feeds.queue_pause_at',10);
     }
     public function select(?bool $regional,?string $category=null):?Article {
-        if($this->paused() || !\App\Support\NewsImportWindow::isOpen())return null;
-        return Cache::lock('lichtpunt-feed-selection',15)->block(2,function()use($regional,$category){
+        // Category tasks already stop when their own article waits for processing.
+        if(($regional!==null && $this->paused()) || !\App\Support\NewsImportWindow::isOpen())return null;
+        return Cache::lock('lichtpunt-feed-selection:'.($category??'all'),1800)->block(2,function()use($regional,$category){
             $now=now('UTC');$start=$now->copy()->startOfHour();
-            $quota=$regional===null
-                ? 3*(int)config('news_hourly.per_category',1)*count(\App\Services\NewsCategoryBalance::CATEGORIES)
-                : (int)config($regional?'news-feeds.regional_per_hour':'news-feeds.international_per_hour',2);
-            $used=DB::table('news_feed_entries')->where('selected_at','>=',$start)
-                ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))->count();
-            if($used>=$quota)return null;
+            // Hourly publication targets bound output; rejected candidates must not consume that target.
+            if ($regional!==null) {
+                $quota=(int)config($regional?'news-feeds.regional_per_hour':'news-feeds.international_per_hour',2);
+                $used=DB::table('news_feed_entries')->where('selected_at','>=',$start)
+                    ->whereJsonLength('regions',$regional?'>':'=',0)->count();
+                if($used>=$quota)return null;
+            }
             $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(30))
                 ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))
                 ->when($category,fn($q)=>$q->where('category',$category))->latest('published_at')->limit(100)->get();
@@ -99,7 +110,9 @@ class Pool
                     \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
                 )+($r->source_key===$last?1:0));
             }
+            $deadline=microtime(true)+30;
             foreach($rows as $row){
+                if(microtime(true)>=$deadline)break;
                 $source=config('news-feeds.sources.'.$row->source_key);
                 if(!$source || !$this->approved($source))continue;
                 try {$original=app(Rights::class)->original($row->url);} catch (\Exception) {continue;}
@@ -125,7 +138,7 @@ class Pool
     }
     public function processRegional():void {
         if(!\App\Support\NewsImportWindow::isOpen())return;
-        $lock=Cache::lock('lichtpunt-import',120);if(!$lock->get())return;
+        $lock=new \App\Services\NewsImportLock(120);if(!$lock->get())return;
         try{
             $entry=DB::table('news_feed_entries')->join('articles','articles.id','=','news_feed_entries.article_id')->where('news_feed_entries.status','selected')->whereJsonLength('news_feed_entries.regions','>',0)
                 ->whereIn('articles.status',['feed_pending','feed_ready'])->orderBy('news_feed_entries.selected_at')->select('articles.id')->first();

@@ -16,7 +16,7 @@ class RunNewsCycle extends Command
     {
         if(!app(\App\Services\Maintenance\StorageUsage::class)->importsAllowed()){$this->warn('Nieuwsimport gepauzeerd: opslag bijna vol. Zie /beheer/opslag.');return self::SUCCESS;}
 
-        $lock=Cache::lock('lichtpunt-import',10800);
+        $lock=new \App\Services\NewsImportLock(10800);
         if(!$lock->get()){$this->warn('Er loopt al een import.');return self::SUCCESS;}
         try {
             $this->info($importer->fetch((int)config('news_cycle.pages',3)).' nieuwe kandidaten opgeslagen.');

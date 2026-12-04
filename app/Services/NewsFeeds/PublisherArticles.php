@@ -29,10 +29,15 @@ class PublisherArticles
             $links=[];
             $searches=[[$source['gaming_organisation'],'in-person gaming',1]];
             foreach ($source['organisations'] as $organisation) {
+                if ($organisation==='environment-agency') {
+                    $searches[]=[$organisation,'river restoration',3];
+                    $searches[]=[$organisation,'fish released',3];
+                }
                 $searches[]=[$organisation,str_ends_with($organisation,'-sport')?'grassroots sport':null,3];
             }
             foreach ($searches as [$organisation,$term,$count]) {
-                $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release','order'=>'-public_timestamp','count'=>$count];
+                $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release',
+                    'filter_public_timestamp'=>'from:'.now('UTC')->subDays(30)->toDateString(),'order'=>'-public_timestamp','count'=>$count];
                 if ($term) {
                     $parameters['q']=$term;
                     unset($parameters['order']);

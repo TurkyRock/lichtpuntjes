@@ -25,7 +25,7 @@ class ImportNews extends Command {
         $limit=$rawLimit===null?max(1,min(20,(int)config('news.batch_size'))):(int)$rawLimit;
         // Langere batches houden hun lock tot ruim na hun maximale verwerkingstijd.
         $secondsPerArticle=$this->option('skip-photos')?100:500;
-        $lock=Cache::lock('lichtpunt-import',max(7500,$limit*$secondsPerArticle+(int)$rawPages*50+600));
+        $lock=new \App\Services\NewsImportLock(max(7500,$limit*$secondsPerArticle+(int)$rawPages*50+600));
         $reset=(bool)$this->option('reset-lock');
         try {
             if($reset){

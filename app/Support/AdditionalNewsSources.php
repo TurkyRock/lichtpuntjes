@@ -84,7 +84,7 @@ $sources['plos-plosone']['topic_landings']=[
 $sources['govuk']=[
     'automatic'=>true,'name'=>'GOV.UK','hosts'=>['www.gov.uk'],'paths'=>['/government/news/'],
     'landing'=>'https://www.gov.uk/api/search.json','editorial_markup'=>'govuk',
-    'organisations'=>['department-for-energy-security-and-net-zero','department-for-digital-culture-media-and-sport','department-for-culture-media-and-sport'],
+    'organisations'=>['environment-agency','department-for-energy-security-and-net-zero','department-for-digital-culture-media-and-sport','department-for-culture-media-and-sport'],
     'gaming_organisation'=>'department-for-digital-culture-media-and-sport',
     'license'=>'Open Government Licence v3.0','license_url'=>'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
     'policy'=>'https://www.gov.uk/help/reuse-govuk-content','credit'=>'Contains public sector information licensed under the Open Government Licence v3.0.',

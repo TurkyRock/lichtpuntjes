@@ -23,6 +23,31 @@ final class PipelineStatus
             'oldest_generated_minutes'=>$generated?max(0,(int)\Carbon\CarbonImmutable::parse($generated)->diffInMinutes(now(),false)):0];
     }
 
+    public function hourly(): array
+    {
+        $hour=now('UTC')->format('Y-m-d-H');
+        $base=(string)config('news_hourly.state_file');
+        $result=[];
+        foreach(NewsCategoryBalance::CATEGORIES as $category){
+            $path=dirname($base).'/categories/'.$category.'/state.json';
+            if(!File::exists($path))$path=$base;
+            $state=[];$error=false;
+            if(File::exists($path)){
+                try{$state=json_decode(File::get($path),true,512,JSON_THROW_ON_ERROR);if(!is_array($state))throw new \RuntimeException();}
+                catch(\Throwable){$state=[];$error=true;}
+            }
+            $current=($state['hour']??null)===$hour;
+            $ids=array_keys(array_filter($state['selected']??[],fn($selected)=>$selected===$category));
+            $count=$current && $ids ? Article::whereIn('id',$ids)->where('origin','news')->where('category',$category)->where('status','published')->whereNull('hidden_at')->count() : 0;
+            $target=$current ? (int)($state['target']??config('news_hourly.per_category',1)) : (int)config('news_hourly.per_category',1);
+            $result[$category]=['hour'=>$hour,'published'=>$count,'target'=>$target,
+                'status'=>$error?'state_error':(!$current?'not_started':($count>=$target?'complete':'waiting')),
+                'updated_at'=>$state['updated_at']??$state['started_at']??null,
+                'waiting_reason'=>$current?($state['waiting_reason']??null):null];
+        }
+        return $result;
+    }
+
     public function snapshot(): array
     {
         $text=$this->queue(LocalAiJob::class,true);$images=$this->queue(LaptopImageJob::class,false);$alerts=[];
@@ -55,7 +80,7 @@ final class PipelineStatus
             try{$batch=json_decode(File::get($path),true,512,JSON_THROW_ON_ERROR);if(!($batch['finished']??false)&&!empty($batch['retry_at']))$retry=\Carbon\CarbonImmutable::parse($batch['retry_at'])->timezone('Europe/Amsterdam')->format('d-m H:i:s');}
             catch(\Throwable $e){$alerts[]='ACTIE: batchvoortgang kon niet worden gelezen. Bewaar het bestand en controleer het serverlogboek.';}
         }
-        return ['text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
+        return ['hourly'=>$this->hourly(),'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
             'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts];
     }
 }

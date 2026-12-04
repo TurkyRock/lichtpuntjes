@@ -60,18 +60,20 @@ class NewsEngagementController extends Controller {
         $personalized = !($request->boolean('archive')) && ($input['view']??'for-you') === 'for-you'
             && app(\App\Services\NewsPreferences::class)->enabled($request->user());
         if ($personalized) {
-            [$score,$bindings] = app(\App\Services\NewsPreferences::class)->relevance($request->user());
-            $scored = (clone $query)->select('articles.id')->selectRaw("($score) AS personal_score",$bindings);
+            [$score,$bindings,$topicScore,$topicBindings] = app(\App\Services\NewsPreferences::class)->relevance($request->user());
+            $scored = (clone $query)->select('articles.id')->selectRaw("($score) AS personal_score",$bindings)->selectRaw("($topicScore) AS topic_score",$topicBindings);
             $query->joinSub($scored,'personal',fn($join)=>$join->on('articles.id','=','personal.id'));
         }
+        // Explicit interests and muted topics precede variety and learned/local bonuses.
+        if ($personalized) $query->orderByDesc('personal.topic_score');
         if ($category==='all') {
-            $categoryOrder = $personalized ? 'personal.personal_score DESC, '.$order : $order;
+            $categoryOrder = $personalized ? 'personal.topic_score DESC, personal.personal_score DESC, '.$order : $order;
             $ranked=(clone $query)->select('articles.id')->selectRaw(
                 "ROW_NUMBER() OVER (PARTITION BY CASE WHEN articles.origin = 'community' THEN 'community' ELSE articles.category END ORDER BY $categoryOrder) AS category_position"
             );
             $query->joinSub($ranked,'balanced',fn($join)=>$join->on('articles.id','=','balanced.id'));
             // At most two stories per category before the next round: personal, but varied.
-            if ($personalized) $query->orderByRaw('FLOOR((balanced.category_position - 1) / 2.0)');
+            if ($personalized) $query->orderByRaw('((balanced.category_position - 1) - ((balanced.category_position - 1) % 2)) / 2');
             else $query->orderBy('balanced.category_position');
         }
         if ($personalized) $query->orderByDesc('personal.personal_score');

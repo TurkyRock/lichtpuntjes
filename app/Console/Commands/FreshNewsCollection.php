@@ -109,7 +109,7 @@ class FreshNewsCollection extends Command
         if(!ctype_digit($count)||(int)$count<6||(int)$count>100||!ctype_digit($pages)||(int)$pages<1||(int)$pages>50){$this->error('--count: 6 tot 100; --pages: 1 tot 50.');return self::FAILURE;}
         $this->target=(int)$count;$locks=[];
         try {
-            foreach(['lichtpunt-import','lichtpunt-illustration-batch','lichtpunt-news-replacement'] as $name){$lock=Cache::lock($name,86400);if(!$lock->get())throw new NewsServiceException('Er loopt al een nieuws- of illustratietaak.');$locks[]=$lock;}
+            foreach(['lichtpunt-import','lichtpunt-illustration-batch','lichtpunt-news-replacement'] as $name){$lock=($name==='lichtpunt-import'?new \App\Services\NewsImportLock(86400):Cache::lock($name,86400));if(!$lock->get())throw new NewsServiceException('Er loopt al een nieuws- of illustratietaak.');$locks[]=$lock;}
             if(is_file($this->path())){
                 $this->state=json_decode(File::get($this->path()),true,512,JSON_THROW_ON_ERROR);
                 if(($this->state['version']??null)!==1||($this->state['target']??null)!==$this->target||!is_array($this->state['old_ids']??null)||!is_array($this->state['new_ids']??null)||!is_array($this->state['ready_ids']??null)||!is_array($this->state['image_rejections']??null))throw new NewsServiceException('Voortgang schone collectie ongeldig of ander aantal gekozen. Er is niets opnieuw verwijderd.');

@@ -281,6 +281,25 @@ class HourlyNewsCollectionTest extends TestCase
         ]));
     }
 
+    public function test_publisher_pool_uses_source_topics_when_plain_headlines_do_not_identify_a_category():void {
+        $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $this->assertSame('nature',$pool->categoryForSource('govuk','400 barbel released into Thames',''));
+        $this->assertSame('energy',$pool->categoryForSource('eea','A new report',''));
+        $this->assertSame('media',$pool->categoryForSource('raad-voor-cultuur','Een nieuw advies',''));
+        $this->assertSame('nature',$pool->categoryForSource('pbl','Wetlands revived',''));
+    }
+
+    public function test_govuk_discovery_filters_old_search_results_before_fetching_article_pages():void {
+        $barbel='/government/news/a-christmas-stocking-with-scales-400-barbel-released-into-thames';
+        Http::fake(['www.gov.uk/api/search.json*'=>function($request)use($barbel){
+            parse_str(parse_url($request->url(),PHP_URL_QUERY),$query);
+            $this->assertSame('from:2026-11-01',$query['filter_public_timestamp']);
+            $matches=($query['filter_organisations']??null)==='environment-agency' && ($query['q']??null)==='fish released';
+            return Http::response(['results'=>$matches?[['link'=>$barbel]]:[]]);
+        }]);
+        $this->assertSame(['https://www.gov.uk'.$barbel],app(\App\Services\NewsFeeds\PublisherArticles::class)->discover(config('news-feeds.sources.govuk')));
+    }
+
     public function test_local_news_recovers_from_a_failed_answer_and_rewrites_copied_text():void {
         config(['news.use_local_text_ai'=>true,'news.gemini_model'=>'gemini-test']);
         $candidate=$this->story('nature','pending');
@@ -337,10 +356,164 @@ class HourlyNewsCollectionTest extends TestCase
         require base_path('routes/console.php');
         $events=collect($schedule->events());
         $event=$events->first(fn($e)=>str_contains($e->command??'','news:hourly'));
-        $this->assertNotNull($event);$this->assertStringContainsString('-d memory_limit=512M',$event->command);$this->assertStringContainsString('--per-category=1',$event->command);$this->assertSame('0 6-21 * * *',$event->expression);$this->assertTrue($event->withoutOverlapping);
+        $this->assertNotNull($event);$this->assertStringContainsString('-d memory_limit=512M',$event->command);$this->assertStringContainsString('--per-category=1',$event->command);$this->assertSame('* 6-21 * * *',$event->expression);$this->assertTrue($event->withoutOverlapping);
         $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:cycle')));
         $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:sources --tick')));
     }
+    public function test_each_category_has_an_independent_background_schedule(): void {
+        config(['news_hourly.enabled'=>true]);
+        $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');
+        \Illuminate\Support\Facades\Schedule::swap($schedule);
+        require base_path('routes/console.php');
+        $events=collect($schedule->events())->filter(fn($event)=>str_contains($event->command??'','news:hourly'));
+        $this->assertCount(7,$events);
+        $mutexes=[];
+        foreach (NewsCategoryBalance::CATEGORIES as $category) {
+            $event=$events->first(fn($event)=>str_contains($event->command,'--category='.$category.' '));
+            $this->assertNotNull($event);
+            $this->assertTrue($event->runInBackground);
+            $this->assertSame('* 6-21 * * *',$event->expression);
+            $mutexes[]=$event->mutexName();
+        }
+        $this->assertCount(7,array_unique($mutexes));
+    }
+
+    public function test_category_locks_allow_other_categories_but_exclude_legacy_imports(): void {
+        $nature=new \App\Services\NewsImportLock(600,'nature');
+        $sport=new \App\Services\NewsImportLock(600,'sport');
+        $legacy=new \App\Services\NewsImportLock(600);
+        $this->assertTrue($nature->get());
+        $this->assertTrue($sport->get());
+        $this->assertFalse((new \App\Services\NewsImportLock(600,'nature'))->get());
+        $this->assertFalse($legacy->get());
+        $nature->release();$sport->release();
+        $this->assertTrue($legacy->get());
+        $this->assertFalse((new \App\Services\NewsImportLock(600,'games'))->get());
+        $legacy->release();
+    }
+
+    public function test_waiting_category_does_not_stop_another_and_resumes_without_duplicates(): void {
+        config(['news_hourly.per_category'=>1]);
+        $nature=$this->story('nature');$sport=$this->story('sport');
+        $waiting=true;
+        $this->mock(ArticlePhotoFinder::class,function($m)use(&$waiting){
+            $m->shouldReceive('attach')->andReturnUsing(function($article)use(&$waiting){
+                if($waiting && $article->category==='nature')throw new \App\Services\ImagePendingException('Wachten');
+                return true;
+            });
+            $m->shouldReceive('current')->andReturn(true);
+        });
+        $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));
+        $this->artisan('news:hourly',['--category'=>'nature'])->assertSuccessful();
+        $this->artisan('news:hourly',['--category'=>'sport'])->assertSuccessful();
+        $this->assertSame('news_ready',$nature->fresh()->status);
+        $this->assertSame('published',$sport->fresh()->status);
+        $waiting=false;
+        $this->artisan('news:hourly',['--category'=>'nature','--resume'=>true])->assertSuccessful();
+        $this->story('nature');
+        $this->artisan('news:hourly',['--category'=>'nature'])->assertSuccessful();
+        $this->assertSame(1,Article::visible()->where('category','nature')->count());
+        $this->travel(1)->hours();
+        $this->artisan('news:hourly',['--category'=>'nature','--resume'=>true,'--start-missed'=>true])->assertSuccessful();
+        $this->assertSame(2,Article::visible()->where('category','nature')->count());
+    }
+
+    public function test_category_search_retries_empty_sources_in_the_same_hour(): void {
+        config(['news_hourly.per_category'=>1,'news-feeds.enabled'=>false]);
+        $calls=0;
+        $this->mock(NewsImporter::class,function($m)use(&$calls){
+            $m->shouldReceive('fetchPage')->twice()->with(null,'sport')->andReturnUsing(function()use(&$calls){
+                return ['created'=>++$calls===1?[]:[$this->story('sport')->id],'next'=>null];
+            });
+        });
+        $this->photos(1);
+        $this->artisan('news:hourly',['--category'=>'sport'])->assertSuccessful();
+        $this->travel(1)->minutes();
+        $this->artisan('news:hourly',['--category'=>'sport','--resume'=>true])->assertSuccessful();
+        $this->assertSame(1,$calls);
+        $this->travel(4)->minutes();
+        $this->artisan('news:hourly',['--category'=>'sport','--resume'=>true])->assertSuccessful();
+        $this->assertSame(1,Article::visible()->count());
+    }
+
+    public function test_category_mode_preserves_already_published_legacy_hour_quota(): void {
+        config(['news_hourly.per_category'=>1]);
+        $this->ready(2);$this->photos(7);
+        $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));
+        $this->artisan('news:hourly')->assertSuccessful();
+        foreach(NewsCategoryBalance::CATEGORIES as $category)$this->artisan('news:hourly',['--category'=>$category])->assertSuccessful();
+        $this->assertSame(7,Article::visible()->count());
+    }
+
+    public function test_legacy_mode_preserves_already_published_category_hour_quota(): void {
+        config(['news_hourly.per_category'=>1]);
+        $this->ready(2);$this->photos(7);
+        $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));
+        foreach(NewsCategoryBalance::CATEGORIES as $category)$this->artisan('news:hourly',['--category'=>$category])->assertSuccessful();
+        $this->artisan('news:hourly')->assertSuccessful();
+        $this->assertSame(7,Article::visible()->count());
+    }
+
+    public function test_hourly_pool_keeps_searching_after_twenty_one_previous_candidates(): void {
+        config(['news_hourly.per_category'=>1,'news-feeds.queue_pause_at'=>0]);
+        $db=\Illuminate\Support\Facades\DB::table('news_feed_entries');
+        for($i=0;$i<22;$i++){
+            $url='https://www.utrecht.nl/nieuws/nieuwsbericht-gemeente-utrecht/test-'.$i;
+            $db->insert(['source_key'=>'utrecht','url_hash'=>hash('sha256',$url),'url'=>$url,
+                'title'=>'Kandidaat '.$i,'body'=>'Verhaal','category'=>'sport','regions'=>'[]','places'=>'[]',
+                'published_at'=>now(),'status'=>$i<21?'selected':'queued','selected_at'=>$i<21?now():null,
+                'created_at'=>now(),'updated_at'=>now()]);
+        }
+        $this->mock(\App\Services\NewsFeeds\Rights::class,function($m){
+            $m->shouldReceive('original')->once()->andReturnUsing(fn($url)=>[
+                'title'=>'Sport brengt mensen samen','body'=>'Een nieuw verhaal.','published_at'=>now(),
+                'attribution'=>['source_key'=>'utrecht','original_url'=>$url]]);
+            $m->shouldReceive('permitted')->andReturn(true);
+        });
+        app(NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
+        $this->assertNotNull(app(\App\Services\NewsFeeds\Pool::class)->select(null,'sport'));
+        $this->assertSame(22,$db->where('status','selected')->count());
+    }
+
+    public function test_live_status_reports_actual_category_publications_and_waiting_reason(): void {
+        config(['news_hourly.per_category'=>1]);
+        $this->story('sport');$this->story('nature');
+        $this->mock(ArticlePhotoFinder::class,function($m){
+            $m->shouldReceive('attach')->andReturnUsing(function($article){
+                if($article->category==='nature')throw new \App\Services\ImagePendingException('Wachten');
+                return true;
+            });
+            $m->shouldReceive('current')->andReturn(true);
+        });
+        $this->artisan('news:hourly',['--category'=>'sport'])->assertSuccessful();
+        $this->artisan('news:hourly',['--category'=>'nature'])->assertSuccessful();
+        $status=app(\App\Services\PipelineStatus::class)->hourly();
+        $this->assertSame('complete',$status['sport']['status']);
+        $this->assertSame(1,$status['sport']['published']);
+        $this->assertSame('waiting',$status['nature']['status']);
+        $this->assertSame(0,$status['nature']['published']);
+        $this->assertStringContainsString('beeld',$status['nature']['waiting_reason']);
+        $this->assertSame('not_started',$status['games']['status']);
+        $this->travel(1)->hours();
+        $status=app(\App\Services\PipelineStatus::class)->hourly();
+        $this->assertSame(0,$status['sport']['published']);
+        $this->assertSame('not_started',$status['sport']['status']);
+    }
+
+    public function test_slow_image_finishing_in_a_new_hour_cannot_publish_for_the_old_hour(): void {
+        config(['news_hourly.per_category'=>1]);
+        $article=$this->story('sport');$calls=0;
+        $this->mock(ArticlePhotoFinder::class,function($m)use(&$calls){
+            $m->shouldReceive('attach')->andReturnUsing(function()use(&$calls){if(++$calls===1)$this->travel(1)->hours();return true;});
+            $m->shouldReceive('current')->andReturn(true);
+        });
+        $this->artisan('news:hourly',['--category'=>'sport'])->assertSuccessful();
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->artisan('news:hourly',['--category'=>'sport','--resume'=>true,'--start-missed'=>true])->assertSuccessful();
+        $this->assertSame('published',$article->fresh()->status);
+        $this->assertSame(1,app(\App\Services\PipelineStatus::class)->hourly()['sport']['published']);
+    }
+
     public function test_another_import_is_not_interrupted():void {
         $lock=Cache::lock('lichtpunt-import',600);$this->assertTrue($lock->get());
         $this->mock(NewsImporter::class,fn($m)=>$m->shouldNotReceive('fetchPage'));

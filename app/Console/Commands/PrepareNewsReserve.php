@@ -14,11 +14,13 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--status : Toon alleen de publicatieklare voorraad}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
     {
+        $category = $this->option('category');
+        if ($category !== null && !in_array($category, NewsCategoryBalance::CATEGORIES, true)) return self::INVALID;
         $target = (int) config('news_hourly.reserve_per_category', 2);
         if ($this->option('status')) {
             $stock = $this->stock($photos,$rights);
@@ -32,7 +34,7 @@ class PrepareNewsReserve extends Command
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
             return self::SUCCESS;
         }
-        $lock = Cache::lock('lichtpunt-import', 900);
+        $lock = new \App\Services\NewsImportLock(900, $category);
         if (!$lock->get()) return self::SUCCESS;
 
         try {
@@ -41,7 +43,7 @@ class PrepareNewsReserve extends Command
             $deadline = microtime(true) + 40;
             $availability = app(AiAvailability::class);
             $textAvailable = $availability->newsTextRetryAt() === null;
-            $categories = NewsCategoryBalance::CATEGORIES;
+            $categories = $category === null ? NewsCategoryBalance::CATEGORIES : [$category];
             usort($categories, fn ($left, $right) => ($stock->get($left)?->count()??0) <=> ($stock->get($right)?->count()??0));
             foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || !NewsImportWindow::isOpen()) break;

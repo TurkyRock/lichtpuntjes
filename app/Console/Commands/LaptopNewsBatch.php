@@ -42,7 +42,7 @@ class LaptopNewsBatch extends Command {
   $this->path=(string)config('laptop-images.news_batch_file',storage_path('app/laptop-news-batch.json'));
   if(!app(LaptopImages::class)->enabled()){$this->error('Deze opdracht vereist NEWS_IMAGE_PROVIDER=laptop en LAPTOP_IMAGES_ENABLED=true.');return self::FAILURE;}
   $raw=(string)$this->option('per-category');if(!ctype_digit($raw)||(int)$raw<1||(int)$raw>20){$this->error('--per-category moet tussen 1 en 20 liggen.');return self::INVALID;}
-  $lock=Cache::lock('lichtpunt-import',300);if(!$lock->get()){$this->warn('Er loopt al een nieuwsimport. Deze ronde wordt later hervat.');return self::SUCCESS;}
+  $lock=new \App\Services\NewsImportLock(300);if(!$lock->get()){$this->warn('Er loopt al een nieuwsimport. Deze ronde wordt later hervat.');return self::SUCCESS;}
   try {
    if(File::exists($this->path)){
     $saved=json_decode(File::get($this->path),true,512,JSON_THROW_ON_ERROR);

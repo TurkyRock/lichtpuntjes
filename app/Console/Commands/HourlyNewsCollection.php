@@ -12,20 +12,42 @@ use Illuminate\Support\Sleep;
 
 class HourlyNewsCollection extends Command
 {
-    protected $signature='news:hourly {--per-category= : Nieuwe artikelen per nieuwscategorie; standaard 1} {--resume : Hervat een bestaande onafgeronde ronde} {--start-missed : Start ook de huidige ronde als de uurtaak die heeft gemist}';
+    protected $signature='news:hourly {--category= : Verwerk alleen deze nieuwscategorie} {--per-category= : Nieuwe artikelen per nieuwscategorie; standaard 1} {--resume : Hervat een bestaande onafgeronde ronde} {--start-missed : Start ook de huidige ronde als de uurtaak die heeft gemist}';
     protected $description='Vul een hervatbare uurronde met gecontroleerde artikelen met beeld per nieuwscategorie';
     private array $state=[];
     private float $deadline;
     private string $path;
     private int $target;
+    private ?string $category = null;
+
+    private function categories(): array { return $this->category === null ? NewsCategoryBalance::CATEGORIES : [$this->category]; }
+    private function statePath(?string $category): string {
+        $base = (string) config('news_hourly.state_file');
+        return $category === null ? $base : dirname($base).'/categories/'.$category.'/state.json';
+    }
+
+    private function mergeSelections(string $hour): void {
+        $paths = $this->category === null
+            ? array_map(fn($category)=>$this->statePath($category), NewsCategoryBalance::CATEGORIES)
+            : [$this->statePath(null)];
+        foreach ($paths as $path) {
+            if (!File::exists($path)) continue;
+            $other = json_decode(File::get($path), true, 512, JSON_THROW_ON_ERROR);
+            if (($other['hour']??null) !== $hour) continue;
+            foreach ($other['selected']??[] as $id=>$category) {
+                if (in_array($category, $this->categories(), true)) $this->state['selected'][$id] = $category;
+            }
+        }
+    }
 
     private function save():void {
+        $this->state['updated_at']=now()->toIso8601String();
         File::ensureDirectoryExists(dirname($this->path));
         $json=json_encode($this->state,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT);
         retry(3,fn()=>File::replace($this->path,$json),40,fn($error)=>$error instanceof \ErrorException);
     }
     private function counts():array {
-        $counts=array_fill_keys(NewsCategoryBalance::CATEGORIES,0);
+        $counts=array_fill_keys($this->categories(),0);
         if(!$this->state['selected'])return $counts;
         $actual=Article::whereIn('id',array_keys($this->state['selected']))->where('origin','news')->whereNull('hidden_at')->where('status','published')
             ->select('category')->selectRaw('count(*) as total')->groupBy('category')->pluck('total','category');
@@ -39,15 +61,21 @@ class HourlyNewsCollection extends Command
         }
     }
     private function paused(string $reason,int $exit=2,array $waitingImages=[],?string $shortfall=null):int {
+        $this->state['waiting_reason']=$reason;$this->save();
         $this->warn($reason);$this->report($waitingImages,$shortfall);
         $this->line('Voortgang bewaard. Hervat met: php -d memory_limit=512M artisan news:hourly --per-category='.$this->target);
         return $exit;
     }
     public function handle(NewsImporter $importer,ArticlePhotoFinder $photos):int {
+        $this->state = [];
+        $this->category = $this->option('category');
+        if ($this->category !== null && !in_array($this->category, NewsCategoryBalance::CATEGORIES, true)) {
+            $this->error('Ongeldige nieuwscategorie.'); return self::INVALID;
+        }
         if(!\App\Support\NewsImportWindow::isOpen()){$this->info(\App\Support\NewsImportWindow::PAUSED);return self::SUCCESS;}
         $hour=now('UTC')->format('Y-m-d-H');
         if($this->option('resume')){
-            $path=(string)config('news_hourly.state_file');
+            $path=$this->statePath($this->category);
             $saved=File::exists($path)?json_decode(File::get($path),true,512,JSON_THROW_ON_ERROR):null;
             if(($saved['hour']??null)===$hour){
                 if($saved['finished']??false)return self::SUCCESS;
@@ -58,9 +86,9 @@ class HourlyNewsCollection extends Command
 
         $raw=(string)($this->option('per-category')??config('news_hourly.per_category',1));
         if(!ctype_digit($raw)||(int)$raw<1||(int)$raw>20){$this->error('--per-category moet tussen 1 en 20 liggen.');return self::INVALID;}
-        $this->target=(int)$raw;$this->path=(string)config('news_hourly.state_file');
-        $seconds=max(60,(int)config('news_hourly.max_seconds',3300));if(config('news.use_local_text_ai'))$seconds=min($seconds,45);$this->deadline=microtime(true)+$seconds;
-        $lock=Cache::lock('lichtpunt-import',$seconds+900);
+        $this->target=(int)$raw;$this->path=$this->statePath($this->category);
+        $seconds=max(60,(int)config('news_hourly.max_seconds',3300));if(config('news.use_local_text_ai'))$seconds=min($seconds,45);if($this->category!==null)$seconds=min($seconds,45);$this->deadline=microtime(true)+$seconds;
+        $lock=new \App\Services\NewsImportLock($seconds+900,$this->category);
         if(!$lock->get()){$this->warn('Er loopt al een import. Deze uurronde wordt niet tegelijk gestart.');return self::SUCCESS;}
         try {
             if(File::exists($this->path)){
@@ -79,13 +107,24 @@ class HourlyNewsCollection extends Command
                 $this->state=['version'=>1,'hour'=>$hour,'started_at'=>now()->toIso8601String(),'target'=>$this->target,'selected'=>[],'cursors'=>[],'exhausted'=>[],'visits'=>[],'retry_at'=>null,'finished'=>false];$this->save();
             }elseif($this->state['target']!==$this->target){$this->error('Er staat nog een ronde open met --per-category='.$this->state['target'].'. Rond die eerst af.');return self::FAILURE;}
             $this->state+=['cursors'=>[],'exhausted'=>[],'visits'=>[],'retry_at'=>null,'next_category'=>0];
+            $this->mergeSelections($hour);
+            // Retry an empty source search later in the same hour, without a tight polling loop.
+            if ($this->category !== null && $this->state['exhausted']) {
+                $retry = $this->state['source_retry_at']??null;
+                if (!$retry || !\Carbon\CarbonImmutable::parse($retry)->isFuture()) {
+                    $this->state['exhausted']=[]; $this->state['cursors']=[];
+                    $this->state['source_retry_at']=null;
+                }
+            }
+            $this->save();
             $availability=app(AiAvailability::class);
-            $this->info('Doel: '.$this->target.' nieuwe artikelen met beeld per categorie, '.($this->target*count(NewsCategoryBalance::CATEGORIES)).' in totaal. Bestaande artikelen blijven behouden.');
+            $this->info('Doel: '.$this->target.' nieuwe artikelen met beeld per categorie, '.($this->target*count($this->categories())).' in totaal. Bestaande artikelen blijven behouden.');
             $cursors=$this->state['cursors'];$exhausted=$this->state['exhausted'];$visits=$this->state['visits'];$imageFailed=[];$waitingImages=[];$pages=0;$assessed=false;
             while(true){
+                if(now('UTC')->format('Y-m-d-H')!==$hour)return $this->paused('Nieuw uur begonnen; de volgende uitvoering start het nieuwe uur.',self::SUCCESS);
                 if(!\App\Support\NewsImportWindow::isOpen())return $this->paused(\App\Support\NewsImportWindow::PAUSED,self::SUCCESS);
                 $counts=$this->counts();$missing=array_keys(array_filter($counts,fn($count)=>$count<$this->target));
-                if(!$missing){$this->state['finished']=true;$this->state['finished_at']=now()->toIso8601String();$this->save();$this->report();$this->info('Uurronde compleet: '.($this->target*count(NewsCategoryBalance::CATEGORIES)).' nieuwe artikelen met beeld.');return self::SUCCESS;}
+                if(!$missing){$this->state['finished']=true;$this->state['waiting_reason']=null;$this->state['finished_at']=now()->toIso8601String();$this->save();$this->report();$this->info('Uurronde compleet: '.($this->target*count($this->categories())).' nieuwe artikelen met beeld.');return self::SUCCESS;}
                 if(microtime(true)>=$this->deadline)return $this->paused('Uitvoeringstijd bereikt. De volgende uitvoering gaat verder met deze ronde.');
                 $waitingByCategory=array_count_values($waitingImages);
                 $needsCandidates=array_values(array_filter($missing,fn($cat)=>$counts[$cat]+($waitingByCategory[$cat]??0)<$this->target));
@@ -110,11 +149,12 @@ class HourlyNewsCollection extends Command
                     catch(\App\Services\ArticleImageRejected $e){$imageFailed[]=$ready->id;$this->warn('#'.$ready->id.' '.$e->getMessage());continue;}
                     catch(ImageBudgetException $e){return $this->paused($e->getMessage());}
                     catch(\Throwable $e){Log::warning('Hourly news image deferred',['article_id'=>$ready->id,'exception'=>get_class($e)]);$imageFailed[]=$ready->id;$this->warn('#'.$ready->id.' technische beeldfout ('.class_basename($e).'); ander artikel zoeken.');continue;}
+                    if(now('UTC')->format('Y-m-d-H')!==$hour)return $this->paused('Nieuw uur begonnen; artikel blijft klaar voor de volgende ronde.',self::SUCCESS);
                     // Persist the selection BEFORE publishing: a crash between DB update and file save cannot double the quota.
                     $this->state['selected'][(string)$ready->id]=$ready->category;$this->save();
                     DB::transaction(function()use($ready){
                         $a=Article::whereKey($ready->id)->lockForUpdate()->first();
-                        if($a&&$a->origin==='news'&&!$a->hidden_at&&$a->status==='news_ready'&&in_array($a->category,NewsCategoryBalance::CATEGORIES,true)&&$this->counts()[$a->category]<$this->target)$a->update(['status'=>'published','published_at'=>$a->published_at??now()]);
+                        if($a&&$a->origin==='news'&&!$a->hidden_at&&$a->status==='news_ready'&&in_array($a->category,$this->categories(),true)&&$this->counts()[$a->category]<$this->target)$a->update(['status'=>'published','published_at'=>$a->published_at??now()]);
                     });
                     $this->line('#'.$ready->id.' '.$ready->fresh()->status);continue;
                 }
@@ -122,7 +162,7 @@ class HourlyNewsCollection extends Command
                 if ($retry=$availability->newsTextRetryAt()) {
                     return $this->paused('Gemini tijdelijk niet beschikbaar. Nieuwe tekstpoging vanaf '.$retry->timezone('Europe/Amsterdam')->format('d-m H:i').'.',self::SUCCESS,$waitingImages,'tekstbeoordeling wacht op Gemini');
                 }
-                $categories=NewsCategoryBalance::CATEGORIES;
+                $categories=$this->categories();
                 $offset=(int)$this->state['next_category'];
                 $order=array_merge(array_slice($categories,$offset),array_slice($categories,0,$offset));
                 $pending=Article::where('origin','news')->whereNull('hidden_at')->whereIn('status',['pending','error'])->where('attempts','<',3)->latest('published_at')->latest('id');
@@ -139,7 +179,7 @@ class HourlyNewsCollection extends Command
                         break;
                     }
                 }
-                $candidate??=(clone $pending)->whereNull('category')->first();
+                if($this->category===null)$candidate??=(clone $pending)->whereNull('category')->first();
                 if($cat!==null && $candidate){
                     $this->state['next_category']=(array_search($cat,$categories,true)+1)%count($categories);
                     $this->save();
@@ -183,7 +223,9 @@ class HourlyNewsCollection extends Command
                 $pages++;$visits[$cat]=($visits[$cat]??0)+1;
                 if(empty($page['created']))$this->state['next_category']=(array_search($cat,$categories,true)+1)%count($categories);
                 if(empty($page['next'])||($page['next']===($cursors[$cat]??null)&&!NewsImporter::advancedPublisherCursor($page,$cat)))$exhausted[]=$cat;
-                $cursors[$cat]=$page['next']??null;$this->state['cursors']=$cursors;$this->state['exhausted']=array_values(array_unique($exhausted));$this->state['visits']=$visits;$this->save();
+                $cursors[$cat]=$page['next']??null;$this->state['cursors']=$cursors;$this->state['exhausted']=array_values(array_unique($exhausted));$this->state['visits']=$visits;
+                if($this->category!==null && $exhausted)$this->state['source_retry_at']=now()->addMinutes(5)->toIso8601String();
+                $this->save();
                 $this->line(StorySeo::CATEGORIES[$cat][0].': '.count($page['created']).' nieuwe kandidaten opgehaald.');
             }
         }catch(\App\Services\LocalAiPending $e){
