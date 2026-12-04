@@ -1,0 +1,38 @@
+<?php
+namespace Tests\Feature;
+
+use App\Services\NewsFeeds\{OpenNewswire,Rights};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\{DB,Http};
+use Tests\TestCase;
+
+class OpenNewswireTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_wire_labels_cannot_approve_an_unknown_publisher_or_replace_original_text(): void
+    {
+        $url='https://www.utrecht.nl/nieuws/nieuwsbericht-gemeente-utrecht/test-wire';
+        Http::fake([OpenNewswire::ENDPOINT.'*'=>Http::response(['results'=>[
+            ['link'=>'https://unknown.example/news','feed'=>['license'=>['name'=>'CC BY 4.0']]],
+            ['link'=>$url,'title'=>'A title from the aggregator'],
+        ]])]);
+        $this->mock(Rights::class,fn($mock)=>$mock->shouldReceive('original')->once()->with($url)->andReturn([
+            'title'=>'Sport brengt buurtbewoners samen','body'=>'Het originele bericht van de uitgever.',
+            'author'=>'Gemeente Utrecht','published_at'=>now(),'attribution'=>[],
+        ]));
+        $result=app(OpenNewswire::class)->collect();
+        $this->assertSame(1,$result['queued']);
+        $this->assertSame(['unknown.example'],$result['unverified_hosts']);
+        $this->assertDatabaseCount('news_feed_entries',1);
+        $this->assertSame('Sport brengt buurtbewoners samen',DB::table('news_feed_entries')->value('title'));
+    }
+
+    public function test_wire_stops_cleanly_when_provider_denies_access(): void
+    {
+        Http::fake([OpenNewswire::ENDPOINT.'*'=>Http::response([],403)]);
+        $this->assertSame(1,app(OpenNewswire::class)->collect()['errors']);
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('news_feed_entries',0);
+    }
+}

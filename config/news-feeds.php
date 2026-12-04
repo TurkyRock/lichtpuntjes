@@ -1,6 +1,7 @@
 <?php
 return [
     'enabled'=>(bool) env('NEWS_FEEDS_ENABLED', true),
+    'opennewswire_enabled'=>(bool) env('OPEN_NEWSWIRE_ENABLED', true),
     'strict_publisher_rights'=>true,
     'international_per_hour'=>2,
     'regional_per_hour'=>2,

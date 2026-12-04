@@ -134,4 +134,13 @@ foreach ($sustainabilityPublishers as $key=>$publisher) {
         'commercial_reuse'=>true,'adaptations'=>true,'author_required'=>true,'no_endorsement'=>true,
     ];
 }
+$nswSport='https://www.nsw.gov.au/departments-and-agencies/office-of-sport';
+$sources['nsw-office-of-sport']=[
+    'automatic'=>true,'name'=>'NSW Office of Sport','hosts'=>['www.nsw.gov.au'],
+    'paths'=>['/departments-and-agencies/office-of-sport/news-media/'],'landing'=>$nswSport.'/news-media',
+    'editorial_markup'=>'nsw-office-of-sport','language'=>'en',
+    'policy'=>$nswSport.'/copyright-and-disclaimer','credit'=>'© State of New South Wales (Office of Sport)',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-04','author_required'=>true,'no_endorsement'=>true,
+];
 return $sources;

@@ -209,6 +209,7 @@ class PublisherArticles
         $type=$source['editorial_markup'];
         $path=parse_url($url,PHP_URL_PATH);
         $scope=match($type){
+            'nsw-office-of-sport'=>preg_match('~^/departments-and-agencies/office-of-sport/news-media/[a-z0-9-]+/?$~D',$path)?'//main[.//h1]':null,
             'pbl'=>'//main[@id="main-content"][.//div[contains(@class,"node-article-full__published-date")]]',
             'eea'=>'//main[.//h1[contains(@class,"documentFirstHeading")] and .//time[@datetime]]',
             'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
@@ -228,7 +229,7 @@ class PublisherArticles
         $title=trim($xp->evaluate('string((.//h1)[1])',$article));
         if (!$title && in_array($type,['scp','government'],true)) $title=trim($xp->evaluate('string((//h1[contains(concat(" ",normalize-space(@class)," ")," nav-bar__page-title ")])[1])'));
         $date=trim($xp->evaluate('string((.//time[@datetime])[1]/@datetime)',$article));
-        if ($type==='us-doe') $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
+        if (in_array($type,['us-doe','nsw-office-of-sport'],true)) $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
         if ($type==='onderzoek-amsterdam') {
             $props=json_decode($xp->evaluate('string(//script[@id="__NEXT_DATA__"])'),true)['props']['pageProps']??[];
             $date=!empty($props['showDate'])&&is_string($props['publicationDate']??null)?$props['publicationDate']:'';
@@ -256,7 +257,7 @@ class PublisherArticles
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}/',$date)) return null;
         $author=match($type){
-            'pbl','eea','us-doe'=>$source['name'],
+            'pbl','eea','us-doe','nsw-office-of-sport'=>$source['name'],
             'gamesphere'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," vcard ")])[1])',$article)),
             'horizon'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," article--author_name ")])[1])',$article)),
             'utrecht'=>trim($xp->evaluate('string(//meta[@name="author"]/@content)'))==='Gemeente Utrecht'?'Gemeente Utrecht':'',
@@ -280,7 +281,7 @@ class PublisherArticles
             $paragraphs[]=trim(preg_replace('/\s+/u',' ',$p->textContent));
         }
         $body=implode("\n\n",$paragraphs);
-        if (in_array($type,['pbl','eea','us-doe'],true) && (
+        if (in_array($type,['pbl','eea','us-doe','nsw-office-of-sport'],true) && (
             preg_match('/third.party|third.party content|guest (?:post|author)|auteursrecht van derden|overgenomen van|not covered by|non.commercial|no derivatives/iu',$body)
             || $xp->query('.//*[contains(@class,"byline") or contains(@class,"guest-author")]',$article)->length
         )) return null;
