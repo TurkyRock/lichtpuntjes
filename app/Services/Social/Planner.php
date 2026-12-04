@@ -39,9 +39,9 @@ class Planner {
   $lock=Cache::lock('social-publication-planner',120);if(!$lock->get())throw new \RuntimeException('Er wordt al een sociale selectie voorbereid.');
   try {return DB::transaction(function()use($date,$kind,$manual){
    // Only sent articles remain claimed forever. Unsent drafts from older days expire.
-   SocialPublication::whereDate('edition_date','<',now('Europe/Amsterdam')->toDateString())->whereNull('first_shared_at')->whereNotNull('article_id')->update(['article_id'=>null,'status'=>'cancelled']);
+   SocialPublication::whereDate('edition_date','<',now('Europe/Amsterdam')->toDateString())->whereNull('first_shared_at')->whereNotNull('article_id')->whereDoesntHave('deliveries',fn($q)=>$q->whereIn('status',['sending','verify']))->update(['article_id'=>null,'status'=>'cancelled']);
    $p=SocialPublication::whereDate('edition_date',$date)->where('kind',$kind)->lockForUpdate()->first();
-   abort_if($p?->first_shared_at,409,'Deze publicatieronde is al gedeeld en blijft ongewijzigd.');
+   abort_if($p?->first_shared_at || $p?->deliveries()->whereIn('status',['sending','verify'])->exists(),409,'Deze publicatieronde is al gedeeld en blijft ongewijzigd.');
    if($p&&$manual===null&&$this->dailyUsable($p->article,$kind))return $p;
    $candidates=$this->candidates($date,$kind,$p);$choice=$manual?collect($candidates)->first(fn($c)=>$c['article']->id===$manual):($candidates[0]??null);
    if($manual)abort_unless($choice,422,'Kies een geschikt artikel dat nog niet is gedeeld of gereserveerd.');

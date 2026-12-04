@@ -89,3 +89,5 @@
 @media (max-width: 767px) {
     .site-header .site-account-menu { position: static; box-shadow: none; }
 }
+
+.site-header .site-brand-logo{display:block;width:clamp(128px,19vw,212px);max-width:100%;height:auto}

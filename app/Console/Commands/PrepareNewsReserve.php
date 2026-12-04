@@ -27,11 +27,14 @@ class PrepareNewsReserve extends Command
         if ($this->option('status')) {
             $stock = $this->stock($photos,$rights);
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
-                $this->line(StorySeo::CATEGORIES[$category][0].': '.($stock->get($category)?->count()??0).'/'.$target.' publicatieklaar.');
+                $articles=$stock->get($category,collect());
+                $count=$daily?$dailyStock->mixedCount($articles):$articles->count();
+                $this->line(StorySeo::CATEGORIES[$category][0].': '.$count.'/'.$target.' publicatieklaar.'
+                    .($daily?' '.count($dailyStock->sourceCounts($articles)).' bronnen.':''));
             }
             return self::SUCCESS;
         }
-        if (!$target || !NewsImportWindow::isOpen()) return self::SUCCESS;
+        if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
             return self::SUCCESS;
@@ -48,21 +51,24 @@ class PrepareNewsReserve extends Command
             $categories = $category === null ? NewsCategoryBalance::CATEGORIES : [$category];
             usort($categories, fn ($left, $right) => ($stock->get($left)?->count()??0) <=> ($stock->get($right)?->count()??0));
             foreach ($categories as $category) {
-                if (microtime(true)>=$deadline || !NewsImportWindow::isOpen()) break;
+                if (microtime(true)>=$deadline || (!$daily && !NewsImportWindow::isOpen())) break;
                 if($daily)$dailyStock->importLegacy($category);
-                $categoryTarget=$daily?$dailyStock->remaining($category):$target;
+                $categoryTarget=$daily && $dailyStock->released()?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
-                if (($prepared?->count()??0)>=$categoryTarget) continue;
+                $preparedCount=$daily?$dailyStock->mixedCount($prepared??collect()):($prepared?->count()??0);
+                if ($preparedCount>=$categoryTarget) continue;
+                $fullSources=$daily?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=6)):[];
 
                 $article = $this->candidates()->where('category',$category)
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
+                    ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
                     ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
                         ->whereIn('status',['pending','error'])->where('attempts','<',3)))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
                     ->latest('published_at')->latest('id')->limit(10)->get()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
-                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = $pool->select(null,$category);
+                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = ($fullSources?$pool->select(null,$category,$fullSources):$pool->select(null,$category));
                     if (!$article && $daily && $textAvailable && config('news.newsdata_key')) {
                         $key='news-stock-source:'.$category;
                         if (Cache::add($key.':poll',true,now()->addMinutes(5))) {

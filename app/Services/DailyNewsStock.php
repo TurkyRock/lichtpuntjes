@@ -23,6 +23,33 @@ final class DailyNewsStock
     }
     public function remaining(string $category): int {return max(0,(int)config('news_stock.per_category',10)-$this->published($category));}
 
+    public function sourceCounts($articles): array
+    {
+        return $articles->countBy(fn(Article $article)=>$article->source_attribution['source_key']??$article->source_name)->all();
+    }
+
+    public function mixedCount($articles): int
+    {
+        return array_sum(array_map(fn(int $count)=>min(6,$count),$this->sourceCounts($articles)));
+    }
+
+    public function released(): bool
+    {
+        return \Illuminate\Support\Facades\Cache::has('news-stock-release-v1:'.$this->day());
+    }
+
+    public function releaseReady(): bool
+    {
+        $key='news-stock-release-v1:'.$this->day();
+        if ($this->released()) return true;
+        $ready=$this->ready()->groupBy('category');
+        foreach (NewsCategoryBalance::CATEGORIES as $category) {
+            if ($this->mixedCount($ready->get($category,collect()))<(int)config('news_stock.per_category',10)) return false;
+        }
+        \Illuminate\Support\Facades\Cache::put($key,true,now()->addDays(2));
+        return true;
+    }
+
     /** Keep publication counts when upgrading midway through a day. Called under the category lock. */
     public function importLegacy(string $category): void {
         $base=(string)config('news_hourly.state_file');
@@ -58,7 +85,8 @@ final class DailyNewsStock
             $waiting=Article::where('origin','news')->whereNull('hidden_at')->where('category',$category)
                 ->whereBetween('published_at',[now()->subDays(30),now()])->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>10,
-                'needed'=>max(0,10-$published-$count),'processing'=>max(0,$waiting-$count)];
+                'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
+                'needed'=>max(0,10-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
         }
         return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),
             'target'=>70,'categories'=>$categories];

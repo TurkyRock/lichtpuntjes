@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Jouw Lichtpuntjes">
+      <rect x="4" y="4" width="120" height="120" rx="33" fill="#294639"/>
+      <path d="M45 65a19 19 0 0 1 38 0" fill="#F2CF72"/>
+      <path d="M64 32v-8m-23 17-6-6m52 6 6-6M34 59h-8m68 0h8" fill="none" stroke="#F2CF72" stroke-width="4" stroke-linecap="round"/>
+      <path d="M64 78c-9-8-22-11-36-8v22c14-3 27 0 36 8 9-8 22-11 36-8V70c-14-3-27 0-36 8Z" fill="#FAF3DE"/>
+      <path d="M64 80v14" stroke="#B6AB8B" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

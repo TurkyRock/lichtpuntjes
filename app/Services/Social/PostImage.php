@@ -19,12 +19,29 @@ class PostImage {
   $color=$this->rgb($im,'EFCB53');imagefilledellipse($im,$x,$y,$r*2,$r*2,$color);imagesetthickness($im,max(4,(int)($r*.15)));
   for($i=0;$i<12;$i++){$a=$i*M_PI/6;imageline($im,(int)($x+cos($a)*$r*1.3),(int)($y+sin($a)*$r*1.3),(int)($x+cos($a)*$r*1.85),(int)($y+sin($a)*$r*1.85),$color);}imagesetthickness($im,1);
  }
+ private function clipping($source): string {
+  $canvas=imagecreatetruecolor(1200,900);
+  try {
+   imagefill($canvas,0,0,$this->rgb($canvas,'DCE4CD'));
+   for($y=2;$y<900;$y+=5)for($x=3;$x<1200;$x+=6)if(($x*11+$y*7)%29<3)imagesetpixel($canvas,$x,$y,$this->rgb($canvas,'D1DBC0'));
+   $paper=$this->rgb($canvas,'FAF3DE');
+   imagefilledrectangle($canvas,48,42,1152,817,$paper);
+   for($x=48;$x<1152;$x+=12){$end=min(1152,$x+12);imagefilledpolygon($canvas,[$x,816,$end,816,$end,825+($x%17),$x,824+(($x+5)%13)],$paper);}
+   $width=1060;$height=704;$ratio=max($width/imagesx($source),$height/imagesy($source));
+   $cropWidth=(int)round($width/$ratio);$cropHeight=(int)round($height/$ratio);
+   imagecopyresampled($canvas,$source,70,65,(int)((imagesx($source)-$cropWidth)/2),(int)((imagesy($source)-$cropHeight)/2),$width,$height,$cropWidth,$cropHeight);
+   imagefilledpolygon($canvas,[451,51,677,20,685,67,459,98],$this->rgb($canvas,'EDCE78'));
+   $this->sun($canvas,1082,798,15);
+   ob_start();try {if(!imagejpeg($canvas,null,88))throw new \RuntimeException('Beeld exporteren mislukt.');return ob_get_contents();}finally{ob_end_clean();}
+  } finally {imagedestroy($canvas);imagedestroy($source);}
+ }
  public function render(Article $a,string $channel,string $kind,?array $snapshot=null):string {
   abort_unless(app(Planner::class)->usable($a),404);$cfg=config('social-publishing.channels.'.$channel);abort_unless($cfg,404);
   if(!function_exists('imagettftext'))throw new \RuntimeException('PHP GD met FreeType is nodig voor sociale beeldtemplates.');
   $photo=$snapshot['photo']??$a->photo;$url=$photo['url']??'';
   abort_unless(preg_match('~^/news-images/[a-f0-9]{64}\.(jpg|png)$~D',$url),404);$path=public_path(ltrim($url,'/'));abort_unless(is_file($path)&&!is_link($path)&&hash_file('sha256',$path)===($photo['sha256']??''),404);
   $bytes=file_get_contents($path);$info=@getimagesizefromstring($bytes);abort_unless($info&&$info[0]<=4096&&$info[1]<=4096,422);$source=@imagecreatefromstring($bytes);abort_unless($source,422);
+  if($channel==='linkedin')return $this->clipping($source);
   $w=$cfg['width'];$h=$cfg['height'];$im=imagecreatetruecolor($w,$h);$serif=public_path('fonts/social/serif-bold.ttf');$sans=public_path('fonts/social/sans.ttf');
   try{
    imagefill($im,0,0,$this->rgb($im,'F8F3E6'));

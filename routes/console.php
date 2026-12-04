@@ -20,7 +20,7 @@ if(config('news_hourly.enabled') && !config('news_stock.enabled')) {
 if(config('news_stock.enabled')) {
  foreach (\App\Services\NewsCategoryBalance::CATEGORIES as $category) {
   Schedule::command('news:publish-stock --category='.$category)->cron('* 9-18 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(3)->runInBackground()->appendOutputTo(storage_path('logs/news-publish-'.$category.'.log'));
-  Schedule::command('news:reserve --category='.$category)->cron('* 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
+  Schedule::command('news:reserve --category='.$category)->everyMinute()->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
  }
 }
 if(config('news_cycle.enabled')) {
@@ -76,6 +76,8 @@ Schedule::command('support:thank --limit=5')->everyMinute()->withoutOverlapping(
 
 // Shared public feed stock; no user preferences are sent to publishers.
 if(config('news-feeds.enabled')){
- Schedule::command('news:sources --collect')->cron('5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
+ Schedule::command('news:sources --collect')->cron(config('news_stock.enabled')?'5 * * * *':'5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
  if(!config('news_hourly.enabled') && !config('news_stock.enabled')) Schedule::command('news:sources --tick')->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
 }
+
+if(config('social-publishing.linkedin.enabled')) Schedule::command('social:publish-linkedin')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/linkedin-publish.log'));

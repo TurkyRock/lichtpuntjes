@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ $locale }}"><head><link rel="icon" type="image/svg+xml" href="/images/site-paper-sun.svg?v=brand20261114">
+<html lang="{{ $locale }}"><head><link rel="icon" type="image/svg+xml" href="/images/lichtpuntjes-beeldmerk.svg">
 @include('shared.analytics')
 <meta charset="utf-8"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="viewport" content="width=device-width,initial-scale=1">@include('seo.meta')
 <link rel="stylesheet" href="/css/home-base.css?v={{ filemtime(public_path('css/home-base.css')) }}">

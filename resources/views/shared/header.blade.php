@@ -1,7 +1,7 @@
 @php($en = app()->getLocale() === 'en')
 @php($home = $home ?? false)
 <header class="site-header"><nav class="site-nav" aria-label="{{ $en ? 'Main navigation' : 'Hoofdmenu' }}">
-<a href="/?lang={{ $en ? 'en' : 'nl' }}" class="site-brand" aria-label="Jouw Lichtpuntjes home"><span class="site-sun" aria-hidden="true"><img src="/images/site-paper-sun.svg" width="37" height="37" alt=""></span><span>Jouw Lichtpuntjes<span class="site-dot">.</span></span></a>
+<a href="/?lang={{ $en ? 'en' : 'nl' }}" class="site-brand" aria-label="Jouw Lichtpuntjes home"><img class="site-brand-logo" src="/images/lichtpuntjes-logo-voorstel.svg" width="510" height="160" alt=""></a>
 @if($home)<p class="mobile-header-tagline">{{ $en ? 'your daily dose of positive news' : 'jouw dagelijkse dosis positief nieuws' }}</p>@endif
 <button type="button" id="siteMenuToggle" class="site-menu-toggle" aria-expanded="false" aria-controls="siteMenu" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
 <div class="site-links" id="siteMenu">

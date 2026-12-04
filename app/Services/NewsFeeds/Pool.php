@@ -13,7 +13,7 @@ class Pool
     public function collect():void {
         foreach(config('news-feeds.sources',[]) as $key=>$source){
             if (!($source['automatic']??false)) continue;
-            if(!\App\Support\NewsImportWindow::isOpen())return;
+            if(!config('news_stock.enabled') && !\App\Support\NewsImportWindow::isOpen())return;
             $last=DB::table('news_feed_checks')->where('source_key',$key)->first();
             if($last?->checked_at && \Carbon\CarbonImmutable::parse($last->checked_at)->gt(now()->subMinutes(55)))continue;
             $check=['checked_at'=>now(),'new_entries'=>0];
@@ -85,10 +85,10 @@ class Pool
         return $s['images']['queued']+$s['images']['processing']+$s['images']['generated'] >= config('news-feeds.queue_pause_at',10)
             || $s['text']['queued']+$s['text']['processing']>=config('news-feeds.queue_pause_at',10);
     }
-    public function select(?bool $regional,?string $category=null):?Article {
+    public function select(?bool $regional,?string $category=null,array $excludedSources=[]):?Article {
         // Category tasks already stop when their own article waits for processing.
-        if(($regional!==null && $this->paused()) || !\App\Support\NewsImportWindow::isOpen())return null;
-        return Cache::lock('lichtpunt-feed-selection:'.($category??'all'),1800)->block(2,function()use($regional,$category){
+        if(($regional!==null && $this->paused()) || (!($regional===null && config('news_stock.enabled')) && !\App\Support\NewsImportWindow::isOpen()))return null;
+        return Cache::lock('lichtpunt-feed-selection:'.($category??'all'),1800)->block(2,function()use($regional,$category,$excludedSources){
             $now=now('UTC');$start=$now->copy()->startOfHour();
             // Hourly publication targets bound output; rejected candidates must not consume that target.
             if ($regional!==null) {
@@ -99,7 +99,7 @@ class Pool
             }
             $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(30))
                 ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))
-                ->when($category,fn($q)=>$q->where('category',$category))->latest('published_at')->limit(100)->get();
+                ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources)->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
                 $rows=$rows->sortBy(fn($r)=>min(array_map(fn($region)=>(int)($counts[$region]??0),json_decode($r->regions,true))));

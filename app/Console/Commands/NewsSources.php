@@ -18,7 +18,7 @@ class NewsSources extends Command
             $this->line($pool->paused()?'Aanvulling gepauzeerd: wachtrijdruk.':'Aanvulling binnen wachtrijlimiet.');
             $this->line('Geen passend aanbod is geen storing. Alleen bronnen met toegelaten hergebruik doen mee.');return self::SUCCESS;
         }
-        if(!config('news-feeds.enabled')||!\App\Support\NewsImportWindow::isOpen())return self::SUCCESS;
+        if(!config('news-feeds.enabled')||(!\App\Support\NewsImportWindow::isOpen() && !(config('news_stock.enabled') && $this->option('collect'))))return self::SUCCESS;
         if(!app(\App\Services\Maintenance\StorageUsage::class)->importsAllowed()){$this->warn('Aanvulling gepauzeerd: opslaglimiet.');return self::SUCCESS;}
         $lock=Cache::lock('lichtpunt-feed-'.($this->option('collect')?'collect':'tick'),180);if(!$lock->get())return self::SUCCESS;
         try{

@@ -28,6 +28,17 @@ class PublisherArticles
         if (($source['editorial_markup']??null)==='govuk') {
             $links=[];
             $searches=[[$source['gaming_organisation'],'in-person gaming',1]];
+            if (config('news_stock.enabled')) {
+                $searches=[...$searches,
+                    ['department-for-culture-media-and-sport','video game accessibility',3],
+                    ['department-for-culture-media-and-sport','community sport',3],
+                    ['department-for-culture-media-and-sport','museum volunteers',3],
+                    ['department-for-culture-media-and-sport','community volunteering',3],
+                    ['department-for-energy-security-and-net-zero','community energy',3],
+                    ['environment-agency','wildlife recovery',3],
+                    ['department-for-science-innovation-and-technology','research breakthrough',3],
+                ];
+            }
             foreach ($source['organisations'] as $organisation) {
                 if ($organisation==='environment-agency') {
                     $searches[]=[$organisation,'river restoration',3];
@@ -43,7 +54,8 @@ class PublisherArticles
                     unset($parameters['order']);
                 }
                 $query=http_build_query($parameters);
-                $result=json_decode($this->reader->download($source['landing'].'?'.$query,$source),true,512,JSON_THROW_ON_ERROR);
+                try {$result=json_decode($this->reader->download($source['landing'].'?'.$query,$source),true,512,JSON_THROW_ON_ERROR);}
+                catch (\Exception) {continue;}
                 foreach ($result['results']??[] as $item) {
                     $url='https://www.gov.uk'.($item['link']??'');
                     if ($this->reader->allowed($url,$source)) $links[]=$url;

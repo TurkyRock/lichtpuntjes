@@ -33,7 +33,7 @@ class DailyNewsStockTest extends TestCase
         return $a;
     }
     public function test_ten_publication_slots_publish_exactly_seventy_without_duplicates(): void {
-        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category);
+        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk');
         for($hour=9;$hour<=18;$hour++){
             $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime($hour,0));
             $this->artisan('news:publish-stock')->assertSuccessful();
@@ -45,11 +45,25 @@ class DailyNewsStockTest extends TestCase
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(19,0));
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertSame(70,DB::table('news_publication_slots')->count());
-        $this->travel(1)->days();$this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(9,0));
+        $this->travel(1)->days();
+        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<10;$i++)$this->article($category,$i<5?'gamesphere':'govuk');
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(9,0));
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertSame(77,DB::table('news_publication_slots')->count());
     }
+    public function test_publication_waits_until_all_categories_have_ten_across_sources(): void {
+        foreach(NewsCategoryBalance::CATEGORIES as $category){
+            for($i=0;$i<10;$i++)$this->article($category,$category==='games'||$i<6?'gamesphere':'govuk');
+        }
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertDatabaseCount('news_publication_slots',0);
+        for($i=0;$i<4;$i++)$this->article('games','govuk');
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertDatabaseCount('news_publication_slots',7);
+    }
+
     public function test_only_complete_checked_images_count_as_ready_and_missing_slots_can_retry(): void {
+        \Illuminate\Support\Facades\Cache::put('news-stock-release-v1:'.app(DailyNewsStock::class)->day(),true,7200);
         $a=$this->article('games','gamesphere',false);$unchecked=$this->article('sport','govuk',true,false);
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertDatabaseCount('news_publication_slots',0);
@@ -63,6 +77,7 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(9,app(DailyNewsStock::class)->snapshot()['categories']['games']['needed']);
     }
     public function test_publication_prefers_a_less_used_source(): void {
+        \Illuminate\Support\Facades\Cache::put('news-stock-release-v1:'.app(DailyNewsStock::class)->day(),true,7200);
         $first=$this->article('games','gamesphere');
         $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
         $again=$this->article('games','gamesphere');$different=$this->article('games','govuk');
@@ -72,6 +87,7 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame('news_ready',$again->fresh()->status);
     }
     public function test_reserve_does_not_replace_already_published_daily_allowance(): void {
+        \Illuminate\Support\Facades\Cache::put('news-stock-release-v1:'.app(DailyNewsStock::class)->day(),true,7200);
         for($i=0;$i<8;$i++)DB::table('news_publication_slots')->insert(['publication_date'=>app(DailyNewsStock::class)->day(),'publication_hour'=>$i,'category'=>'games','created_at'=>now()]);
         $this->article();$this->article();
         $this->mock(\App\Services\NewsImporter::class,fn($m)=>$m->shouldNotReceive('assess'));

@@ -48,7 +48,7 @@ class PublicStoryController extends Controller {
   $seoRelated=$relatedArticles->map(fn($a)=>app(NewsEngagementController::class)->story($request,$a)->getData(true))->values()->all();
   $featuredMailIds=\App\Support\SiteMailPreferences::showPrompt($request->user(),'daily')
    ? array_map(fn($item)=>(string)$item['article']->id,app(\App\Services\DailySpotlight::class)->highlights()) : [];
-  return view('lichtpunt',['seo'=>$seo,'feed'=>$feed,'initialComments'=>\App\Models\Comment::where('article_id',$article->id)->visible()->with('user')->orderBy('id')->get(),'seoArticle'=>$article,'seoStory'=>$story,'category'=>$category,'locale'=>$locale,'relatedArticles'=>$relatedArticles,'seoRelated'=>$seoRelated,'featuredMailIds'=>$featuredMailIds]);
+  return view('lichtpunt',['seo'=>$seo,'feed'=>$feed,'initialComments'=>\App\Models\Comment::where('article_id',$article->id)->visible()->with('user.profilePhoto')->orderBy('id')->get(),'seoArticle'=>$article,'seoStory'=>$story,'category'=>$category,'locale'=>$locale,'relatedArticles'=>$relatedArticles,'seoRelated'=>$seoRelated,'featuredMailIds'=>$featuredMailIds]);
  }
  public function sitemap(){
   return response()->stream(function(){
