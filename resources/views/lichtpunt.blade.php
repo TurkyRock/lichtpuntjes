@@ -176,6 +176,7 @@ function paintEngagement(id){
 }
 function updateStats(id,stats){
     const d=data.find(d=>d.id===id)||openedStory;if(!d||d.id!==id)return;
+    if(typeof stats.reason==='string')d.read_status=stats.reason;
     if(Number.isInteger(stats.views_count)&&stats.views_count>=0)d.views_count=stats.views_count;
     if(Number.isInteger(stats.likes_count)&&stats.likes_count>=0)d.likes_count=stats.likes_count;
     if(typeof stats.liked==='boolean')d.liked=stats.liked;
@@ -184,7 +185,7 @@ function updateStats(id,stats){
 async function recordRead(id){
     const story=openedStory&&openedStory.id===String(id)?openedStory:data.find(d=>d.id===String(id));
     if(story)document.dispatchEvent(new CustomEvent('lichtpunt:article-open',{detail:{id:String(id),category:story.origin==='community'?'community':story.cat}}));
-    try{updateStats(id,await postEngagement(id,'read'));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}catch(e){} // Lezen blijft mogelijk bij een tellerfout.
+    try{updateStats(id,await postEngagement(id,'read'));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}catch(e){if(story){story.read_status='failed';paintEngagement(String(id));}} // Lezen blijft mogelijk; een tellerfout wordt zichtbaar.
 }
 let readStatisticsAllowed=@json(\App\Support\CookieChoice::allowed(request()));
 document.addEventListener('lichtpunt:statistics-consent',event=>{

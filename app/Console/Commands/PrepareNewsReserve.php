@@ -21,7 +21,9 @@ class PrepareNewsReserve extends Command
     {
         $category = $this->option('category');
         if ($category !== null && !in_array($category, NewsCategoryBalance::CATEGORIES, true)) return self::INVALID;
-        $target = (int) config('news_hourly.reserve_per_category', 2);
+        $daily=(bool)config('news_stock.enabled');
+        $dailyStock=app(\App\Services\DailyNewsStock::class);
+        $target = $daily?10:(int) config('news_hourly.reserve_per_category', 2);
         if ($this->option('status')) {
             $stock = $this->stock($photos,$rights);
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
@@ -47,8 +49,10 @@ class PrepareNewsReserve extends Command
             usort($categories, fn ($left, $right) => ($stock->get($left)?->count()??0) <=> ($stock->get($right)?->count()??0));
             foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || !NewsImportWindow::isOpen()) break;
+                if($daily)$dailyStock->importLegacy($category);
+                $categoryTarget=$daily?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
-                if (($prepared?->count()??0)>=$target) continue;
+                if (($prepared?->count()??0)>=$categoryTarget) continue;
 
                 $article = $this->candidates()->where('category',$category)
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
@@ -59,6 +63,14 @@ class PrepareNewsReserve extends Command
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
                     if (!$article && $textAvailable && config('news-feeds.enabled')) $article = $pool->select(null,$category);
+                    if (!$article && $daily && $textAvailable && config('news.newsdata_key')) {
+                        $key='news-stock-source:'.$category;
+                        if (Cache::add($key.':poll',true,now()->addMinutes(5))) {
+                            $page=$importer->fetchPage(Cache::get($key),$category);
+                            Cache::put($key,$page['next']??null,now()->addHours(2));
+                            $article=Article::whereIn('id',$page['created'])->where('category',$category)->first();
+                        }
+                    }
                     if (!$article) continue;
                     if (!$rights->permitted($article)) {
                         $article->update(['status'=>'draft','reason'=>'Bronrechten niet vastgesteld voor de nieuwsvoorraad.']);
@@ -70,6 +82,7 @@ class PrepareNewsReserve extends Command
                         $article->refresh();
                     }
                     if ($article->status!=='news_ready' || !StorySeo::readable($article)) continue;
+                    if($daily && !app(\App\Services\NewsTextAudit::class)->checkStored($article))continue;
                     if (($article->photo['requested_style']??null)!==LichtpuntIllustrationPrompt::PHOTO_STYLE) {
                         $article->update(['photo'=>array_merge($article->photo??[],['requested_style'=>LichtpuntIllustrationPrompt::PHOTO_STYLE])]);
                     }
@@ -105,6 +118,7 @@ class PrepareNewsReserve extends Command
 
     private function stock(ArticlePhotoFinder $photos, Rights $rights)
     {
+        if(config('news_stock.enabled'))return app(\App\Services\DailyNewsStock::class)->ready()->groupBy('category');
         return $this->candidates()->where('status','news_ready')
             ->where('photo->style',LichtpuntIllustrationPrompt::PHOTO_STYLE)->get()
             ->filter(fn(Article $article)=>StorySeo::readable($article) && $rights->permitted($article) && $photos->current($article))

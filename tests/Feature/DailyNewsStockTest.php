@@ -1,0 +1,109 @@
+<?php
+namespace Tests\Feature;
+
+use App\Models\Article;
+use App\Services\{ArticlePhotoFinder,DailyNewsStock,NewsTextAudit,LocalAi,LocalAiPending,NewsCategoryBalance};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\{DB,File,Http};
+use Tests\TestCase;
+
+class DailyNewsStockTest extends TestCase
+{
+    use RefreshDatabase;
+    private string $folder;
+    protected function setUp(): void {
+        parent::setUp();$this->travelTo(\Carbon\Carbon::parse('2026-12-05 09:00:00','Europe/Amsterdam'));
+        $this->folder=storage_path('framework/testing/daily-stock-'.bin2hex(random_bytes(5)));
+        config(['news_stock.enabled'=>true,'news_hourly.state_file'=>$this->folder.'/state.json','cache.default'=>'array']);
+        Http::preventStrayRequests();
+        $this->mock(ArticlePhotoFinder::class,function($m){$m->shouldReceive('current')->andReturnUsing(fn($a)=>($a->photo['test_ready']??false)===true);});
+        $this->mock(\App\Services\NewsFeeds\Rights::class,fn($m)=>$m->shouldReceive('permitted')->andReturn(true));
+        $this->mock(\App\Services\NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
+    }
+    protected function tearDown(): void {File::deleteDirectory($this->folder);$this->travelBack();parent::tearDown();}
+    private function article(string $category='games',string $source='gamesphere',bool $image=true,bool $checked=true): Article {
+        $id=bin2hex(random_bytes(8));
+        $a=Article::create(['origin'=>'news','status'=>'news_ready','fingerprint'=>hash('sha256',$id),
+            'source_title'=>'Volunteers open a game club '.$id,'source_description'=>'A group of volunteers opened a free game club. Neighbours can meet and play together in the local library. The club welcomes new players.',
+            'source_name'=>$source,'source_url'=>'https://example.test/'.$id,'source_attribution'=>['source_key'=>$source],
+            'category'=>$category,'published_at'=>now()->subDay(),'photo'=>['test_ready'=>$image],
+            'nl'=>['title'=>'Vrijwilligers openen een spelclub '.$id,'teaser'=>'Samen spelen in de bibliotheek.','body'=>['In de bibliotheek is een gratis spelclub begonnen. Vrijwilligers brengen er buurtbewoners samen.']],
+            'en'=>['title'=>'A new club brings neighbours together '.$id,'teaser'=>'Games at the library.','body'=>['Volunteers have opened a free club at the library where neighbours can play together.']]]);
+        if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
+        return $a;
+    }
+    public function test_ten_publication_slots_publish_exactly_seventy_without_duplicates(): void {
+        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category);
+        for($hour=9;$hour<=18;$hour++){
+            $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime($hour,0));
+            $this->artisan('news:publish-stock')->assertSuccessful();
+            $this->artisan('news:publish-stock')->assertSuccessful();
+        }
+        $this->assertSame(70,DB::table('news_publication_slots')->count());
+        $this->assertSame(70,Article::where('status','published')->count());
+        $this->assertSame(7,Article::where('status','news_ready')->count());
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(19,0));
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertSame(70,DB::table('news_publication_slots')->count());
+        $this->travel(1)->days();$this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(9,0));
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertSame(77,DB::table('news_publication_slots')->count());
+    }
+    public function test_only_complete_checked_images_count_as_ready_and_missing_slots_can_retry(): void {
+        $a=$this->article('games','gamesphere',false);$unchecked=$this->article('sport','govuk',true,false);
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertDatabaseCount('news_publication_slots',0);
+        $snapshot=app(DailyNewsStock::class)->snapshot();
+        $this->assertSame(0,$snapshot['categories']['games']['ready']);
+        $this->assertSame(1,$snapshot['categories']['games']['processing']);
+        $a->update(['photo'=>['test_ready'=>true]]);
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertSame('published',$a->fresh()->status);
+        $this->assertSame('news_ready',$unchecked->fresh()->status);
+        $this->assertSame(9,app(DailyNewsStock::class)->snapshot()['categories']['games']['needed']);
+    }
+    public function test_publication_prefers_a_less_used_source(): void {
+        $first=$this->article('games','gamesphere');
+        $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
+        $again=$this->article('games','gamesphere');$different=$this->article('games','govuk');
+        $this->travel(1)->hours();
+        $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
+        $this->assertSame('published',$different->fresh()->status);
+        $this->assertSame('news_ready',$again->fresh()->status);
+    }
+    public function test_reserve_does_not_replace_already_published_daily_allowance(): void {
+        for($i=0;$i<8;$i++)DB::table('news_publication_slots')->insert(['publication_date'=>app(DailyNewsStock::class)->day(),'publication_hour'=>$i,'category'=>'games','created_at'=>now()]);
+        $this->article();$this->article();
+        $this->mock(\App\Services\NewsImporter::class,fn($m)=>$m->shouldNotReceive('assess'));
+        $this->mock(\App\Services\NewsFeeds\Pool::class,fn($m)=>$m->shouldNotReceive('select'));
+        $this->artisan('news:reserve',['--category'=>'games'])->assertSuccessful();
+        $this->assertSame(0,app(DailyNewsStock::class)->snapshot()['categories']['games']['needed']);
+    }
+    public function test_failed_fact_or_language_check_cannot_enter_the_stock(): void {
+        foreach(['facts_supported','same_facts_in_both_languages','natural_language'] as $failed){
+            $a=$this->article('games','gamesphere',true,false);
+            $answer=['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'Controle niet geslaagd.'];$answer[$failed]=false;
+            $this->mock(LocalAi::class,fn($m)=>$m->shouldReceive('ask')->once()->andReturn($answer));
+            $this->assertFalse(app(NewsTextAudit::class)->checkStored($a));
+            $this->assertSame('draft',$a->fresh()->status);
+        }
+        Http::assertNothingSent();
+    }
+    public function test_pending_audit_never_approves_and_changed_text_invalidates_approval(): void {
+        $a=$this->article('games','gamesphere',true,false);
+        $this->mock(LocalAi::class,fn($m)=>$m->shouldReceive('ask')->once()->andThrow(new LocalAiPending));
+        try{app(NewsTextAudit::class)->checkStored($a);$this->fail('Expected pending');}catch(LocalAiPending){}
+        $this->assertNull($a->fresh()->news_quality_hash);
+        $approved=$this->article();$this->assertTrue(app(NewsTextAudit::class)->current($approved));
+        $approved->update(['nl'=>array_replace($approved->nl,['title'=>'Een andere kop'])]);
+        $this->assertFalse(app(NewsTextAudit::class)->current($approved));
+        Http::assertNothingSent();
+    }
+    public function test_daily_schedule_replaces_hourly_imports(): void {
+        $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
+        require base_path('routes/console.php');$events=collect($schedule->events());
+        $this->assertCount(7,$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock')));
+        $this->assertCount(7,$events->filter(fn($e)=>str_contains($e->command??'','news:reserve')));
+        $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:hourly')));
+    }
+}

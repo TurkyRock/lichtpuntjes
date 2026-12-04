@@ -8,7 +8,7 @@ if(config('site-mail.enabled')) {
  Schedule::command('site:mail daily --send')->dailyAt('18:10')->timezone(config('site-mail.timezone'))->withoutOverlapping(60);
  Schedule::command('site:mail replies --send')->dailyAt('18:20')->timezone(config('site-mail.timezone'))->withoutOverlapping(60);
 }
-if(config('news_hourly.enabled')) {
+if(config('news_hourly.enabled') && !config('news_stock.enabled')) {
  foreach (\App\Services\NewsCategoryBalance::CATEGORIES as $category) {
   Schedule::exec(\Illuminate\Console\Application::phpBinary().' -d memory_limit=512M '.\Illuminate\Console\Application::artisanBinary().' news:hourly --category='.$category.' --resume --start-missed --per-category='.(int)config('news_hourly.per_category',1))
    ->cron('* 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(20)->runInBackground()->appendOutputTo(storage_path('logs/news-hourly-'.$category.'.log'));
@@ -17,8 +17,14 @@ if(config('news_hourly.enabled')) {
   Schedule::command('news:reserve --category='.$category)->cron('2-47/5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
  }
 }
+if(config('news_stock.enabled')) {
+ foreach (\App\Services\NewsCategoryBalance::CATEGORIES as $category) {
+  Schedule::command('news:publish-stock --category='.$category)->cron('* 9-18 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(3)->runInBackground()->appendOutputTo(storage_path('logs/news-publish-'.$category.'.log'));
+  Schedule::command('news:reserve --category='.$category)->cron('* 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
+ }
+}
 if(config('news_cycle.enabled')) {
- if(!config('news_hourly.enabled')) Schedule::command('news:cycle')->cron('0 7,10,13,16,19 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(180);
+ if(!config('news_hourly.enabled') && !config('news_stock.enabled')) Schedule::command('news:cycle')->cron('0 7,10,13,16,19 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(180);
  // Recover old failed/released illustration jobs shortly after the provider's UTC reset.
  Schedule::command('lichtpuntjes:hervat --limit=15')->dailyAt('00:05')->timezone('UTC')->withoutOverlapping(30);
 }
@@ -71,5 +77,5 @@ Schedule::command('support:thank --limit=5')->everyMinute()->withoutOverlapping(
 // Shared public feed stock; no user preferences are sent to publishers.
 if(config('news-feeds.enabled')){
  Schedule::command('news:sources --collect')->cron('5 6-21 * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
- if(!config('news_hourly.enabled')) Schedule::command('news:sources --tick')->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
+ if(!config('news_hourly.enabled') && !config('news_stock.enabled')) Schedule::command('news:sources --tick')->everyMinute()->when(fn()=>\App\Support\NewsImportWindow::isOpen())->withoutOverlapping(5)->runInBackground()->appendOutputTo(storage_path('logs/news-sources.log'));
 }

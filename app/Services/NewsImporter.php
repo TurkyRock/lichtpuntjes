@@ -135,7 +135,7 @@ class NewsImporter {
         }
         if (!config('news.use_local_text_ai') && !config('news.gemini_key')) throw new RuntimeException('GEMINI_API_KEY ontbreekt.');
         $model=config('news.gemini_model');
-        if (!preg_match('/^[a-zA-Z0-9._-]+$/',$model)) throw new RuntimeException('Ongeldige modelnaam.');
+        if (!config('news.use_local_text_ai') && !preg_match('/^[a-zA-Z0-9._-]+$/',$model)) throw new RuntimeException('Ongeldige modelnaam.');
         if(!config('news.use_local_text_ai')&&app(LaptopImages::class)->enabled())app(AiAvailability::class)->check();
         $a->increment('attempts');
         $translation=['type'=>'OBJECT','properties'=>[
@@ -259,6 +259,11 @@ PROMPT;
             }
             $quality=app(NewsEditorialQuality::class);
             $issues=[...$issues,...$quality->issues($result,$a),...$quality->sourceOverlap($a->source_description??'',$result)];
+            if(!$issues && config('news.use_local_text_ai')) {
+                try {$issues=app(NewsTextAudit::class)->issues($a,$result);}
+                catch(LocalAiPending $e){$a->decrement('attempts');throw $e;}
+                catch(NewsServiceException $e){$a->update(['status'=>'error','attempts'=>3,'reason'=>self::FINAL_EDIT_ERROR,'nl'=>null,'en'=>null]);return;}
+            }
             if($issues){
                 if (config('news.use_local_text_ai')) {
                     // Keep the source fingerprint so the same item cannot be imported again.
@@ -272,6 +277,7 @@ PROMPT;
         }
         $daily=$result['decision']==='suitable'?DailyStoryScore::optionalFields($result):['daily_score'=>null,'daily_reason'=>null,'daily_scored_at'=>null];
         $a->update($daily+$this->metadata($a,$result)+[
+            'news_quality_hash'=>$result['decision']==='suitable' && config('news.use_local_text_ai')?app(NewsTextAudit::class)->fingerprint($a,$result):null,
             'status'=>$result['decision']==='suitable'?($stage?$stagedStatus:(app(NewsCategoryBalance::class)->allowed($result['category'])?'published':'news_ready')):$result['decision'],
             'category'=>$result['category'], 'reason'=>trim($result['reason']??'')?:'Geen toelichting ontvangen van AI.',
             'nl'=>$result['decision']==='suitable'?$result['nl']:null,

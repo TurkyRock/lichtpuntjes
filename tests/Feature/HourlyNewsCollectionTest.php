@@ -14,7 +14,7 @@ class HourlyNewsCollectionTest extends TestCase
     protected function setUp():void {
         parent::setUp();$this->travelTo(\Carbon\Carbon::parse('2026-12-01 12:00:00','UTC'));
         $this->folder=storage_path('framework/testing/hourly-'.bin2hex(random_bytes(6)));
-        config(['news_hourly.state_file'=>$this->folder.'/state.json','news_hourly.assessment_delay'=>0,'news_hourly.per_category'=>3,'cache.default'=>'array','news.use_local_text_ai'=>false]);
+        config(['news_stock.enabled'=>false,'news_hourly.state_file'=>$this->folder.'/state.json','news_hourly.assessment_delay'=>0,'news_hourly.per_category'=>3,'cache.default'=>'array','news.use_local_text_ai'=>false]);
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($m)=>$m->shouldReceive('importsAllowed')->andReturn(true));
         Sleep::fake();Http::preventStrayRequests();
         $this->mock(NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
@@ -316,6 +316,8 @@ class HourlyNewsCollectionTest extends TestCase
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>array_replace($nl,['body'=>[$copied]]),'en'=>$en]);
             $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>!isset($data['draft'])&&mb_strlen($data['source']['description'])<=3500)
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>isset($data['candidate']))
+                ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
         });
         app(NewsImporter::class)->assess($candidate,true,'news_ready');
         $this->assertSame('news_ready',$candidate->fresh()->status);
