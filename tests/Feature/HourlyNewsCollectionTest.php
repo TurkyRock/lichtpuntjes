@@ -477,6 +477,26 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame(22,$db->where('status','selected')->count());
     }
 
+    public function test_older_verified_feed_candidate_enters_as_background(): void {
+        config(['news_stock.enabled'=>true]);
+        $url='https://www.utrecht.nl/nieuws/nieuwsbericht-gemeente-utrecht/test-background';
+        $date=now()->subDays(100);
+        \Illuminate\Support\Facades\DB::table('news_feed_entries')->insert([
+            'source_key'=>'utrecht','url_hash'=>hash('sha256',$url),'url'=>$url,'title'=>'Een sportpark voor iedereen',
+            'body'=>'Een geschikt achtergrondverhaal.','category'=>'sport','regions'=>'[]','places'=>'[]',
+            'published_at'=>$date,'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->mock(\App\Services\NewsFeeds\Rights::class,function($m)use($url,$date){
+            $m->shouldReceive('original')->once()->with($url)->andReturn(['title'=>'Een sportpark voor iedereen',
+                'body'=>'Een geschikt achtergrondverhaal.','published_at'=>$date,'attribution'=>['source_key'=>'utrecht']]);
+        });
+        app(NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
+        $article=app(\App\Services\NewsFeeds\Pool::class)->select(null,'sport');
+        $this->assertSame('pending',$article->status);
+        $this->assertSame('background',$article->source_attribution['editorial_format']);
+        $this->assertSame($date->toDateString(),$article->published_at->toDateString());
+    }
+
     public function test_live_status_reports_actual_category_publications_and_waiting_reason(): void {
         config(['news_hourly.per_category'=>1]);
         $this->story('sport');$this->story('nature');

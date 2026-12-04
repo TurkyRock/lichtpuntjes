@@ -30,7 +30,9 @@ class PublisherArticles
             $searches=[[$source['gaming_organisation'],'in-person gaming',1]];
             if (config('news_stock.enabled')) {
                 $searches=[...$searches,
-                    ['department-for-culture-media-and-sport','video game accessibility',3],
+                    ['department-for-culture-media-and-sport','video game accessibility',6],
+                    ['department-for-culture-media-and-sport','video games heritage',6],
+                    ['department-for-culture-media-and-sport','gaming clubs',6],
                     ['department-for-culture-media-and-sport','community sport',3],
                     ['department-for-culture-media-and-sport','museum volunteers',3],
                     ['department-for-culture-media-and-sport','community volunteering',3],
@@ -48,7 +50,7 @@ class PublisherArticles
             }
             foreach ($searches as [$organisation,$term,$count]) {
                 $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release',
-                    'filter_public_timestamp'=>'from:'.now('UTC')->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30)->toDateString(),'order'=>'-public_timestamp','count'=>$count];
+                    'filter_public_timestamp'=>'from:'.now('UTC')->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30)->toDateString(),'order'=>'-public_timestamp','count'=>$count];
                 if ($term) {
                     $parameters['q']=$term;
                     unset($parameters['order']);

@@ -31,7 +31,7 @@ class Pool
                         if ($checked++>=5) break;
                         try {$item=$publisher->read($url,$source);}
                         catch (\Exception) {Cache::put($deferred,true,now()->addHours(4));continue;}
-                        if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))) {
+                        if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))) {
                             Cache::put($deferred,true,now()->addHours(12));
                             continue;
                         }
@@ -66,7 +66,7 @@ class Pool
             }
             DB::table('news_feed_checks')->updateOrInsert(['source_key'=>$key],$check);
         }
-        DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))->where('status','queued')->delete();
+        DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
     public function categoryForSource(string $source,string $title,string $body):string {
         if($source==='gamesphere')return 'games';
@@ -78,7 +78,7 @@ class Pool
     }
 
     private function category(string $text):?string {
-        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility))\b/iu',$text))return 'games';
+        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities)|game (?:preservation|accessibility|developers?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
@@ -103,8 +103,8 @@ class Pool
                     ->whereJsonLength('regions',$regional?'>':'=',0)->count();
                 if($used>=$quota)return null;
             }
-            $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))
-                ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))
+            $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))
+                ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0)->where('published_at','>=',now()->subDays(30)))
                 ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources)->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
@@ -126,6 +126,9 @@ class Pool
                     DB::table('news_feed_entries')->where('id',$row->id)->update(['status'=>'excluded','updated_at'=>now()]);
                     continue;
                 }
+                $background=config('news_stock.enabled') && $regional===null
+                    && $original['published_at']->lt(now()->subDays((int)config('news_stock.source_days',60)));
+                if ($background) $original['attribution']['editorial_format']='background';
                 $values=['source_title'=>mb_substr($original['title'],0,1000),'source_description'=>mb_substr($original['body'],0,12000),
                     'source_name'=>$source['name'],'source_url'=>$row->url,'category'=>$row->category,'published_at'=>$original['published_at'],
                     'status'=>$regional?'feed_pending':'pending','source_language'=>$source['language'],'source_attribution'=>array_replace($original['attribution'],['regions'=>json_decode($row->regions,true),'places'=>json_decode($row->places,true)])];
