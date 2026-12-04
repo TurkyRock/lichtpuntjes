@@ -23,7 +23,7 @@ $landing = [
 ];
 foreach ($publishers as $key => [$name,$host,$path,$policy]) {
     $sources[$key] = [
-        'automatic'=>in_array($key,['rotterdam','cbs','knmi','rijkswaterstaat','raad-voor-cultuur'],true),
+        'automatic'=>in_array($key,['rotterdam','cbs','knmi','rijkswaterstaat','raad-voor-cultuur','scp','owid','eurostat'],true),
         'name'=>$name, 'hosts'=>[$host], 'paths'=>[$path],
         'landing'=>'https://'.$host.$landing[$key], 'policy'=>'https://'.$host.$policy, 'license'=>'Per artikel', 'author_required'=>true,
         'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-11-30',

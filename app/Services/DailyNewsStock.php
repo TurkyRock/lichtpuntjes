@@ -14,7 +14,7 @@ final class DailyNewsStock
     }
     public function candidates(?string $category=null) {
         return Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready')
-            ->whereBetween('published_at',[now()->subDays(30),now()])->when($category,fn($q)=>$q->where('category',$category));
+            ->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()])->when($category,fn($q)=>$q->where('category',$category));
     }
     public function ready(?string $category=null) {
         $photos=app(ArticlePhotoFinder::class);$rights=app(Rights::class);$audit=app(NewsTextAudit::class);
@@ -83,7 +83,7 @@ final class DailyNewsStock
         foreach(NewsCategoryBalance::CATEGORIES as $category){
             $published=$this->published($category);$count=$ready->get($category)?->count()??0;
             $waiting=Article::where('origin','news')->whereNull('hidden_at')->where('category',$category)
-                ->whereBetween('published_at',[now()->subDays(30),now()])->whereIn('status',['pending','error','news_ready'])->count();
+                ->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()])->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>10,
                 'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
                 'needed'=>max(0,10-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];

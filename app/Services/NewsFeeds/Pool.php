@@ -25,10 +25,16 @@ class Pool
                     $publisher=app(PublisherArticles::class);
                     $checked=0;
                     foreach ($publisher->discover($source) as $url) {
-                        if (DB::table('news_feed_entries')->where('url_hash',hash('sha256',$url))->exists()) continue;
+                        $hash=hash('sha256',$url);
+                        $deferred='news-source-link-recheck:'.$key.':'.$hash;
+                        if (Cache::has($deferred) || DB::table('news_feed_entries')->where('url_hash',$hash)->exists()) continue;
                         if ($checked++>=5) break;
-                        try {$item=$publisher->read($url,$source);} catch (\Exception) {continue;}
-                        if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(30))) continue;
+                        try {$item=$publisher->read($url,$source);}
+                        catch (\Exception) {Cache::put($deferred,true,now()->addHours(4));continue;}
+                        if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))) {
+                            Cache::put($deferred,true,now()->addHours(12));
+                            continue;
+                        }
                         $entries[]=array_intersect_key($item,array_flip(['url','title','body','author','published_at']));
                     }
                 } else {
@@ -53,14 +59,14 @@ class Pool
                         'created_at'=>now(),'updated_at'=>now(),
                     ]);
                 }
-                $check+=['succeeded_at'=>now(),'status'=>'ok','message'=>count($entries).' toegelaten kandidaten in feed.'];
+                $check+=['succeeded_at'=>now(),'status'=>'ok','message'=>count($entries).' kandidaten gelezen; '.$check['new_entries'].' nieuw toegevoegd aan wachtrij.'];
             }catch(\Throwable $e){
                 $message=$e instanceof \RuntimeException && preg_match('/^(Bron HTTP \d{3}\.|Geen geldige RSS|Bronadres|Feed te groot|Onveilige XML|Rechtencontrole)/',$e->getMessage())?$e->getMessage():'Bron tijdelijk niet bereikbaar; volgende ronde opnieuw.';
                 $check+=['status'=>'error','message'=>mb_substr($message,0,250)];
             }
             DB::table('news_feed_checks')->updateOrInsert(['source_key'=>$key],$check);
         }
-        DB::table('news_feed_entries')->where('published_at','<',now()->subDays(30))->where('status','queued')->delete();
+        DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))->where('status','queued')->delete();
     }
     public function categoryForSource(string $source,string $title,string $body):string {
         if($source==='gamesphere')return 'games';
@@ -97,7 +103,7 @@ class Pool
                     ->whereJsonLength('regions',$regional?'>':'=',0)->count();
                 if($used>=$quota)return null;
             }
-            $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(30))
+            $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30))
                 ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0))
                 ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources)->latest('published_at')->limit(100)->get();
             if($regional){

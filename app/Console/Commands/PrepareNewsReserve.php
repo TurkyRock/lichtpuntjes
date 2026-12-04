@@ -96,6 +96,7 @@ class PrepareNewsReserve extends Command
                         $this->line('#'.$article->id.' publicatieklaar in '.StorySeo::CATEGORIES[$article->category][0].'.');
                     }
                 } catch (ImagePendingException|LocalAiPending) {
+                    if ($daily && $article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(2));
                     continue;
                 } catch (GeminiTemporaryException $error) {
                     $retry = $availability->deferNewsText($error);
@@ -119,7 +120,7 @@ class PrepareNewsReserve extends Command
 
     private function candidates()
     {
-        return Article::where('origin','news')->whereNull('hidden_at')->whereBetween('published_at',[now()->subDays(30),now()]);
+        return Article::where('origin','news')->whereNull('hidden_at')->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()]);
     }
 
     private function stock(ArticlePhotoFinder $photos, Rights $rights)

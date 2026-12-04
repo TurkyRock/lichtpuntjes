@@ -63,7 +63,7 @@ class FeedReader
             $published=trim((string)($item->pubDate ?? $item->pubdate));
             if ($published==='') continue;
             try{$date=\Carbon\CarbonImmutable::parse($published);}catch(\Throwable $e){continue;}
-            if($date->isFuture()||$date->lt(now()->subDays(30)))continue;
+            if($date->isFuture()||$date->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30)))continue;
             $entries[]=['url'=>$url,'title'=>mb_substr($title,0,1000),'body'=>mb_substr($body,0,12000),'author'=>$author?:null,'published_at'=>$date];
         }
         return $entries;
