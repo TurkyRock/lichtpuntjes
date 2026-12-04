@@ -5,7 +5,7 @@
 @endphp
 <div class="newspaper-story" data-newspaper-story>
 <article class="newspaper-article">
-<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a data-story-back href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><span class="newspaper-topic">@unless($own)<span class="newspaper-summary-label">{{ $en?'AI-generated summary':'AI-samenvatting' }}</span>@endunless<a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></span></nav>
+<nav class="story-breadcrumb" aria-label="{{ $en?'Breadcrumb':'Kruimelpad' }}"><a data-story-back href="{{ \App\Support\StorySeo::home($locale) }}">← {{ $en?'Back to bright spots':'Terug naar lichtpuntjes' }}</a><span class="newspaper-topic">@unless($own)<span class="newspaper-summary-label">{{ ($seoArticle->source_attribution['editorial_format']??null)==='background' ? ($en?'Background · AI-generated summary':'Achtergrond · AI-samenvatting') : ($en?'AI-generated summary':'AI-samenvatting') }}</span>@endunless<a class="news-category" href="{{ \App\Support\StorySeo::home($locale,$category) }}">{{ \App\Support\StorySeo::CATEGORIES[$category][$en?1:0] }}</a></span></nav>
 @if($hasPhoto)
 <figure class="article-photo newspaper-photo"><img src="{{ $seoArticle->photo['url'] }}" alt="{{ $seoArticle->photo['description']??$storyText['title'] }}" width="1024" height="576" fetchpriority="high" decoding="async" data-article-photo>
 @if($seoArticle->photo['generated']??false)

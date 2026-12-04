@@ -25,7 +25,7 @@ function renderArticle(){
  if(!same)actionMessage='';
  const keepFocus=same&&target.contains(active)&&active.id==='commentBody',selection=keepFocus?[active.selectionStart,active.selectionEnd]:null,readerTop=$('reader').scrollTop;
  const sourceUrl=safeWebUrl(d.url),by=own?'<span>'+(nl?'Van onze community':'From our community')+'</span><strong>'+esc(d.source)+'</strong>':(sourceUrl?'<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">'+esc(d.source)+' ↗</a>':'<strong>'+esc(d.source)+'</strong>');
- const summaryLabel=own?'':'<span class="newspaper-summary-label">'+(nl?'AI-samenvatting':'AI-generated summary')+'</span>';
+ const summaryLabel=own?'':'<span class="newspaper-summary-label">'+(d.attribution?.editorial_format==='background'?(nl?'Achtergrond · AI-samenvatting':'Background · AI-generated summary'):(nl?'AI-samenvatting':'AI-generated summary'))+'</span>';
  const crumb='<nav class="story-breadcrumb" aria-label="'+(nl?'Kruimelpad':'Breadcrumb')+'"><a href="'+homePath('all')+'">← '+(nl?'Terug naar lichtpuntjes':'Back to bright spots')+'</a><span class="newspaper-topic">'+summaryLabel+'<a class="news-category" href="'+homePath(d.cat)+'">'+esc(t[d.cat]||d.cat)+'</a></span></nav>';
  const photo=usablePhoto(d)?'<figure class="article-photo newspaper-photo">'+photoMarkup(d,true)+(d.photo.generated?'<div class="newspaper-photo-label">'+aiImageLabel(d)+'</div>':'')+'</figure>':'';
  const location=Array.isArray(d.places)&&d.places.length?'<p class="meta">'+(nl?'Dit verhaal speelt in: ':'Story location: ')+d.places.map(p=>esc(p)).join(' · ')+'</p>':'';

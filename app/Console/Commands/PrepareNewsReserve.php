@@ -120,7 +120,8 @@ class PrepareNewsReserve extends Command
 
     private function candidates()
     {
-        return Article::where('origin','news')->whereNull('hidden_at')->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()]);
+        $query=Article::where('origin','news')->whereNull('hidden_at');
+        return config('news_stock.enabled')?app(\App\Services\DailyNewsStock::class)->sourceWindow($query):$query->whereBetween('published_at',[now()->subDays(30),now()]);
     }
 
     private function stock(ArticlePhotoFinder $photos, Rights $rights)

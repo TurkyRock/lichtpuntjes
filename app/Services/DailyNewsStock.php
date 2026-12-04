@@ -12,9 +12,14 @@ final class DailyNewsStock
     public function published(string $category): int {
         return DB::table('news_publication_slots')->where('publication_date',$this->day())->where('category',$category)->count();
     }
+    public function sourceWindow($query)
+    {
+        return $query->where('published_at','<=',now())->where(fn($window)=>$window
+            ->where('published_at','>=',now()->subDays((int)config('news_stock.source_days',60)))
+            ->orWhere('source_attribution->editorial_format','background'));
+    }
     public function candidates(?string $category=null) {
-        return Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready')
-            ->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()])->when($category,fn($q)=>$q->where('category',$category));
+        return $this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready'))->when($category,fn($q)=>$q->where('category',$category));
     }
     public function ready(?string $category=null) {
         $photos=app(ArticlePhotoFinder::class);$rights=app(Rights::class);$audit=app(NewsTextAudit::class);
@@ -76,15 +81,15 @@ final class DailyNewsStock
         $counts=DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
             ->where('publication_date',$this->day())->get(['articles.source_attribution','articles.source_name'])
             ->countBy(fn($row)=>(json_decode($row->source_attribution??'{}',true)['source_key']??$row->source_name));
-        return $this->ready($category)->sortBy(fn($a)=>$counts[$a->source_attribution['source_key']??$a->source_name]??0)->first();
+        return $this->ready($category)->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'))->first();
     }
     public function snapshot(): array {
         $ready=$this->ready()->groupBy('category');$categories=[];
         foreach(NewsCategoryBalance::CATEGORIES as $category){
             $published=$this->published($category);$count=$ready->get($category)?->count()??0;
-            $waiting=Article::where('origin','news')->whereNull('hidden_at')->where('category',$category)
-                ->whereBetween('published_at',[now()->subDays(config('news_stock.enabled')?(int)config('news_stock.source_days',60):30),now()])->whereIn('status',['pending','error','news_ready'])->count();
+            $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>10,
+                'background_ready'=>($ready->get($category,collect()))->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
                 'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
                 'needed'=>max(0,10-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
         }

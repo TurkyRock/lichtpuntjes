@@ -31,7 +31,9 @@ class PublishNewsStock extends Command
                     $locked=Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
                     if($locked->status!=='news_ready' || $locked->hidden_at)return;
                     if(!DB::table('news_publication_slots')->insertOrIgnore($slot+['article_id'=>$locked->id,'created_at'=>now()]))return;
-                    $locked->update(['status'=>'published']);
+                    $changes=['status'=>'published'];
+                    if (($locked->source_attribution['editorial_format']??null)==='background') $changes['published_at']=now();
+                    $locked->update($changes);
                     if($locked->fresh()->status!=='published')throw new \RuntimeException('Publicatiecontrole hield artikel tegen.');
                 });
             } finally {$lock->release();}

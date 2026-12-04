@@ -1,0 +1,32 @@
+<?php
+return [
+    'nature'=>[
+        'https://www.cbs.nl/nl-nl/nieuws/2026/24/toename-zoetwaterdieren-sinds-1990-afname-in-vennen-en-hoogveen',
+        'https://www.rijkswaterstaat.nl/nieuws/archief/2026/10/grote-zandsuppletie-houdt-galgeplaat-boven-water',
+    ],
+    'energy'=>[
+        'https://www.cbs.nl/nl-nl/nieuws/2026/25/23-procent-energieverbruik-komt-uit-hernieuwbare-bronnen',
+        'https://projects.research-and-innovation.ec.europa.eu/en/horizon-magazine/powered-algae-could-planes-and-ships-run-biofuels',
+    ],
+    'people'=>[
+        'https://www.cbs.nl/nl-nl/nieuws/2026/24/vrijwilligerswerk-blijft-op-niveau-van-voor-de-coronapandemie',
+        'https://www.scp.nl/actueel/nieuws/2025/06/20/handreiking-helpt-gemeenten-om-de-mogelijkheden-van-informele-ondersteuning-aan-kinderen-en-gezinnen-goed-te-benutten',
+    ],
+    'science'=>[
+        'https://www.knmi.nl/over-het-knmi/nieuws/na-regen-komt-zonneschijn-meestal-binnen-een-halve-dag',
+        'https://www.knmi.nl/over-het-knmi/nieuws/internationale-erkenning-voor-knmi-meetstations',
+    ],
+    'media'=>[
+        'https://www.raadvoorcultuur.nl/actueel/nieuws/2024/12/05/publieksversie-van-advies-toegang-tot-cultuur-wint-internationale-designprijs',
+        'https://www.rotterdam.nl/kleurrijke-mural-voor-jarig-feijenoord',
+    ],
+    'games'=>[
+        'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0306805',
+        'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0315826',
+    ],
+    'sport'=>[
+        'https://www.rotterdam.nl/avontureneiland-en-sportplaza-feyenoord-vernieuwd',
+        'https://www.rotterdam.nl/rotterdam-eerste-global-active-city-van-nederland',
+        'https://www.utrecht.nl/nieuws/nieuwsbericht-gemeente-utrecht/van-schoolslag-tot-borstcrawl-zwembad-de-krommerijn-tikt-de-100000-bezoekers-aan',
+    ],
+];

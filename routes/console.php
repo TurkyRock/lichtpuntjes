@@ -81,3 +81,5 @@ if(config('news-feeds.enabled')){
 }
 
 if(config('social-publishing.linkedin.enabled')) Schedule::command('social:publish-linkedin')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/linkedin-publish.log'));
+
+if(config('news_stock.enabled')) Schedule::command('news:evergreen')->hourlyAt(13)->withoutOverlapping(10)->runInBackground()->appendOutputTo(storage_path('logs/news-evergreen.log'));

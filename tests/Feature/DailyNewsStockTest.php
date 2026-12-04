@@ -115,6 +115,18 @@ class DailyNewsStockTest extends TestCase
         $this->assertFalse(app(NewsTextAudit::class)->current($approved));
         Http::assertNothingSent();
     }
+    public function test_old_background_is_eligible_and_keeps_its_original_source_date(): void {
+        \Illuminate\Support\Facades\Cache::put('news-stock-release-v1:'.app(DailyNewsStock::class)->day(),true,3600);
+        $article=$this->article();
+        $article->update(['source_attribution'=>['source_key'=>'gamesphere','editorial_format'=>'background','original_date'=>'2025-01-01'],
+            'published_at'=>'2025-01-01 10:00:00']);
+        $this->assertSame(1,app(DailyNewsStock::class)->ready('games')->count());
+        $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
+        $this->assertSame('published',$article->fresh()->status);
+        $this->assertSame('2025-01-01',$article->fresh()->source_attribution['original_date']);
+        $this->assertSame(now()->timestamp,$article->fresh()->published_at->timestamp);
+    }
+
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());
