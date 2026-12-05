@@ -127,6 +127,14 @@ $sources['game-preservation-society']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-05',
     'author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+$sources['creative-commons-open-culture']=[
+    'automatic'=>true,'name'=>'Creative Commons','hosts'=>['creativecommons.org'],'paths'=>['/20'],
+    'feed'=>'https://creativecommons.org/category/open-culture/feed/','editorial_markup'=>'creative-commons-open-culture',
+    'policy'=>'https://creativecommons.org/terms/',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-05',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
 $sustainabilityPublishers = [
     'pbl' => [
         'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/'],

@@ -71,6 +71,7 @@ class Pool
     public function categoryForSource(string $source,string $title,string $body):string {
         if(in_array($source,['gamesphere','game-preservation-society'],true))return 'games';
         if(in_array($source,['nsw-office-of-sport','uk-sport','sport-england'],true))return 'sport';
+        if($source==='creative-commons-open-culture')return 'media';
         return $this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
             'raad-voor-cultuur','arts-council-england','historic-england'=>'media',

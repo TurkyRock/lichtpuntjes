@@ -215,6 +215,7 @@ class PublisherArticles
             'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
             'gamesphere'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
             'game-preservation-society'=>preg_match('~^/en/20\d{2}/\d{2}/\d{2}/case\d+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," category-post-en ") and .//h1 and .//time]':null,
+            'creative-commons-open-culture'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//main[.//h1 and .//span[@class="categories"]/a[contains(@href,"/category/open-culture/")]]':null,
             'horizon'=>'//main//article[contains(concat(" ",normalize-space(@class)," ")," hm-article ")]',
             'cbs'=>preg_match('~^/nl-nl/nieuws/\d{4}/\d{1,2}/[^/]+$~D',$path)?'//main//article[.//h1 and .//time]':null,
             'utrecht'=>preg_match('~^/nieuws/nieuwsbericht-gemeente-utrecht/[^/]+/?$~D',$path)?'//article[.//h1 and .//time]':null,
@@ -230,7 +231,7 @@ class PublisherArticles
         $title=trim($xp->evaluate('string((.//h1)[1])',$article));
         if (!$title && in_array($type,['scp','government'],true)) $title=trim($xp->evaluate('string((//h1[contains(concat(" ",normalize-space(@class)," ")," nav-bar__page-title ")])[1])'));
         $date=trim($xp->evaluate('string((.//time[@datetime])[1]/@datetime)',$article));
-        if (in_array($type,['us-doe','nsw-office-of-sport'],true)) $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
+        if (in_array($type,['us-doe','nsw-office-of-sport','creative-commons-open-culture'],true)) $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
         if ($type==='onderzoek-amsterdam') {
             $props=json_decode($xp->evaluate('string(//script[@id="__NEXT_DATA__"])'),true)['props']['pageProps']??[];
             $date=!empty($props['showDate'])&&is_string($props['publicationDate']??null)?$props['publicationDate']:'';
@@ -260,6 +261,7 @@ class PublisherArticles
         $author=match($type){
             'pbl','eea','us-doe','nsw-office-of-sport'=>$source['name'],
             'game-preservation-society'=>trim($xp->evaluate('substring-after(string((.//p/text()[starts-with(normalize-space(.),"Writing:")])[1]),"Writing:")',$article)),
+            'creative-commons-open-culture'=>trim($xp->evaluate('string((.//span[@class="byline" and count(a)=1]/a[starts-with(@href,"https://creativecommons.org/person/")])[1])',$article)),
             'gamesphere'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," vcard ")])[1])',$article)),
             'horizon'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," article--author_name ")])[1])',$article)),
             'utrecht'=>trim($xp->evaluate('string(//meta[@name="author"]/@content)'))==='Gemeente Utrecht'?'Gemeente Utrecht':'',
@@ -276,6 +278,7 @@ class PublisherArticles
             'us-doe'=>'.//article[@typeof="schema:Article"]//div[contains(@class,"field--name-field-text")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'gamesphere'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite)]',
             'game-preservation-society'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[following-sibling::p[strong[normalize-space(.)="Credits"]] and not(.//q or .//cite or .//img or .//iframe)]',
+            'creative-commons-open-culture'=>'.//div[@class="content"]/p[not(.//q or .//cite or .//img or .//iframe)]',
             'eurostat'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," ecl-u-type-paragraph ") and not(ancestor::article or ancestor::figure)]',
             'owid'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," article-block__text ") and not(ancestor::figure)]',
             'onderzoek-amsterdam'=>'.//p[(contains(concat(" ",normalize-space(@class)," ")," mb-40 ") or contains(concat(" ",normalize-space(@class)," ")," mb-56 ")) and not(ancestor::figure)]',
@@ -295,7 +298,8 @@ class PublisherArticles
             || $xp->query('.//iframe|.//figure',$article)->length)) return null;
         if ($type==='eurostat' && (preg_match('/third.party|external source|copyright|non.commercial|national statistical (?:office|institute)/iu',$body)
             || !preg_match('/\bsource dataset:\s*[a-z0-9_]+/iu',$body))) return null;
-        if (!$title || !$author || mb_strlen($body)<120 || preg_match('/©|all rights reserved|alle rechten voorbehouden|auteursrechtelijke uitzondering|geen toestemming|persbureau|advertorial|gesponsord|creative commons|CC[ -]BY/iu',$body)) return null;
+        $rightsText=$type==='creative-commons-open-culture'?str_ireplace('Creative Commons ','',$body):$body;
+        if (!$title || !$author || mb_strlen($body)<120 || preg_match('/©|all rights reserved|alle rechten voorbehouden|auteursrechtelijke uitzondering|geen toestemming|persbureau|advertorial|gesponsord|creative commons|CC[ -]BY/iu',$rightsText)) return null;
         foreach ($xp->query('.//a[@rel="license"]',$article) as $link) {
             if (rtrim($link->getAttribute('href'),'/')!==rtrim($source['license_url'],'/')) return null;
         }

@@ -50,6 +50,7 @@ class FeedReader
         foreach($root->channel->item as $item){
             if(count($entries)>=30)break;
             $url=trim((string)$item->link);
+            if (($source['editorial_markup']??null)==='creative-commons-open-culture') $url=strtok($url,'?');
             if(!$this->allowed($url,$source))continue;
             $content=(string)$item->children('http://purl.org/rss/1.0/modules/content/')->encoded;
             $body=$this->text($content ?: (string)$item->description);
