@@ -70,10 +70,11 @@ class Pool
     }
     public function categoryForSource(string $source,string $title,string $body):string {
         if($source==='gamesphere')return 'games';
-        if($source==='nsw-office-of-sport')return 'sport';
+        if(in_array($source,['nsw-office-of-sport','uk-sport','sport-england'],true))return 'sport';
         return $this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
-            'raad-voor-cultuur'=>'media',
+            'raad-voor-cultuur','arts-council-england','historic-england'=>'media',
+            'natural-england'=>'nature',
             default=>'science',
         };
     }

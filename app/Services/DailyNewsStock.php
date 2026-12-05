@@ -38,23 +38,6 @@ final class DailyNewsStock
         return array_sum(array_map(fn(int $count)=>min(6,$count),$this->sourceCounts($articles)));
     }
 
-    public function released(): bool
-    {
-        return \Illuminate\Support\Facades\Cache::has('news-stock-release-v1:'.$this->day());
-    }
-
-    public function releaseReady(): bool
-    {
-        $key='news-stock-release-v1:'.$this->day();
-        if ($this->released()) return true;
-        $ready=$this->ready()->groupBy('category');
-        foreach (NewsCategoryBalance::CATEGORIES as $category) {
-            if ($this->mixedCount($ready->get($category,collect()))<(int)config('news_stock.per_category',10)) return false;
-        }
-        \Illuminate\Support\Facades\Cache::put($key,true,now()->addDays(2));
-        return true;
-    }
-
     /** Keep publication counts when upgrading midway through a day. Called under the category lock. */
     public function importLegacy(string $category): void {
         $base=(string)config('news_hourly.state_file');

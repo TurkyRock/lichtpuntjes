@@ -27,8 +27,9 @@ class PublisherArticles
     {
         if (($source['editorial_markup']??null)==='govuk') {
             $links=[];
-            $searches=[[$source['gaming_organisation'],'in-person gaming',1]];
-            if (config('news_stock.enabled')) {
+            $gamingOrganisation=$source['gaming_organisation']??null;
+            $searches=$gamingOrganisation?[[$gamingOrganisation,'in-person gaming',1]]:[];
+            if ($gamingOrganisation && config('news_stock.enabled')) {
                 $searches=[...$searches,
                     ['department-for-culture-media-and-sport','video game accessibility',6],
                     ['department-for-culture-media-and-sport','video games heritage',6],
@@ -38,7 +39,6 @@ class PublisherArticles
                     ['department-for-culture-media-and-sport','community volunteering',3],
                     ['department-for-energy-security-and-net-zero','community energy',3],
                     ['environment-agency','wildlife recovery',3],
-                    ['department-for-science-innovation-and-technology','research breakthrough',3],
                 ];
             }
             foreach ($source['organisations'] as $organisation) {
@@ -46,7 +46,7 @@ class PublisherArticles
                     $searches[]=[$organisation,'river restoration',3];
                     $searches[]=[$organisation,'fish released',3];
                 }
-                $searches[]=[$organisation,str_ends_with($organisation,'-sport')?'grassroots sport':null,3];
+                $searches[]=[$organisation,null,8];
             }
             foreach ($searches as [$organisation,$term,$count]) {
                 $parameters=['filter_organisations'=>$organisation,'filter_content_store_document_type'=>'press_release',

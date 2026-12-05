@@ -16,7 +16,6 @@ class PublishNewsStock extends Command
         if(!in_array($at->hour,config('news_stock.publication_hours'),true))return self::SUCCESS;
         $category=$this->option('category');
         if($category!==null && !in_array($category,NewsCategoryBalance::CATEGORIES,true))return self::INVALID;
-        if (!$stock->releaseReady()) return self::SUCCESS;
         foreach($category===null?NewsCategoryBalance::CATEGORIES:[$category] as $category){
             $lock=new NewsImportLock(120,$category);if(!$lock->get())continue;
             try {

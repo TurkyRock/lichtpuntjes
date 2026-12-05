@@ -53,7 +53,7 @@ class PrepareNewsReserve extends Command
             foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || (!$daily && !NewsImportWindow::isOpen())) break;
                 if($daily)$dailyStock->importLegacy($category);
-                $categoryTarget=$daily && $dailyStock->released()?$dailyStock->remaining($category):$target;
+                $categoryTarget=$daily?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
                 $preparedCount=$daily?$dailyStock->mixedCount($prepared??collect()):($prepared?->count()??0);
                 if ($preparedCount>=$categoryTarget) continue;

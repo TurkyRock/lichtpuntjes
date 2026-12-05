@@ -51,15 +51,13 @@ class DailyNewsStockTest extends TestCase
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertSame(77,DB::table('news_publication_slots')->count());
     }
-    public function test_publication_waits_until_all_categories_have_ten_across_sources(): void {
-        foreach(NewsCategoryBalance::CATEGORIES as $category){
-            for($i=0;$i<10;$i++)$this->article($category,$category==='games'||$i<6?'gamesphere':'govuk');
-        }
+    public function test_publication_uses_ready_categories_even_when_the_reserve_is_partial(): void {
+        $nature=$this->article('nature');
+        $sport=$this->article('sport');
         $this->artisan('news:publish-stock')->assertSuccessful();
-        $this->assertDatabaseCount('news_publication_slots',0);
-        for($i=0;$i<4;$i++)$this->article('games','govuk');
-        $this->artisan('news:publish-stock')->assertSuccessful();
-        $this->assertDatabaseCount('news_publication_slots',7);
+        $this->assertDatabaseCount('news_publication_slots',2);
+        $this->assertSame('published',$nature->fresh()->status);
+        $this->assertSame('published',$sport->fresh()->status);
     }
 
     public function test_only_complete_checked_images_count_as_ready_and_missing_slots_can_retry(): void {

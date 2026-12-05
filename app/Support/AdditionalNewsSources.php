@@ -91,6 +91,18 @@ $sources['govuk']=[
     'policy'=>'https://www.gov.uk/help/reuse-govuk-content','credit'=>'Contains public sector information licensed under the Open Government Licence v3.0.',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-01','author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+foreach ([
+    'uk-sport'=>'UK Sport',
+    'sport-england'=>'Sport England',
+    'arts-council-england'=>'Arts Council England',
+    'historic-england'=>'Historic England',
+    'natural-england'=>'Natural England',
+    'department-for-science-innovation-and-technology'=>'Department for Science, Innovation and Technology',
+] as $organisation=>$name) {
+    $sources[$organisation]=array_replace($sources['govuk'],[
+        'name'=>$name,'organisations'=>[$organisation],'gaming_organisation'=>null,'reviewed'=>'2026-12-05',
+    ]);
+}
 $sources['frontiers-computer-science']=[
     'automatic'=>true,'name'=>'Frontiers in Computer Science','hosts'=>['www.frontiersin.org'],
     'paths'=>['/journals/computer-science/articles/10.3389/fcomp.','/articles/10.3389/fcomp.'],
