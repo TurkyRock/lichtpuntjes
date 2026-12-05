@@ -214,6 +214,7 @@ class PublisherArticles
             'eea'=>'//main[.//h1[contains(@class,"documentFirstHeading")] and .//time[@datetime]]',
             'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
             'gamesphere'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
+            'game-preservation-society'=>preg_match('~^/en/20\d{2}/\d{2}/\d{2}/case\d+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," category-post-en ") and .//h1 and .//time]':null,
             'horizon'=>'//main//article[contains(concat(" ",normalize-space(@class)," ")," hm-article ")]',
             'cbs'=>preg_match('~^/nl-nl/nieuws/\d{4}/\d{1,2}/[^/]+$~D',$path)?'//main//article[.//h1 and .//time]':null,
             'utrecht'=>preg_match('~^/nieuws/nieuwsbericht-gemeente-utrecht/[^/]+/?$~D',$path)?'//article[.//h1 and .//time]':null,
@@ -258,6 +259,7 @@ class PublisherArticles
         if (!preg_match('/^\d{4}-\d{2}-\d{2}/',$date)) return null;
         $author=match($type){
             'pbl','eea','us-doe','nsw-office-of-sport'=>$source['name'],
+            'game-preservation-society'=>trim($xp->evaluate('substring-after(string((.//p/text()[starts-with(normalize-space(.),"Writing:")])[1]),"Writing:")',$article)),
             'gamesphere'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," vcard ")])[1])',$article)),
             'horizon'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," article--author_name ")])[1])',$article)),
             'utrecht'=>trim($xp->evaluate('string(//meta[@name="author"]/@content)'))==='Gemeente Utrecht'?'Gemeente Utrecht':'',
@@ -267,17 +269,20 @@ class PublisherArticles
             'owid'=>implode(', ',array_map(fn($node)=>trim($node->getAttribute('content')),iterator_to_array($xp->query('//meta[@name="citation_author"]')))),
         };
         $paragraphs=[];
+        if ($type==='game-preservation-society' && !$xp->query('.//p[starts-with(normalize-space(.),"Article text")]/a[@href="https://creativecommons.org/licenses/by/4.0/"]',$article)->length) return null;
         $paragraphQuery=match($type){
             'pbl'=>'.//div[contains(@class,"node-article-full__content")]//p[ancestor::div[contains(@class,"paragraph-text-partial__body-item") or contains(@class,"node-article-full__body-item text-basic-html")] and not(ancestor::blockquote or ancestor::figure or .//q)]',
             'eea'=>'.//p[(ancestor::div[contains(@class,"documentDescription") or contains(@class,"column-blocks-wrapper")]) and not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'us-doe'=>'.//article[@typeof="schema:Article"]//div[contains(@class,"field--name-field-text")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'gamesphere'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite)]',
+            'game-preservation-society'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[following-sibling::p[strong[normalize-space(.)="Credits"]] and not(.//q or .//cite or .//img or .//iframe)]',
             'eurostat'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," ecl-u-type-paragraph ") and not(ancestor::article or ancestor::figure)]',
             'owid'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," article-block__text ") and not(ancestor::figure)]',
             'onderzoek-amsterdam'=>'.//p[(contains(concat(" ",normalize-space(@class)," ")," mb-40 ") or contains(concat(" ",normalize-space(@class)," ")," mb-56 ")) and not(ancestor::figure)]',
             default=>'.//p[not(ancestor::figure or ancestor::aside or ancestor::footer or ancestor::nav or ancestor::blockquote or contains(@class,"image-block__credits"))]',
         };
         foreach($xp->query($paragraphQuery,$article) as $p){
+            if ($type==='game-preservation-society' && preg_match('/©|copyright|rights reserved|courtesy of|the manual (?:begins|says)|catch phrase:/iu',$p->textContent)) continue;
             $paragraphs[]=trim(preg_replace('/\s+/u',' ',$p->textContent));
         }
         $body=implode("\n\n",$paragraphs);

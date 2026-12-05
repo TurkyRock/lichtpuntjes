@@ -119,6 +119,14 @@ $sources['gamesphere']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-01',
     'author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+$sources['game-preservation-society']=[
+    'automatic'=>true,'name'=>'Game Preservation Society','hosts'=>['www.gamepres.org'],'paths'=>['/en/20'],
+    'feed'=>'https://www.gamepres.org/en/feed/','editorial_markup'=>'game-preservation-society',
+    'policy'=>'https://www.gamepres.org/en/media/contents/citation/',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-05',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
 $sustainabilityPublishers = [
     'pbl' => [
         'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/'],

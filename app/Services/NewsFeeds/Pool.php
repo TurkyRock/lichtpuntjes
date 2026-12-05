@@ -69,7 +69,7 @@ class Pool
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
     public function categoryForSource(string $source,string $title,string $body):string {
-        if($source==='gamesphere')return 'games';
+        if(in_array($source,['gamesphere','game-preservation-society'],true))return 'games';
         if(in_array($source,['nsw-office-of-sport','uk-sport','sport-england'],true))return 'sport';
         return $this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
