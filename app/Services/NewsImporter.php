@@ -30,15 +30,20 @@ class NewsImporter {
         return !empty($page['created']) && $page['next']==='lp-feed:'.($category??'all');
     }
 
+    public static function newsDataRetryAt(): ?\Carbon\CarbonImmutable
+    {
+        $cached=Cache::get(self::NEWSDATA_COOLDOWN);
+        if (!$cached) return null;
+        $retryAt=\Carbon\CarbonImmutable::parse($cached);
+        return $retryAt->isFuture()?$retryAt:null;
+    }
+
     public function fetchPage(?string $cursor=null,?string $category=null):array {
         $fromFeed=$cursor==='lp-feed:'.($category??'all');
         if($fromFeed)$cursor=null;
         $hourly=config('news_hourly.enabled');
         if((!$fromFeed || $hourly) && !$cursor && config('news-feeds.enabled') && ($extra=app(\App\Services\NewsFeeds\Pool::class)->select($hourly?null:false,$category)))return ['created'=>[$extra->id],'next'=>'lp-feed:'.($category??'all')];
-        if ($retryAt=Cache::get(self::NEWSDATA_COOLDOWN)) {
-            $retryAt=\Carbon\CarbonImmutable::parse($retryAt);
-            if ($retryAt->isFuture()) throw new NewsDataRateLimitException($retryAt);
-        }
+        if ($retryAt=self::newsDataRetryAt()) throw new NewsDataRateLimitException($retryAt);
         if(!config('news.newsdata_key'))throw new RuntimeException('NEWSDATA_API_KEY ontbreekt.');
         $sources=['media'=>'entertainment','games'=>'entertainment,technology','sport'=>'sports','nature'=>'environment','energy'=>'environment','science'=>'science,technology','people'=>'lifestyle,education,health'];
         if($category!==null&&!isset($sources[$category]))throw new RuntimeException('Ongeldige nieuwscategorie.');

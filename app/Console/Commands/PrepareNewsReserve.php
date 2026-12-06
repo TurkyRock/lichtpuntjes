@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Article;
 use App\Services\AiAvailability;
-use App\Services\{ArticleImageRejected, ArticlePhotoFinder, GeminiTemporaryException, ImageBudgetException, ImagePendingException, LichtpuntIllustrationPrompt, LocalAiPending, NewsCategoryBalance, NewsImporter};
+use App\Services\{ArticleImageRejected, ArticlePhotoFinder, GeminiTemporaryException, ImageBudgetException, ImagePendingException, LichtpuntIllustrationPrompt, LocalAiPending, NewsCategoryBalance, NewsDataRateLimitException, NewsImporter};
 use App\Services\Maintenance\StorageUsage;
 use App\Services\NewsFeeds\{Pool, Rights};
 use App\Support\NewsImportWindow;
@@ -69,13 +69,14 @@ class PrepareNewsReserve extends Command
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
                     if (!$article && $textAvailable && config('news-feeds.enabled')) $article = ($fullSources?$pool->select(null,$category,$fullSources):$pool->select(null,$category));
-                    if (!$article && $daily && $textAvailable && config('news.newsdata_key')) {
+                    if (!$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
                         $key='news-stock-source:'.$category;
-                        if (Cache::add($key.':poll',true,now()->addMinutes(5))) {
+                        $article=Cache::lock('news-stock-newsdata-request',90)->get(function () use ($key,$category,$importer) {
+                            if (NewsImporter::newsDataRetryAt() || !Cache::add($key.':poll',true,now()->addMinutes(5))) return null;
                             $page=$importer->fetchPage(Cache::get($key),$category);
                             Cache::put($key,$page['next']??null,now()->addHours(2));
-                            $article=Article::whereIn('id',$page['created'])->where('category',$category)->first();
-                        }
+                            return Article::whereIn('id',$page['created'])->where('category',$category)->first();
+                        }) ?: null;
                     }
                     if (!$article) continue;
                     if (!$rights->permitted($article)) {
@@ -95,6 +96,8 @@ class PrepareNewsReserve extends Command
                     if ($photos->attach($article) && $photos->current($article->refresh())) {
                         $this->line('#'.$article->id.' publicatieklaar in '.StorySeo::CATEGORIES[$article->category][0].'.');
                     }
+                } catch (NewsDataRateLimitException $error) {
+                    $this->line('NewsData gepauzeerd tot '.$error->retryAt->timezone(config('news_stock.timezone'))->format('d-m H:i').'. Andere bronnen blijven actief.');
                 } catch (ImagePendingException|LocalAiPending) {
                     if ($daily && $article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(2));
                     continue;

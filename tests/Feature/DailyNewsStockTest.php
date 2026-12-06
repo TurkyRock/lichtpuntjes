@@ -103,6 +103,22 @@ class DailyNewsStockTest extends TestCase
         }
         Http::assertNothingSent();
     }
+
+    public function test_newsdata_rate_limit_does_not_stop_direct_source_searches(): void
+    {
+        config(['news-feeds.enabled'=>true,'news_hourly.enabled'=>false,'news.newsdata_key'=>'test-key','news.use_local_text_ai'=>true]);
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->twice()->andReturn(true));
+        Http::fake(['newsdata.io/*'=>Http::response([],429,['Retry-After'=>'600'])]);
+        $pool=$this->mock(\App\Services\NewsFeeds\Pool::class);
+        $pool->shouldReceive('select')->with(null,'games')->once()->andReturnNull();
+        $pool->shouldReceive('select')->with(false,'games')->once()->andReturnNull();
+        $pool->shouldReceive('select')->with(null,'sport')->once()->andReturnNull();
+
+        $this->artisan('news:reserve',['--category'=>'games'])->assertSuccessful();
+        $this->assertNotNull(\App\Services\NewsImporter::newsDataRetryAt());
+        $this->artisan('news:reserve',['--category'=>'sport'])->assertSuccessful();
+        Http::assertSentCount(1);
+    }
     public function test_pending_audit_never_approves_and_changed_text_invalidates_approval(): void {
         $a=$this->article('games','gamesphere',true,false);
         $this->mock(LocalAi::class,fn($m)=>$m->shouldReceive('ask')->once()->andThrow(new LocalAiPending));
