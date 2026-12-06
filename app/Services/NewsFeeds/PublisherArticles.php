@@ -65,6 +65,19 @@ class PublisherArticles
             }
             return array_values(array_unique($links));
         }
+        if (($source['editorial_markup']??null)==='nz-conservation') {
+            $year=now('Pacific/Auckland')->year;
+            return $this->linksOn($source['landing'].$year.'-media-releases/',$source);
+        }
+        if (isset($source['journal_issue_prefix'])) {
+            $issues=$this->linksOn($source['landing'],array_replace($source,['paths'=>[$source['journal_issue_prefix']]]));
+            $links=[];
+            foreach (array_slice($issues,0,3) as $issue) {
+                try {$links=[...$links,...$this->linksOn($issue,$source)];}
+                catch (\RuntimeException) {}
+            }
+            return array_values(array_unique($links));
+        }
         $links=[];
         foreach ($source['topic_landings']??[] as $topic) {
             try {$links=[...$links,...array_slice($this->linksOn($topic,$source),0,2)];}
@@ -81,11 +94,22 @@ class PublisherArticles
             return is_array($data)?$this->rotterdamNewsLinks($data,$source):[];
         }
         $links = [];
-        $linksQuery=($source['editorial_markup']??null)==='us-doe'?'//main//a[@href]':'//a[@href]';
+        $type=$source['editorial_markup']??null;
+        $linksQuery=match($type){
+            'us-doe'=>'//main//a/@href',
+            'nz-conservation'=>'//main//doc-standard-product-card/@link',
+            default=>'//a/@href',
+        };
         foreach ($page->query($linksQuery) as $link) {
-            try {$target=(string)UriResolver::resolve(new Uri($url), new Uri($link->getAttribute('href')))->withFragment('');}
+            try {$target=(string)UriResolver::resolve(new Uri($url), new Uri($link->nodeValue))->withFragment('');}
             catch (\InvalidArgumentException) {continue;}
             if ($target === $url || !$this->reader->allowed($target,$source)) continue;
+            if (($source['editorial_markup']??null)==='nz-conservation'
+                && !preg_match('~^/news/media-releases/20\d{2}-media-releases/[a-z0-9-]+/$~D',parse_url($target,PHP_URL_PATH))) continue;
+            if ($type==='govuk-staff-blog' && !preg_match('~^/20\d{2}/\d{2}/(?:\d{2}/)?[a-z0-9-]+/$~D',parse_url($target,PHP_URL_PATH))) continue;
+            if ($type==='scottish-government' && !preg_match('~^/news/[a-z0-9-]+/$~D',parse_url($target,PHP_URL_PATH))) continue;
+            if (($source['editorial_markup']??null)==='open-journal-systems' && isset($source['journal_issue_prefix'])
+                && !preg_match('~/(?:article|issue)/view/\d+/?$~D',$target)) continue;
             if (in_array($source['editorial_markup']??null,['scp','government'],true) && !preg_match('~^/actueel/nieuws/\d{4}/\d{2}/\d{2}/[^/]+/?$~D',parse_url($target,PHP_URL_PATH))) continue;
             if (isset($source['journal'])) {
                 if (parse_url($target,PHP_URL_PATH)!=='/'.$source['journal'].'/article') continue;
@@ -150,6 +174,9 @@ class PublisherArticles
             }
         } else {
             $xp=$this->document($this->reader->download($url,$source));
+            if (($source['editorial_markup']??null)==='nz-conservation') return $this->conservationArticle($xp,$url,$source);
+            if (($source['editorial_markup']??null)==='agencia-sinc') return $this->sincArticle($xp,$url,$source);
+            if (($source['editorial_markup']??null)==='open-journal-systems') return $this->openJournalArticle($xp,$url,$source);
             if (isset($source['editorial_markup'])) return $this->editorialArticle($xp,$url,$source);
             foreach ($xp->query('//script[@type="application/ld+json"]') as $script) {
                 $data=json_decode($script->textContent,true);
@@ -178,6 +205,123 @@ class PublisherArticles
         if (!$author || !is_string($title) || !is_string($body) || mb_strlen($body)<120) return null;
         return ['url'=>$url,'title'=>strip_tags($title),'body'=>strip_tags($body),'author'=>$author,'published_at'=>$date,
             'license_url'=>$license,'license'=>str_contains($m[1],'zero')?'CC0 1.0':'CC BY '.basename($m[1])];
+    }
+
+    private function conservationArticle(DOMXPath $xp,string $url,array $source): ?array
+    {
+        if (!preg_match('~^/news/media-releases/20\d{2}-media-releases/[a-z0-9-]+/$~D',parse_url($url,PHP_URL_PATH))) return null;
+        $article=$xp->query('//main//doc-content-box[@type="main-content"]')->item(0);
+        if (!$article || $xp->query('.//span[starts-with(normalize-space(.),"Source:")]',$article)->length) return null;
+        $title=trim($xp->evaluate('string(//doc-page-title[@id="main-heading"])'));
+        $date=$xp->evaluate('string((.//span[starts-with(normalize-space(.),"Date:")])[1])',$article);
+        $date=trim(str_replace("\u{00a0}",' ',substr($date,5)));
+        if (!$title || !preg_match('/^\d{1,2} [A-Za-z]+ 20\d{2}$/D',$date)) return null;
+        try {$published=CarbonImmutable::parse($date,'Pacific/Auckland');} catch (\Exception) {return null;}
+        $paragraphs=[];
+        foreach ($xp->query('.//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)] | .//h2',$article) as $node) {
+            $text=trim($node->textContent);
+            if ($node->nodeName==='h2' && $text==='Contact') break;
+            if ($node->nodeName==='p' && !preg_match('/^["“‘]|^(?:Date|Source):/u',$text)) $paragraphs[]=$text;
+        }
+        $body=implode("\n\n",array_filter($paragraphs));
+        if (mb_strlen($body)<120 || preg_match('/©|all rights reserved|third.party copyright|used by permission|copyright holder/iu',$body)) return null;
+        foreach ($xp->query('.//a[@rel="license"]',$article) as $link) {
+            if (rtrim($link->getAttribute('href'),'/')!==rtrim($source['license_url'],'/')) return null;
+        }
+        return ['url'=>$url,'title'=>$title,'body'=>$body,'author'=>$source['name'],'published_at'=>$published,
+            'license'=>$source['license'],'license_url'=>$source['license_url']];
+    }
+
+    private function openJournalArticle(DOMXPath $xp,string $url,array $source): ?array
+    {
+        if (!preg_match('~/article/view/\d+/?$~D',$url)) return null;
+        $canonicalUrl=isset($source['journal_language_prefix'])
+            ? str_replace($source['journal_language_prefix'],$source['journal_canonical_prefix'],$url)
+            : $url;
+        if ($xp->evaluate('string(//meta[@name="citation_abstract_html_url"]/@content)')!==$canonicalUrl
+            || $xp->evaluate('string(//meta[@name="citation_journal_title"]/@content)')!==$source['journal_title']) return null;
+        if (($source['journal_require_language']??false)
+            && $xp->evaluate('string(//meta[@name="citation_language"]/@content)')!==$source['language']) return null;
+        $article=$xp->query('//article[contains(concat(" ",normalize-space(@class)," ")," obj_article_details ") or contains(concat(" ",normalize-space(@class)," ")," nivo-article-details ") or contains(concat(" ",normalize-space(@class)," ")," article-details ")] | //div[contains(concat(" ",normalize-space(@class)," ")," article-details ")]')->item(0);
+        $polishFilm=$source['polish_film_layout']??false;
+        $jemie=$source['jemie_layout']??false;
+        if ($jemie) $article=$xp->query('//article[.//*[@id="articleMain"]]')->item(0);
+        if (!$article && !$polishFilm) return null;
+        $licenses=$polishFilm
+            ? $xp->query('//*[@id="copyrights"]//a[@rel="license"]')
+            : $xp->query('.//*[contains(concat(" ",normalize-space(@class)," ")," copyright ") or contains(concat(" ",normalize-space(@class)," ")," article-details-license ")]//a[@rel="license"]',$article);
+        $licenseUrl=rtrim($source['license_url'],'/');
+        if (!$licenses->length && !empty($source['journal_copyright_license_link'])) {
+            $licenses=$xp->query('.//*[contains(concat(" ",normalize-space(@class)," ")," copyright ")]//a[starts-with(@href,"https://creativecommons.org/licenses/")]',$article);
+        }
+        if (!$licenses->length) {
+            $rights=$xp->query('//meta[@name="DC.Rights"]/@content');
+            $declaredLicenses=[];
+            foreach ($rights as $right) {
+                $value=preg_replace('~^http://~','https://',trim($right->nodeValue));
+                if (str_starts_with($value,'https://creativecommons.org/licenses/')) $declaredLicenses[]=rtrim(preg_replace('~/deed\.[a-z-]+/?$~iD','',$value),'/');
+            }
+            if (array_values(array_unique($declaredLicenses))!==[$licenseUrl]) return null;
+        }
+        foreach ($licenses as $link) {
+            $href=$link->getAttribute('href');
+            $suffix=!empty($source['journal_copyright_license_link'])
+                ? '~/(?:deed\.[a-z_-]+|legalcode)/?$~iD'
+                : '~/deed\.[a-z-]+/?$~iD';
+            if (rtrim(preg_replace($suffix,'',$href),'/')!==$licenseUrl) return null;
+        }
+        $authors=[];
+        foreach ($xp->query('//meta[@name="citation_author"]/@content') as $name) {
+            if ($author=trim($name->nodeValue)) $authors[]=$author;
+        }
+        $title=trim($xp->evaluate('string(//meta[@name="citation_title"]/@content)'));
+        if (isset($source['journal_title_filter']) && !preg_match($source['journal_title_filter'],$title)) return null;
+        $date=$xp->evaluate('string(//meta[@name="citation_date"]/@content)');
+        $paragraphs=[];
+        $abstract=$polishFilm
+            ? $xp->query('//div[h3[normalize-space(.)="Abstrakt"]]/p[not(.//q or .//cite)]')
+            : $xp->query('.//*[contains(concat(" ",normalize-space(@class)," ")," abstract ") or contains(concat(" ",normalize-space(@class)," ")," article-abstract ") or contains(concat(" ",normalize-space(@class)," ")," article-details-abstract ") or contains(concat(" ",normalize-space(@class)," ")," nivo-article-abstract ")]//p[not(ancestor::blockquote or ancestor::figure or .//q or .//cite)]',$article);
+        if ($jemie) $abstract=$xp->query('.//*[@id="articleMain"]/section[h2[normalize-space(.)="Abstract"]]/p[not(.//q or .//cite)]',$article);
+        foreach ($abstract as $paragraph) {
+            $paragraphs[]=$xp->evaluate('normalize-space(.)',$paragraph);
+        }
+        $body=trim(implode("\n\n",$paragraphs));
+        if ($source['journal_english_metadata']??false) {
+            $title=trim($xp->evaluate('string(//meta[@name="DC.Title"]/@content)'));
+            $body=trim(strip_tags($xp->evaluate('string(//meta[@name="DC.Description" and @*[name()="xml:lang"]="en"]/@content)')));
+        }
+        if (!$authors || !$title || preg_match('/^(?:\[?retracted\b|retraction\b|withdrawn\b)/iu',$title)
+            || mb_strlen($body)<120 || !preg_match('~^\d{4}/\d{2}/\d{2}$~D',$date)) return null;
+        if (preg_match('/©|all rights reserved|not covered by|used by permission/iu',$body)) return null;
+        $citation=[];
+        if ($source['journal_citation_required']??false) {
+            $doi=$xp->evaluate('string(//meta[@name="citation_doi"]/@content)');
+            $volume=$xp->evaluate('string(//meta[@name="citation_volume"]/@content)');
+            $firstPage=$xp->evaluate('string(//meta[@name="citation_firstpage"]/@content)');
+            $lastPage=$xp->evaluate('string(//meta[@name="citation_lastpage"]/@content)');
+            if (!preg_match('~^10\.\d{4,9}/[a-z0-9.()_-]+$~iD',$doi) || !ctype_digit($volume) || !ctype_digit($firstPage) || !ctype_digit($lastPage)) return null;
+            $citation=['citation'=>$source['journal_title'].' '.$volume.', '.$firstPage.'–'.$lastPage.' · DOI '.$doi];
+        }
+        return $citation+['url'=>$url,'title'=>$title,'body'=>$body,'author'=>implode(', ',$authors),'published_at'=>CarbonImmutable::parse(str_replace('/','-',$date)),
+            'license'=>$source['license'],'license_url'=>$source['license_url']];
+    }
+
+    private function sincArticle(DOMXPath $xp,string $url,array $source): ?array
+    {
+        if (!$xp->query('//strong/a[@href="/Sobre-SINC/Licencia-CC" and normalize-space(.)="Creative Commons 4.0"]')->length) return null;
+        foreach ($xp->query('//script[@type="application/ld+json"]') as $script) {
+            $item=json_decode($script->textContent,true);
+            if (($item['@type']??null)!=='NewsArticle' || ($item['url']??null)!==$url || ($item['author']['name']??null)!=='SINC') continue;
+            $title=$item['headline']??null;
+            $date=$item['datePublished']??null;
+            if (!is_string($title) || !is_string($date) || !is_string($item['articleBody']??null)) return null;
+            $body=trim(strip_tags($item['articleBody']));
+            if (mb_strlen($body)<120 || preg_match('/©|todos los derechos reservados|no se permite su reproducci[oó]n/iu',$body)) return null;
+            try {$published=CarbonImmutable::parse($date);} catch (\Exception) {return null;}
+            return ['url'=>$url,'title'=>$title,'body'=>$body,'author'=>'SINC','published_at'=>$published,
+                'license'=>$source['license'],'license_url'=>$source['license_url']];
+        }
+        return null;
     }
 
     private function govUkArticle(string $url,array $source): ?array
@@ -214,8 +358,11 @@ class PublisherArticles
             'eea'=>'//main[.//h1[contains(@class,"documentFirstHeading")] and .//time[@datetime]]',
             'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
             'gamesphere'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
+            'govuk-staff-blog'=>preg_match('~^/20\d{2}/\d{2}/(?:\d{2}/)?[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
+            'scottish-government'=>preg_match('~^/news/[a-z0-9-]+/$~D',$path)?'//main[@id="main-content" and .//*[@id="sg-meta__publication-type" and normalize-space(.)="News"] and .//a[@class="sg-meta__topic" and @href="/arts-culture-and-sport/"]]':null,
             'game-preservation-society'=>preg_match('~^/en/20\d{2}/\d{2}/\d{2}/case\d+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," category-post-en ") and .//h1 and .//time]':null,
             'creative-commons-open-culture'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//main[.//h1 and .//span[@class="categories"]/a[contains(@href,"/category/open-culture/")]]':null,
+            'library-of-congress'=>preg_match('~^/loc/20\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//main//article[.//h1 and .//time]':null,
             'horizon'=>'//main//article[contains(concat(" ",normalize-space(@class)," ")," hm-article ")]',
             'cbs'=>preg_match('~^/nl-nl/nieuws/\d{4}/\d{1,2}/[^/]+$~D',$path)?'//main//article[.//h1 and .//time]':null,
             'utrecht'=>preg_match('~^/nieuws/nieuwsbericht-gemeente-utrecht/[^/]+/?$~D',$path)?'//article[.//h1 and .//time]':null,
@@ -228,9 +375,20 @@ class PublisherArticles
             'owid'=>preg_match('~^/(?:data-insights/)?[a-z0-9]+(?:-[a-z0-9]+)+$~D',$path)?'//div[contains(concat(" ",normalize-space(@class)," ")," standalone-post-body ")]':null,
         };
         if (!$scope || !($article=$xp->query($scope)->item(0))) return null;
+        if ($type==='govuk-staff-blog' && $xp->evaluate('string((//footer//a[@rel="license"]/@href)[1])')!==$source['license_url']) return null;
+        if ($type==='scottish-government' && $xp->evaluate('string((//footer//a[normalize-space(.)="Open Government Licence v3.0"]/@href)[1])')!==$source['license_url']) return null;
+        if (isset($source['staff_blog_category_url'])) {
+            $categories=[];
+            foreach ($xp->query('.//a[@rel="category tag"]/@href',$article) as $link) $categories[]=$link->nodeValue;
+            if (!in_array($source['staff_blog_category_url'],$categories,true)) return null;
+        }
         $title=trim($xp->evaluate('string((.//h1)[1])',$article));
         if (!$title && in_array($type,['scp','government'],true)) $title=trim($xp->evaluate('string((//h1[contains(concat(" ",normalize-space(@class)," ")," nav-bar__page-title ")])[1])'));
         $date=trim($xp->evaluate('string((.//time[@datetime])[1]/@datetime)',$article));
+        if ($type==='scottish-government') {
+            $publishedDate=$xp->evaluate('string((//script[@data-publicationdate]/@data-publicationdate)[1])');
+            if (preg_match('~^(\d{2})/(\d{2})/(20\d{2})$~D',$publishedDate,$parts)) $date="$parts[3]-$parts[2]-$parts[1]";
+        }
         if (in_array($type,['us-doe','nsw-office-of-sport','creative-commons-open-culture'],true)) $date=$xp->evaluate('string(//meta[@property="article:published_time"]/@content)');
         if ($type==='onderzoek-amsterdam') {
             $props=json_decode($xp->evaluate('string(//script[@id="__NEXT_DATA__"])'),true)['props']['pageProps']??[];
@@ -259,10 +417,12 @@ class PublisherArticles
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}/',$date)) return null;
         $author=match($type){
-            'pbl','eea','us-doe','nsw-office-of-sport'=>$source['name'],
+            'pbl','eea','us-doe','nsw-office-of-sport','scottish-government'=>$source['name'],
             'game-preservation-society'=>trim($xp->evaluate('substring-after(string((.//p/text()[starts-with(normalize-space(.),"Writing:")])[1]),"Writing:")',$article)),
             'creative-commons-open-culture'=>trim($xp->evaluate('string((.//span[@class="byline" and count(a)=1]/a[starts-with(@href,"https://creativecommons.org/person/")])[1])',$article)),
+            'library-of-congress'=>trim($xp->evaluate('string((.//p[starts-with(normalize-space(.),"Posted by:") and count(a)=1]/a[@href="https://blogs.loc.gov/loc/author/btuc/" and normalize-space(.)="Neely Tucker"])[1])',$article)),
             'gamesphere'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," vcard ")])[1])',$article)),
+            'govuk-staff-blog'=>$xp->evaluate('string((.//a[@rel="author"]/@href)[1])',$article)===$source['staff_author_url']?$source['name']:'',
             'horizon'=>trim($xp->evaluate('string((.//*[contains(concat(" ",normalize-space(@class)," ")," article--author_name ")])[1])',$article)),
             'utrecht'=>trim($xp->evaluate('string(//meta[@name="author"]/@content)'))==='Gemeente Utrecht'?'Gemeente Utrecht':'',
             'cbs'=>trim($xp->evaluate('string(//meta[@name="DCTERMS.authority"]/@content)'))==='Centraal Bureau voor de Statistiek'?'CBS':'',
@@ -277,8 +437,11 @@ class PublisherArticles
             'eea'=>'.//p[(ancestor::div[contains(@class,"documentDescription") or contains(@class,"column-blocks-wrapper")]) and not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'us-doe'=>'.//article[@typeof="schema:Article"]//div[contains(@class,"field--name-field-text")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'gamesphere'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite)]',
+            'govuk-staff-blog'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite or .//img or .//iframe)]',
+            'scottish-government'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," ds_layout__content ")]/p[not(.//q or .//cite or .//img or .//iframe)]',
             'game-preservation-society'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[following-sibling::p[strong[normalize-space(.)="Credits"]] and not(.//q or .//cite or .//img or .//iframe)]',
             'creative-commons-open-culture'=>'.//div[@class="content"]/p[not(.//q or .//cite or .//img or .//iframe)]',
+            'library-of-congress'=>'.//div[@class="entry-content"]/p[not(.//q or .//cite or .//img or .//iframe)]',
             'eurostat'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," ecl-u-type-paragraph ") and not(ancestor::article or ancestor::figure)]',
             'owid'=>'.//p[contains(concat(" ",normalize-space(@class)," ")," article-block__text ") and not(ancestor::figure)]',
             'onderzoek-amsterdam'=>'.//p[(contains(concat(" ",normalize-space(@class)," ")," mb-40 ") or contains(concat(" ",normalize-space(@class)," ")," mb-56 ")) and not(ancestor::figure)]',
@@ -286,10 +449,13 @@ class PublisherArticles
         };
         foreach($xp->query($paragraphQuery,$article) as $p){
             if ($type==='game-preservation-society' && preg_match('/©|copyright|rights reserved|courtesy of|the manual (?:begins|says)|catch phrase:/iu',$p->textContent)) continue;
+            if ($type==='scottish-government' && preg_match('/^["“‘]|(?:said|added|commented):\s*$/u',trim(str_replace("\u{00a0}",' ',$p->textContent)))) continue;
             $paragraphs[]=trim(preg_replace('/\s+/u',' ',$p->textContent));
         }
         $body=implode("\n\n",$paragraphs);
-        if (in_array($type,['pbl','eea','us-doe','nsw-office-of-sport'],true) && (
+        if ($type==='govuk-staff-blog' && preg_match('/guest (?:post|author)|written by|first (?:appeared|published)|reprinted|courtesy of|excerpted from|used by permission/iu',$body)) return null;
+        if ($type==='library-of-congress' && preg_match('/guest (?:post|author)|written by|first (?:appeared|published)|reprinted|courtesy of|excerpted from|used by permission/iu',$body)) return null;
+        if (in_array($type,['pbl','eea','us-doe','nsw-office-of-sport','scottish-government'],true) && (
             preg_match('/third.party|third.party content|guest (?:post|author)|auteursrecht van derden|overgenomen van|not covered by|non.commercial|no derivatives/iu',$body)
             || $xp->query('.//*[contains(@class,"byline") or contains(@class,"guest-author")]',$article)->length
         )) return null;

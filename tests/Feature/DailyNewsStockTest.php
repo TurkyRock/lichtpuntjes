@@ -32,22 +32,22 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
-    public function test_ten_publication_slots_publish_exactly_seventy_without_duplicates(): void {
+    public function test_publication_runs_at_any_hour_and_caps_each_category_at_ten_per_day(): void {
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk');
-        for($hour=9;$hour<=18;$hour++){
-            $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime($hour,0));
-            $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));
+        for($i=0;$i<11;$i++){
             $this->artisan('news:publish-stock')->assertSuccessful();
         }
         $this->assertSame(70,DB::table('news_publication_slots')->count());
         $this->assertSame(70,Article::where('status','published')->count());
         $this->assertSame(7,Article::where('status','news_ready')->count());
-        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(19,0));
-        $this->artisan('news:publish-stock')->assertSuccessful();
-        $this->assertSame(70,DB::table('news_publication_slots')->count());
+        $this->assertCount(7,app(DailyNewsStock::class)->closedCategories());
+        app(\App\Services\NewsFeeds\Pool::class)->collect();
+        $this->assertSame(0,app(\App\Services\NewsFeeds\OpenNewswire::class)->collect()['found']);
+        Http::assertNothingSent();
         $this->travel(1)->days();
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<10;$i++)$this->article($category,$i<5?'gamesphere':'govuk');
-        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(9,0));
+        $this->assertSame([],app(DailyNewsStock::class)->closedCategories());
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertSame(77,DB::table('news_publication_slots')->count());
     }

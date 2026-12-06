@@ -11,8 +11,11 @@ class Pool
         catch(\Throwable $e){return false;}
     }
     public function collect():void {
+        $closed=config('news_stock.enabled')?app(\App\Services\DailyNewsStock::class)->closedCategories():[];
+        if (count($closed)===count(\App\Services\NewsCategoryBalance::CATEGORIES)) return;
         foreach(config('news-feeds.sources',[]) as $key=>$source){
             if (!($source['automatic']??false)) continue;
+            if (in_array($source['category']??null,$closed,true)) continue;
             if(!config('news_stock.enabled') && !\App\Support\NewsImportWindow::isOpen())return;
             $last=DB::table('news_feed_checks')->where('source_key',$key)->first();
             if($last?->checked_at && \Carbon\CarbonImmutable::parse($last->checked_at)->gt(now()->subMinutes(55)))continue;
@@ -52,6 +55,7 @@ class Pool
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
                     $category=$this->categoryForSource($key,$entry['title'],$entry['body']);
+                    if (in_array($category,$closed,true)) continue;
                     if ($key==='frontiers-computer-science' && $category!=='games') continue;
                     $check['new_entries']+=DB::table('news_feed_entries')->insertOrIgnore($entry+[
                         'source_key'=>$key,'url_hash'=>hash('sha256',$entry['url']),'category'=>$category,
@@ -69,12 +73,14 @@ class Pool
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
     public function categoryForSource(string $source,string $title,string $body):string {
+        $category=config('news-feeds.sources.'.$source.'.category');
+        if ($category) return $category;
         if(in_array($source,['gamesphere','game-preservation-society'],true))return 'games';
         if(in_array($source,['nsw-office-of-sport','uk-sport','sport-england'],true))return 'sport';
         if($source==='creative-commons-open-culture')return 'media';
         return $this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
-            'raad-voor-cultuur','arts-council-england','historic-england'=>'media',
+            'raad-voor-cultuur','arts-council-england','historic-england','library-of-congress','scottish-government'=>'media',
             'natural-england'=>'nature',
             default=>'science',
         };

@@ -55,6 +55,7 @@ class FeedReader
             $content=(string)$item->children('http://purl.org/rss/1.0/modules/content/')->encoded;
             $body=$this->text($content ?: (string)$item->description);
             $title=$this->text((string)$item->title);
+            if (isset($source['journal_title_filter']) && !preg_match($source['journal_title_filter'],$title)) continue;
             $rights=(string)$item->children('http://purl.org/dc/elements/1.1/')->rights;
             // Do not import exceptions, sponsored text, non-derivative licences or externally copyrighted stories.
             if(preg_match('/all rights reserved|rights reserved|no derivatives|no.derivatives|CC.BY.(?:NC|ND)|sponsored|gesponsord|advertorial/iu',$rights.' '.$body))continue;
@@ -63,7 +64,16 @@ class FeedReader
             if(mb_strlen($title)<5)continue;
             $published=trim((string)($item->pubDate ?? $item->pubdate));
             if ($published==='') continue;
-            try{$date=\Carbon\CarbonImmutable::parse($published);}catch(\Throwable $e){continue;}
+            try{
+                if (($source['feed_date_locale']??null)==='es') {
+                    $published=preg_replace('/^[^,]+,\s*/u','',$published);
+                    $published=strtr($published,[
+                        'ene.'=>'Jan','feb.'=>'Feb','mar.'=>'Mar','abr.'=>'Apr','may.'=>'May','jun.'=>'Jun',
+                        'jul.'=>'Jul','ago.'=>'Aug','sep.'=>'Sep','oct.'=>'Oct','nov.'=>'Nov','dic.'=>'Dec',
+                    ]);
+                }
+                $date=\Carbon\CarbonImmutable::parse($published);
+            }catch(\Throwable $e){continue;}
             if($date->isFuture()||$date->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30)))continue;
             $entries[]=['url'=>$url,'title'=>mb_substr($title,0,1000),'body'=>mb_substr($body,0,12000),'author'=>$author?:null,'published_at'=>$date];
         }

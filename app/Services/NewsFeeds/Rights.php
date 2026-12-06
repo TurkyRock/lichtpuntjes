@@ -17,7 +17,7 @@ class Rights
                 'license'=>$entry['license'],'license_url'=>$entry['license_url'],
                 'credit'=>$key==='eurostat'
                     ? 'First published in English by Eurostat on the European Union’s official website Europa · © European Union, '.$entry['published_at']->year.'. Dutch translation and summary by Jouw Lichtpuntjes, © '.now()->year.'. Jouw Lichtpuntjes is solely responsible for this adaptation. In case of discrepancy, the original text prevails.'
-                    : ($source['credit']??$source['name']).' · '.$entry['published_at']->toDateString(),
+                    : ($source['credit']??$source['name']).' · '.$entry['published_at']->toDateString().(isset($entry['citation'])?' · '.$entry['citation']:''),
                 'no_endorsement'=>$source['no_endorsement']??false,
                 'regions'=>$source['regions']??[],'places'=>$source['places']??[],
                 'reviewed'=>$source['reviewed'],'verified_item'=>true,

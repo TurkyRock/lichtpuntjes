@@ -23,7 +23,7 @@ class PrepareNewsReserve extends Command
         if ($category !== null && !in_array($category, NewsCategoryBalance::CATEGORIES, true)) return self::INVALID;
         $daily=(bool)config('news_stock.enabled');
         $dailyStock=app(\App\Services\DailyNewsStock::class);
-        $target = $daily?10:(int) config('news_hourly.reserve_per_category', 2);
+        $target = $daily?(int)config('news_stock.per_category',10):(int)config('news_hourly.reserve_per_category',2);
         if ($this->option('status')) {
             $stock = $this->stock($photos,$rights);
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
@@ -44,7 +44,7 @@ class PrepareNewsReserve extends Command
 
         try {
             $stock = $this->stock($photos,$rights);
-            // Stop starting work before the next hourly publication slot.
+            // Leave time for the next scheduled run.
             $deadline = microtime(true) + 40;
             $availability = app(AiAvailability::class);
             $textAvailable = $availability->newsTextRetryAt() === null;

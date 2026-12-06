@@ -4,6 +4,6 @@ return [
     'per_category'=>10,
     'source_days'=>60,
     'background_source_days'=>365,
-    'publication_hours'=>range(9,18),
+    'publication_hours'=>range(0,23),
     'timezone'=>'Europe/Amsterdam',
 ];

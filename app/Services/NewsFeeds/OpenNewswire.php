@@ -15,7 +15,9 @@ final class OpenNewswire
     public function collect(): array
     {
         $counts = ['found'=>0,'queued'=>0,'errors'=>0,'last_http_error'=>null,'unverified_hosts'=>[]];
-        foreach (self::SEARCHES as $term) {
+        $closed=app(\App\Services\DailyNewsStock::class)->closedCategories();
+        foreach (self::SEARCHES as $category=>$term) {
+            if (in_array($category,$closed,true)) continue;
             try {
                 $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(7)
                     ->get(self::ENDPOINT,['search'=>$term,'languages'=>'en,nl','page'=>1,'pageSize'=>25]);
@@ -41,10 +43,12 @@ final class OpenNewswire
                 if (DB::table('news_feed_entries')->where('url_hash',$hash)->exists()) continue;
                 try {$original=app(Rights::class)->original($url);} catch (\Exception) {continue;}
                 if (!$original || $original['published_at']->isFuture() || $original['published_at']->lt(CarbonImmutable::now()->subDays((int)config('news_stock.background_source_days',365)))) continue;
+                $articleCategory=app(Pool::class)->categoryForSource($key,$original['title'],$original['body']);
+                if (in_array($articleCategory,$closed,true)) continue;
                 $counts['queued']+=DB::table('news_feed_entries')->insertOrIgnore([
                     'source_key'=>$key,'url_hash'=>$hash,'url'=>$url,'title'=>mb_substr($original['title'],0,1000),
                     'body'=>mb_substr($original['body'],0,12000),'author'=>mb_substr($original['author'],0,250),
-                    'category'=>app(Pool::class)->categoryForSource($key,$original['title'],$original['body']),
+                    'category'=>$articleCategory,
                     'regions'=>json_encode($original['attribution']['regions']??[]),'places'=>json_encode($original['attribution']['places']??[]),
                     'published_at'=>$original['published_at'],'created_at'=>now(),'updated_at'=>now(),
                 ]);

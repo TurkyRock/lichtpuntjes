@@ -18,8 +18,10 @@ class PrepareEvergreenStock extends Command
     {
         $verify = $this->option('verify');
         if (!$verify && (!config('news_stock.enabled') || !app(StorageUsage::class)->importsAllowed())) return self::SUCCESS;
+        $closed = $verify ? [] : app(\App\Services\DailyNewsStock::class)->closedCategories();
         foreach (config('news_evergreen', []) as $category => $urls) {
             if (!in_array($category, NewsCategoryBalance::CATEGORIES, true)) continue;
+            if (in_array($category, $closed, true)) continue;
             foreach ($urls as $url) {
                 $fingerprint = hash('sha256', $url);
                 if (!$verify && (Article::where('fingerprint',$fingerprint)->exists() || Cache::has('evergreen-retry:'.$fingerprint))) continue;

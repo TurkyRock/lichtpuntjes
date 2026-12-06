@@ -28,6 +28,13 @@ final class DailyNewsStock
     }
     public function remaining(string $category): int {return max(0,(int)config('news_stock.per_category',10)-$this->published($category));}
 
+    public function closedCategories(): array
+    {
+        return DB::table('news_publication_slots')->where('publication_date',$this->day())
+            ->groupBy('category')->havingRaw('COUNT(*) >= ?',[(int)config('news_stock.per_category',10)])
+            ->pluck('category')->all();
+    }
+
     public function sourceCounts($articles): array
     {
         return $articles->countBy(fn(Article $article)=>$article->source_attribution['source_key']??$article->source_name)->all();
@@ -68,15 +75,16 @@ final class DailyNewsStock
     }
     public function snapshot(): array {
         $ready=$this->ready()->groupBy('category');$categories=[];
+        $target=(int)config('news_stock.per_category',10);
         foreach(NewsCategoryBalance::CATEGORIES as $category){
             $published=$this->published($category);$count=$ready->get($category)?->count()??0;
             $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
-            $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>10,
+            $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>$target,
                 'background_ready'=>($ready->get($category,collect()))->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
                 'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
-                'needed'=>max(0,10-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
+                'needed'=>max(0,$target-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
         }
-        return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),
-            'target'=>70,'categories'=>$categories];
+        return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'when_ready',
+            'target'=>$target*count(NewsCategoryBalance::CATEGORIES),'categories'=>$categories];
     }
 }
