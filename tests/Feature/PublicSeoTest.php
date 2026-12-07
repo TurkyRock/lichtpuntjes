@@ -38,6 +38,18 @@ class PublicSeoTest extends TestCase {
    'headings'=>['De onderzoekers verrichten verschillende metingen','Meetmethoden','De resultaten']];
   $this->assertSame([2=>'De resultaten'],StorySeo::summaryHeadings($article,'nl'));
  }
+ public function test_long_news_summary_needs_a_renderable_subheading_after_the_opening():void {
+  $article=new Article(['origin'=>'news']);
+  $body=array_fill(0,2,str_repeat('De onderzoekers verrichten verschillende metingen. ',11));
+  $text=['nl'=>['title'=>'Een ontwikkeling','body'=>$body,'headings'=>['De proefopstelling','']]];
+  $quality=new \App\Services\NewsEditorialQuality();
+  $issue='nl: geef een latere alinea een kort, inhoudelijk tussenkopje';
+  $this->assertContains($issue,$quality->issues($text,$article));
+  $text['nl']['headings']=['','De proefopstelling'];
+  $this->assertNotContains($issue,$quality->issues($text,$article));
+  $article->nl=$text['nl'];
+  $this->assertSame([1=>'De proefopstelling'],StorySeo::summaryHeadings($article,'nl'));
+ }
  public function test_highlights_are_excluded_from_the_homepage_and_feed_pagination():void {
   $author=User::factory()->create();
   $featured=$this->article(['origin'=>'community','author_id'=>$author->id]);

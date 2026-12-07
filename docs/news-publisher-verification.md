@@ -165,6 +165,10 @@ De telling begint bij commit `153df2b`. Een uitgever telt mee zodra de bron is a
 
 | Al-Kindi Center for Research and Development | Cultuur & media | [CC BY 4.0 op de originele artikelpagina](https://al-kindipublisher.com/index.php/smjc/article/view/13384#copyright) | Zes kandidaten uit de officiële RSS-feed toegevoegd aan een tijdelijke wachtrij. De artikelcontrole accepteerde er drie, waaronder [onderzoek naar sociale media bij traditionele wevers in Bolgatanga](https://al-kindipublisher.com/index.php/smjc/article/view/13384). |
 
+| Journal of Sports Science Academy | Sport | [CC BY 4.0 met bronvermelding van het tijdschrift](https://jossajournal.com/index.php/pub/article/view/37) | Vijf artikelen uit de officiële RSS-feed opgenomen in een tijdelijke wachtrij. Drie doorstonden de artikelcontrole met verplichte tijdschriftcitatie, waaronder [onderzoek naar kleine partijvormen in voetbaltraining](https://jossajournal.com/index.php/pub/article/view/37). |
+
+| Journal of Education Culture and Society | Games | [CC BY 4.0 met tijdschriftcitatie](https://jecs.pl/index.php/jecs/article/view/1921) | Het officiële nummerarchief is gefilterd op videogames. [Onderzoek naar hoe leraren culturele videogames herkennen](https://jecs.pl/index.php/jecs/article/view/1921) kwam in een tijdelijke wachtrij en doorstond de artikelcontrole. |
+
 ## Onderzocht
 
 - De automatische proef met [REMUNOM](https://remunom.ojsbr.com/multidisciplinar/en/article/view/7613) leverde via het geteste nummerarchief geen toegelaten kandidaten op.

@@ -53,6 +53,10 @@ POLICY;
         foreach(['nl','en'] as $language){
             $text=$result[$language]??[];
             $body=$text['body']??[];
+            if ($article?->origin==='news' && \App\Support\StorySeo::summaryWordCount($body)>=100
+                && !array_filter(array_keys(\App\Support\StorySeo::displayableSummaryHeadings($text)))) {
+                $issues[]="$language: geef een latere alinea een kort, inhoudelijk tussenkopje";
+            }
             $all=implode(' ',array_merge([$text['title']??'',$text['teaser']??''],$body));
             $causalHeadline=$language==='nl'
                 ? '/\b(?:verbetert|verbeteren|verhoogt|verlaagt|vermindert|bevordert|leidt tot|zorgt voor|veroorzaakt)\b/iu'

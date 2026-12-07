@@ -20,23 +20,32 @@ class StorySeo
  ];
  public static function summaryHeadings(Article $article, string $locale): array
  {
-  $text=$article->{$locale};
+  $text=$article->{$locale}??[];
+  $body=$text['body']??[];
+  if (is_array($body) && count($body)===3 && str_ends_with((string)$article->source_url,'/healing-wounds-and-reducing-waste-creating-bandages-future')) {
+   $text['headings']=$locale==='en'
+    ? ['Dressings designed to break down','From brewing waste to flexible mesh','Testing safety and performance']
+    : ['Verband dat kan afbreken','Van bierresten tot flexibele netjes','Veiligheid en werking testen'];
+  }
+  return self::displayableSummaryHeadings($text);
+ }
+ public static function summaryWordCount(array $body): int
+ {
+  return preg_match_all('/[\p{L}\p{N}]+/u',implode(' ',array_filter($body,'is_string')),$words) ?: 0;
+ }
+ public static function displayableSummaryHeadings(array $text): array
+ {
   $body=$text['body']??[];
   if (!is_array($body)) return [];
-  preg_match_all('/[\p{L}\p{N}]+/u',implode(' ',array_filter($body,'is_string')),$words);
+  $wordCount=self::summaryWordCount($body);
   $budget=match(true) {
-   count($words[0])>=240=>3,
-   count($words[0])>=170=>2,
-   count($words[0])>=100=>1,
+   $wordCount>=240=>3,
+   $wordCount>=170=>2,
+   $wordCount>=100=>1,
    default=>0,
   };
   if (!$budget) return [];
   $headings=$text['headings']??[];
-  if (count($body)===3 && str_ends_with((string)$article->source_url,'/healing-wounds-and-reducing-waste-creating-bandages-future')) {
-   $headings=$locale==='en'
-    ? ['Dressings designed to break down','From brewing waste to flexible mesh','Testing safety and performance']
-    : ['Verband dat kan afbreken','Van bierresten tot flexibele netjes','Veiligheid en werking testen'];
-  }
   $result=[];
   foreach (array_values($body) as $index=>$paragraph) {
    if (!is_string($paragraph) || trim($paragraph)==='') continue;

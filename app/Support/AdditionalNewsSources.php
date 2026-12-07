@@ -1026,4 +1026,25 @@ $sources['al-kindi-media']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
     'author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+$sources['sports-science-academy']=[
+    'automatic'=>true,'name'=>'Journal of Sports Science Academy','hosts'=>['jossajournal.com'],
+    'paths'=>['/index.php/pub/article/view/'],'feed'=>'https://jossajournal.com/index.php/pub/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Sports Science Academy',
+    'journal_citation_required'=>true,
+    'category'=>'sport','policy'=>'https://jossajournal.com/index.php/pub/article/view/37',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['education-culture-society-games']=[
+    'automatic'=>true,'name'=>'Journal of Education Culture and Society','hosts'=>['jecs.pl'],
+    'paths'=>['/index.php/jecs/article/view/'],'landing'=>'https://jecs.pl/index.php/jecs/issue/archive',
+    'journal_issue_prefix'=>'/index.php/jecs/issue/view/',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Education Culture and Society',
+    'journal_title_filter'=>'~\b(?:video[ -]?games?|video[ -]?gaming|videogames?)\b~iu','journal_citation_required'=>true,
+    'category'=>'games','policy'=>'https://jecs.pl/index.php/jecs/article/view/1921',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
 return $sources;
