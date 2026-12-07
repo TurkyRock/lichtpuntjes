@@ -165,9 +165,17 @@ De telling begint bij commit `153df2b`. Een uitgever telt mee zodra de bron is a
 
 | Al-Kindi Center for Research and Development | Cultuur & media | [CC BY 4.0 op de originele artikelpagina](https://al-kindipublisher.com/index.php/smjc/article/view/13384#copyright) | Zes kandidaten uit de officiële RSS-feed toegevoegd aan een tijdelijke wachtrij. De artikelcontrole accepteerde er drie, waaronder [onderzoek naar sociale media bij traditionele wevers in Bolgatanga](https://al-kindipublisher.com/index.php/smjc/article/view/13384). |
 
-| Journal of Sports Science Academy | Sport | [CC BY 4.0 met bronvermelding van het tijdschrift](https://jossajournal.com/index.php/pub/article/view/37) | Vijf artikelen uit de officiële RSS-feed opgenomen in een tijdelijke wachtrij. Drie doorstonden de artikelcontrole met verplichte tijdschriftcitatie, waaronder [onderzoek naar kleine partijvormen in voetbaltraining](https://jossajournal.com/index.php/pub/article/view/37). |
+| University of Milan | Cultuur & media | [CC BY 4.0 op de originele pagina van Cinéma & Cie.](https://riviste.unimi.it/index.php/cinemaetcie/article/view/30769) | Vijf kandidaten uit het officiële nummerarchief kwamen in een tijdelijke wachtrij. De twee geteste artikelen doorstonden de artikelcontrole, waaronder [een artikel over documentaire-ethiek en toegankelijkheid](https://riviste.unimi.it/index.php/cinemaetcie/article/view/30769). |
 
-| Journal of Education Culture and Society | Games | [CC BY 4.0 met tijdschriftcitatie](https://jecs.pl/index.php/jecs/article/view/1921) | Het officiële nummerarchief is gefilterd op videogames. [Onderzoek naar hoe leraren culturele videogames herkennen](https://jecs.pl/index.php/jecs/article/view/1921) kwam in een tijdelijke wachtrij en doorstond de artikelcontrole. |
+| Transilvania University of Brașov | Cultuur & media | [CC BY 4.0 op de originele pagina](https://webbut.unitbv.ro/index.php/Series_VII/article/view/11771) | [Onderzoek naar transparantie bij het gebruik van generatieve AI in documentaires](https://webbut.unitbv.ro/index.php/Series_VII/article/view/11771) kwam via de gefilterde RSS-feed in een tijdelijke wachtrij en doorstond de artikelcontrole. |
+
+| University of Bologna | Cultuur & media | [CC BY 4.0 op de originele pagina van Cinergie](https://cinergie.unibo.it/article/view/23353) | 23 kandidaten uit de officiële RSS-feed opgenomen in een tijdelijke wachtrij. De artikelcontrole accepteerde onder meer [een onderzoek naar Franse documentaires waarin arbeiders zelf filmen](https://cinergie.unibo.it/article/view/23353). |
+
+| The Journal of Medicine, Humanity and Media | Cultuur & media | [CC BY 4.0 op de originele pagina](https://mhmjournal.net/mhm/article/view/301) | [Onderzoek naar de korte films van het WHO-filmfestival](https://mhmjournal.net/mhm/article/view/301) kwam via de filmfilter van de officiële RSS-feed in een tijdelijke wachtrij en doorstond de artikelcontrole. |
+
+| Holistence Publications | Cultuur & media | [CC BY 4.0 op de originele pagina van Journal of Arts](https://journals.gen.tr/index.php/arts/article/view/3096) | Vijf kandidaten uit het officiële nummerarchief opgenomen in een tijdelijke wachtrij. Drie doorstonden de artikelcontrole, waaronder [onderzoek naar decorontwerp in Nollywood](https://journals.gen.tr/index.php/arts/article/view/3096). |
+
+| Universidade Federal de Goiás | Cultuur & media | [CC BY 4.0 op de originele pagina van Hawò](https://revistas.ufg.br/hawo/article/view/86803) | Vijf museumartikelen uit het officiële nummerarchief kwamen in een tijdelijke wachtrij. Het importproces en de hercontrole accepteerden [onderzoek naar het behoud en de documentatie van de kunstcollectie van een universiteitsmuseum](https://revistas.ufg.br/hawo/article/view/86803). |
 
 ## Onderzocht
 
