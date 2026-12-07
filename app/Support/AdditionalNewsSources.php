@@ -1017,4 +1017,13 @@ $sources['nsw-office-of-sport']=[
     'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-04','author_required'=>true,'no_endorsement'=>true,
 ];
+$sources['al-kindi-media']=[
+    'automatic'=>true,'name'=>'Al-Kindi Center for Research and Development','hosts'=>['al-kindipublisher.com'],
+    'paths'=>['/index.php/smjc/article/view/'],'feed'=>'https://al-kindipublisher.com/index.php/smjc/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Studies in Media, Journalism and Communications',
+    'category'=>'media','policy'=>'https://al-kindipublisher.com/index.php/smjc/article/view/13384',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
 return $sources;

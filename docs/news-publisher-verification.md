@@ -163,6 +163,8 @@ De telling begint bij commit `153df2b`. Een uitgever telt mee zodra de bron is a
 
 | Universitas Negeri Makassar | Sport | [CC BY 4.0](https://competitor.ojsunm.ac.id/index.php/competitor/article/view/490), bevestigd op de originele pagina | Vijf kandidaten via het officiële nummerarchief van COMPETITOR, met voorrang voor het geverifieerde nummer, waaronder [onderzoek naar fitheidsmetingen in het bewegingsonderwijs](https://competitor.ojsunm.ac.id/index.php/competitor/article/view/490) |
 
+| Al-Kindi Center for Research and Development | Cultuur & media | [CC BY 4.0 op de originele artikelpagina](https://al-kindipublisher.com/index.php/smjc/article/view/13384#copyright) | Zes kandidaten uit de officiële RSS-feed toegevoegd aan een tijdelijke wachtrij. De artikelcontrole accepteerde er drie, waaronder [onderzoek naar sociale media bij traditionele wevers in Bolgatanga](https://al-kindipublisher.com/index.php/smjc/article/view/13384). |
+
 ## Onderzocht
 
 - De automatische proef met [REMUNOM](https://remunom.ojsbr.com/multidisciplinar/en/article/view/7613) leverde via het geteste nummerarchief geen toegelaten kandidaten op.

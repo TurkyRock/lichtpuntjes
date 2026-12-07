@@ -14,7 +14,6 @@
 <a @class(['site-text', 'has-unread-replies' => $unreadReplies]) data-reply-activity href="/profiel?section=comments&amp;lang={{ $en ? 'en' : 'nl' }}" @if($unreadReplies) aria-label="{{ $en ? 'My comments, unread replies' : 'Mijn reacties, ongelezen reacties' }}" @endif @if(request()->is('profiel') && request()->query('section')==='comments') aria-current="page" @endif>
 @include('shared.account-menu-icon', ['icon'=>'replies'])
 <span>{{ $en ? 'My comments' : 'Mijn reacties' }}</span>@if($unreadReplies)<span class="reply-notification-dot" aria-hidden="true"></span>@endif</a>
-<a class="site-text" href="/mijn-interesses?lang={{ $en?'en':'nl' }}" @if(request()->is('mijn-interesses')) aria-current="page" @endif>{{ $en?'News preferences':'Nieuwsvoorkeuren' }}</a>
 <form method="post" action="/uitloggen" class="site-logout">
 @csrf
 <button type="submit" class="site-text" ><svg class="site-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v18h6M10 12h11m-4-4 4 4-4 4"/></svg><span data-nav-nl="Uitloggen" data-nav-en="Log out">{{ $en ? 'Log out' : 'Uitloggen' }}</span></button></form>
