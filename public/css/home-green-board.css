@@ -17,6 +17,7 @@
 .home-unified .daily-highlights .highlight-art::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--lp-cream) var(--lp-grain);mask:var(--lp-paper-mask) center/100% 100% no-repeat;-webkit-mask:var(--lp-paper-mask) center/100% 100% no-repeat}
 .home-unified .daily-highlights .highlight-card .highlight-art>a{position:absolute;display:block;inset:7px;width:auto;height:auto;min-height:0;max-height:none;aspect-ratio:auto;overflow:hidden;background:#ecebdc;mask:var(--lp-paper-mask) center/100% 100% no-repeat;-webkit-mask:var(--lp-paper-mask) center/100% 100% no-repeat}
 .home-unified .daily-highlights .highlight-card .highlight-art img{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;object-fit:cover;object-position:50% 40%}
+.home-unified .daily-highlights .highlight-card.highlight-kind-discover .highlight-art img{object-fit:contain;object-position:center}
 .home-unified .daily-highlights .highlight-card .highlight-copy{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;max-width:100%;padding:6px 18px 6px 12px;overflow-wrap:anywhere}
 .home-unified .daily-highlights .highlight-main .highlight-copy{padding:9px 18px 12px}
 .home-unified .daily-highlights .highlight-copy :is(h2,.highlight-teaser,.card-metadata){min-width:0;max-width:100%}

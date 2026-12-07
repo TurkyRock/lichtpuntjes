@@ -35,3 +35,14 @@
 
 @media(max-width:600px){.lightpoint-notice{left:12px;right:12px;bottom:12px;width:auto;max-width:410px;margin-left:auto;margin-right:auto}.lightpoint-notice-copy>strong{font-size:21px}.lightpoint-glow{width:36px;height:36px}.lightpoint-glow svg{width:36px;height:36px}}
 .site-header .has-unread-replies .reply-notification-dot { display:inline-block; flex:none; width:.55rem; height:.55rem; margin-inline-start:.35rem; border-radius:50%; background:#936b17; }
+.site-header #siteMenuToggle.has-unread-replies { position: relative; }
+.site-header #siteMenuToggle.has-unread-replies::after {
+ content: ''; position: absolute; inset: auto auto 0 0; width: 27%; height: 3px;
+ background: linear-gradient(90deg, transparent, #d3a638, #fff1ad, transparent);
+ animation: lightpoint-nav-trail 2.8s ease-in-out infinite; pointer-events: none;
+}
+.site-header #siteMenuToggle .reply-notification-dot { position: absolute; top: 3px; right: 3px; }
+.site-header #siteMenuToggle.has-unread-replies .lightpoint-attention-count { right: 14px; }
+@media (prefers-reduced-motion: reduce) {
+ .site-header #siteMenuToggle.has-unread-replies::after { animation: none; }
+}

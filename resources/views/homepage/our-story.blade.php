@@ -3,13 +3,15 @@
 <div class="story-book-title"><div><div class="eyebrow" data-i="missiontag">{{ $locale === 'en' ? 'Why Jouw Lichtpuntjes?' : 'Waarom Jouw Lichtpuntjes?' }}</div><h2 id="ourStoryTitle" data-i="missiontitle">@if($locale === 'en')A different perspective.<br>The same world.@elseEen andere blik.<br>Dezelfde wereld.@endif</h2></div><span class="story-paper story-paper-tag">{{ $locale === 'en' ? 'Good news worth keeping' : 'Goed nieuws om te bewaren' }}</span></div>
 <div class="story-book-grid">
 <article class="story-paper story-intro"><span class="story-tape" aria-hidden="true"></span>
+<div class="story-intro-copy">
 @if($locale === 'en')
 <h3>For the little joys.</h3><p>I’m Erik, the creator of Lichtpuntjes. I’m building a place where you can take a break with something positive. Thank you for being here!</p><p>There’s already so much bad news to read. That’s why I’m doing things differently here: no negativity, just good news, lovely moments and stories that make you smile.</p><p>I collect positive news stories from all over the world and make room for your own bright spots. A special encounter, a kind gesture or simply something small that makes your day better. Because happiness is often found in the little things!</p>
 @else
 <h3>Voor de kleine gelukjes.</h3><p>Ik ben Erik, de maker van Lichtpuntjes. Ik bouw aan een plek waar je even kunt opladen met iets positiefs. Fijn dat je er bent!</p><p>Er valt al zoveel ellende te lezen. Daarom doe ik het hier eens anders: geen negativiteit, maar goed nieuws, mooie momenten en verhalen die je laten glimlachen.</p><p>Ik verzamel positieve nieuwsverhalen van over de hele wereld én geef ruimte aan jouw eigen lichtpuntjes. Een bijzondere ontmoeting, een lief gebaar of gewoon iets kleins dat je dag mooier maakt. Want geluk zit vaak in de kleine dingen!</p>
 @endif
+</div>
+@include('shared.family-photo', ['en' => $locale === 'en'])
 </article>
-@include('shared.family-photo', ['en'=>$locale==='en'])
 <div class="story-paper story-quote"><span class="story-tape" aria-hidden="true"></span>
 @if($locale === 'en')
 <div class="story-quote-label">A little more today</div><div class="story-letter-word" role="img" aria-label="smile"><span aria-hidden="true">s</span><span aria-hidden="true">m</span><span aria-hidden="true">i</span><span aria-hidden="true">l</span><span aria-hidden="true">e</span></div><div class="story-handwritten">A small act of kindness can be a big bright spot.</div>

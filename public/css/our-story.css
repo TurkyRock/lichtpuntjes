@@ -36,4 +36,34 @@
 .about-family-photo { width: min(100%, 270px); margin: 20px auto; padding: 8px; background: #fffdf5; border-radius: 6px; box-shadow: 0 2px 6px #243d342b; }
 .about-family-photo img { display: block; width: 100%; height: auto; }
 .about-family-photo figcaption { padding: 8px 4px 3px; text-align: center; }
-.story-book-grid > .about-family-photo { grid-column: 1 / -1; }
+#about .story-intro .about-family-photo {
+  position: relative;
+  width: min(100%, 140px);
+  margin: 22px auto 0;
+  font-size: .75rem;
+  line-height: 1.35;
+  transform: rotate(4deg);
+}
+#about .story-intro .about-family-photo::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 28%;
+  width: 44%;
+  height: 17px;
+  background: #e6c98ecc;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+@media (min-width: 1000px) {
+  #about .story-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(105px, 12vw, 140px);
+    align-items: center;
+    gap: 12px;
+  }
+  #about .story-intro .about-family-photo {
+    margin: 0;
+    transform: translateX(28px) rotate(4deg);
+  }
+}

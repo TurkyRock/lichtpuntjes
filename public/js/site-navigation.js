@@ -23,15 +23,24 @@
     window.addEventListener('resize', alignToContent);
 
     const compact = window.matchMedia(document.body?.classList?.contains('home-unified')?'(max-width:1023px)':'(max-width:767px)');
+    const account = links.querySelector('.site-account');
+    const arrangeMenu = () => {
+        navigation.classList.toggle('has-compact-list', compact.matches);
+        if (account) account.open = compact.matches;
+    };
     const setExpanded = expanded => {
         toggle.setAttribute('aria-expanded', String(expanded));
         navigation.classList.toggle('is-open', expanded);
     };
     navigation.classList.add('nav-enhanced');
     toggle.hidden = false;
+    arrangeMenu();
     setExpanded(!compact.matches);
     toggle.addEventListener('click', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
-    compact.addEventListener('change', () => setExpanded(!compact.matches));
+    compact.addEventListener('change', () => {
+        arrangeMenu();
+        setExpanded(!compact.matches);
+    });
     navigation.addEventListener('keydown', event => {
         if (event.key === 'Escape' && compact.matches && toggle.getAttribute('aria-expanded') === 'true') {
             setExpanded(false);
