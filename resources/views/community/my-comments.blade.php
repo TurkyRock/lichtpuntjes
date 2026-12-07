@@ -33,15 +33,6 @@
     @foreach($root->threadReplies as $comment)@include('community.comment-thread-entry',['comment'=>$comment])@endforeach
    </div>@endif
   </div>
-  @if($available && $rootVisible && $canParticipate)
-  <form class="conversation-compose" method="post" action="/comments/{{ $root->id }}/reply?lang={{ $en?'en':'nl' }}">
-   @csrf
-   <label class="conversation-compose-label" for="reply-{{ $root->id }}">{{ $en?'Your friendly reply':'Jouw vriendelijke antwoord' }}</label>
-   <textarea id="reply-{{ $root->id }}" name="body" rows="2" minlength="3" maxlength="1000" required placeholder="{{ $en?'Write a kind reply…':'Schrijf een vriendelijk antwoord…' }}">{{ old('reply_root')==$root->id?old('body'):'' }}</textarea><input type="hidden" name="reply_root" value="{{ $root->id }}">
-   <div class="conversation-consent">@include('community.comment-consent')</div>
-   <button>{{ $en?'Reply':'Antwoorden' }}</button>
-  </form>
-  @endif
   </section>
   @endforeach
  </article>

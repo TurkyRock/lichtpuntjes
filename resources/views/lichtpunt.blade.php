@@ -36,7 +36,7 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 @endif
 <template id="replyMailPrompt">@include('shared.site-mail-prompt',['mailKind'=>'replies','ajaxMailPrompt'=>true])</template>
 @if(!isset($seoArticle))@include('homepage.daily-return-cards')@endif
-<section id="stories">@include('homepage.category-line')@if($category==='all' && auth()->guest())@include('homepage.interests-strip')@elseif($category!=='all')@include('seo.category-intro')@endif<p id="actionNotice" class="action-notice" role="status" aria-live="polite"></p><div class="grid" id="grid">@include('seo.cards')</div><p class="count" id="count" aria-live="polite"></p><nav class="pagination" id="pagination" aria-label="{{ $locale==='en'?'News pages':'Nieuwspagina’s' }}" @if($feed['pagination']['last_page']<=1) hidden @endif>@if($feed['pagination']['current_page']>1)<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']-1) }}">{{ $locale==='en'?'Previous':'Vorige' }}</a>@endif @if($feed['pagination']['current_page']<$feed['pagination']['last_page'])<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']+1) }}">{{ $locale==='en'?'Next':'Volgende' }}</a>@endif</nav><div id="afterFeedFeatures"></div></section>
+<section id="stories">@include('homepage.category-line')@if($category!=='all')@include('seo.category-intro')@endif<p id="actionNotice" class="action-notice" role="status" aria-live="polite"></p><div class="grid" id="grid" tabindex="-1">@include('seo.cards')</div><p class="count" id="count" aria-live="polite"></p><nav class="pagination" id="pagination" aria-label="{{ $locale==='en'?'News pages':'Nieuwspagina’s' }}" @if($feed['pagination']['last_page']<=1) hidden @endif>@if($feed['pagination']['current_page']>1)<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']-1) }}#grid">{{ $locale==='en'?'Previous':'Vorige' }}</a>@endif @if($feed['pagination']['current_page']<$feed['pagination']['last_page'])<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']+1) }}#grid">{{ $locale==='en'?'Next':'Volgende' }}</a>@endif</nav><div id="afterFeedFeatures"></div></section>
 @include('shared.support-note')@include('homepage.our-story')@if(!isset($seoArticle))<div class="mobile-home-ending"><div class="mobile-bottom-cutout" aria-hidden="true"></div><nav class="mobile-bottom-links" aria-label="{{ $locale==='en'?'Website information':'Website-informatie' }}"><span>© Jouw Lichtpuntjes</span><button type="button" class="mobile-about-toggle" aria-controls="about" aria-expanded="false">{{ $locale==='en'?'About us':'Over ons' }}</button><a href="/contact?lang={{ $locale }}">Contact</a><a href="/privacy?lang={{ $locale }}">Privacy</a><button type="button" data-cookie-settings>{{ $locale==='en'?'Cookies':'Cookies' }}</button><a href="/steun?lang={{ $locale }}">{{ $locale==='en'?'Support us':'Steun ons' }}</a><a href="/archief?lang={{ $locale }}">{{ $locale==='en'?'Archive':'Archief' }}</a></nav></div></div>@endif
 </main><template id="momentHomeTemplate">@include('homepage.moments')</template><template id="homepagePromptsTemplate">@include('homepage.prompts')</template>
 @include('shared.footer')
@@ -231,7 +231,7 @@ function renderPagination(){
     if(nav.hidden){nav.innerHTML='';return}
     const page=pagination.current_page,last=pagination.last_page;
     const numbers=[...new Set([1,last,page-1,page,page+1])].filter(n=>n>=1&&n<=last).sort((a,b)=>a-b);
-    const button=(n,label,disabled=false)=>'<a href="'+homePath(category,n)+'" data-page="'+n+'"'+(disabled?' aria-disabled="true"':'')+(n===page&&!disabled?' aria-current="page"':'')+' aria-label="'+(lang==='nl'?'Pagina ':'Page ')+n+'">'+label+'</a>';
+    const button=(n,label,disabled=false)=>'<a href="'+homePath(category,n)+'#grid" data-page="'+n+'"'+(disabled?' aria-disabled="true"':'')+(n===page&&!disabled?' aria-current="page"':'')+' aria-label="'+(lang==='nl'?'Pagina ':'Page ')+n+'">'+label+'</a>';
     let html=button(Math.max(1,page-1),lang==='nl'?'← Vorige':'← Previous',page===1);
     numbers.forEach((n,i)=>{if(i&&n-numbers[i-1]>1)html+='<span class="gap" aria-hidden="true">…</span>';html+=button(n,n)});
     html+=button(Math.min(last,page+1),lang==='nl'?'Volgende →':'Next →',page===last);
@@ -240,9 +240,9 @@ function renderPagination(){
 $('pagination').addEventListener('click',async e=>{
     const button=e.target.closest('[data-page]');if(!button)return;if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(button.getAttribute('aria-disabled')==='true')return;
     const page=Number(button.dataset.page);if(!Number.isInteger(page)||page<1||page>pagination.last_page||page===currentPage)return;
-    currentPage=page;rankDirty=false;updateFeedNavigation();loadFeed();
+    currentPage=page;rankDirty=false;updateFeedNavigation();loadFeed(true);
 });
-async function loadFeed(){
+async function loadFeed(scrollToArticles=false){
     mobileHomeLimit=3;
     const version=++feedVersion;
     if(feedController)feedController.abort();feedController=new AbortController();
@@ -266,7 +266,8 @@ async function loadFeed(){
         if(version===feedVersion){
             grid.style.minHeight=feedMinHeight??'';feedMinHeight=null;
             grid.removeAttribute('aria-busy');grid.inert=false;nav.inert=false;
-            if(renderPosition)requestAnimationFrame(()=>{if(version===feedVersion&&Math.abs(scrollY-renderPosition.y)>1)window.scrollTo({left:renderPosition.x,top:renderPosition.y,behavior:'instant'});});
+            if(scrollToArticles&&feedState==='ready')requestAnimationFrame(()=>{if(version===feedVersion){grid.focus({preventScroll:true});grid.scrollIntoView({block:'start'});}});
+            else if(renderPosition)requestAnimationFrame(()=>{if(version===feedVersion&&Math.abs(scrollY-renderPosition.y)>1)window.scrollTo({left:renderPosition.x,top:renderPosition.y,behavior:'instant'});});
         }
     }
 }

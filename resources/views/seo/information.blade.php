@@ -4,9 +4,11 @@
 <article class="panel information-page">
 <h1>{{ $seo['heading'] }}</h1>
 @if($page==='about')
+<link rel="stylesheet" href="/css/our-story.css?v={{ filemtime(public_path('css/our-story.css')) }}">
 <p class="intro">{{ $en?'Good news, small joys and a little more room for hope. That is what Jouw Lichtpuntjes is here for.':'Goed nieuws, kleine gelukjes en een beetje meer ruimte voor hoop. Daar is Jouw Lichtpuntjes voor.' }}</p>
 <h2>{{ $en?'A personal initiative':'Een persoonlijk initiatief' }}</h2>
 <p>{{ $en?'I’m Erik, the creator of Jouw Lichtpuntjes. Alongside news about hopeful developments, I want to make room for the lovely things people experience themselves: a kind gesture, a special encounter or a small moment worth passing on.':'Ik ben Erik, de maker van Jouw Lichtpuntjes. Naast nieuws over hoopvolle ontwikkelingen wil ik ruimte geven aan de mooie dingen die mensen zelf meemaken: een vriendelijk gebaar, een bijzondere ontmoeting of een klein moment dat het doorvertellen waard is.' }}</p>
+@include('shared.family-photo')
 <h2>{{ $en?'News and personal bright spots':'Nieuws en persoonlijke lichtpuntjes' }}</h2>
 <p>{{ $en?'Browse stories about nature, sustainability, science, people, sport and culture. News summaries link to the original publisher. Community stories come from the people who share them.':'Je vindt hier verhalen over natuur, duurzaamheid, wetenschap, mensen, sport en cultuur. Bij nieuwssamenvattingen verwijzen we naar de oorspronkelijke uitgever. Persoonlijke verhalen komen van de mensen die ze zelf delen.' }}</p>
 <p><a href="{{ \App\Support\StorySeo::home($locale) }}">{{ $en?'Discover the latest bright spots':'Ontdek de nieuwste lichtpuntjes' }}</a> · <a href="{{ $en?'/en/how-we-work':'/werkwijze' }}">{{ $en?'Read how we work':'Lees hoe we werken' }}</a></p>

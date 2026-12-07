@@ -30,6 +30,12 @@ class CommunityController extends Controller {
     'receivedHearts'=>$conversations->receivedHearts($u,$commentTotals['hearts']),
     'momentActivity'=>$conversations->moments($u),
    ];
+   $seenAt=\App\Support\ReplyNotifications::seenAt($u);
+   $commentIds=$reactionData['threads']->flatten(1)->flatMap(
+    fn($root)=>[$root->id,...$root->threadReplies->modelKeys()]
+   )->all();
+   $reactionData['unreadCommentIds']=\App\Support\ReplyNotifications::comments($u)
+    ->whereIn('id',$commentIds)->where('approved_at','>',$seenAt)->pluck('id')->flip();
    $u->newQuery()->whereKey($u->id)->where(fn($q)=>$q->whereNull('reply_notifications_seen_at')->orWhere('reply_notifications_seen_at','<',$seenThrough))->update(['reply_notifications_seen_at'=>$seenThrough]);
    $u->refresh();
   }

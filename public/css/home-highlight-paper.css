@@ -2,7 +2,7 @@
 .daily-highlights{gap:18px;margin:18px 0 22px;align-items:stretch;isolation:isolate}
 .daily-highlights .highlight-card{--feature-back:url('/images/scrap-paper-ivory.webp');position:relative;isolation:isolate;display:grid;grid-template-columns:44% minmax(0,1fr);padding:10px;border:0;border-radius:0;background:none;overflow:visible;filter:drop-shadow(0 3px 3px #6c52332b)}
 .daily-highlights .highlight-card::before,.daily-highlights .highlight-card::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:var(--feature-back) center/115% auto no-repeat;mask:url('/images/filter-card-shape.svg') center/100% 100% no-repeat;-webkit-mask:url('/images/filter-card-shape.svg') center/100% 100% no-repeat;transform:rotate(-.7deg)}
-.daily-highlights .highlight-card::after{inset:4px;z-index:-1;transform:rotate(.25deg);background:url('/images/scrap-paper-ivory.webp') center/115% auto no-repeat}
+.daily-highlights .highlight-card::after{inset:4px;z-index:-1;transform:rotate(.25deg);background:#fff9e9}
 .daily-highlights .highlight-main{--feature-back:url('/images/scrap-paper-yellow.webp');grid-column:1;grid-row:1/span 2;grid-template-columns:45% minmax(0,1fr);padding:13px}
 .daily-highlights .highlight-kind-discover::before,.daily-highlights .highlight-kind-reads::before{background:#da9a75 url('/images/button-paper-grain.svg')}
 .daily-highlights :is(.highlight-kind-likes,.highlight-kind-likes_total){--feature-back:url('/images/scrap-paper-sage.webp')}

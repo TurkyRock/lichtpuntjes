@@ -54,6 +54,11 @@ class Pool
                     $regions=$source['regions']??[];
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
+                    if (!empty($source['province_in_title'])) {
+                        foreach (Regions::ALL as $region=>$name) {
+                            if (preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'])) $regions[]=$region;
+                        }
+                    }
                     $category=$this->categoryForSource($key,$entry['title'],$entry['body']);
                     if (in_array($category,$closed,true)) continue;
                     if ($key==='frontiers-computer-science' && $category!=='games') continue;

@@ -101,6 +101,7 @@ class SocialAuthController extends Controller
         if($created) {
             NewsPreferencesController::save($r,$u);
             \App\Support\SiteMailPreferences::save($r,$u);
+            $r->session()->flash('show_lightpoints_intro',true);
         }
         $r->session()->forget('social.pending');
         if ($created && !$u->hasVerifiedEmail()) {

@@ -14,12 +14,16 @@ class CommentBoardTest extends TestCase {
  public function test_conversations_group_all_answers_show_real_totals_and_keep_archived_links_disabled():void {
   $me=$this->person('Erik');$other=$this->person();$a=$this->story();$root=$this->comment($a,$me,['body'=>'Dat wil ik ook in Arnhem :)']);
   $reply=$this->comment($a,$other,['parent_id'=>$root->id,'thread_root_id'=>$root->id,'body'=>'Dat zou gezellig zijn!']);
-  $this->comment($a,$me,['parent_id'=>$reply->id,'thread_root_id'=>$root->id,'body'=>'Misschien in ons buurthuis!']);
+  $myReply=$this->comment($a,$me,['parent_id'=>$reply->id,'thread_root_id'=>$root->id,'body'=>'Misschien in ons buurthuis!']);
   $this->comment($a,$other,['parent_id'=>$root->id,'thread_root_id'=>$root->id,'body'=>'Geheime afgewezen tekst','status'=>'rejected','ai_reason'=>'Geheime moderatorreden']);
   DB::table('comment_hearts')->insert(['comment_id'=>$root->id,'user_id'=>$other->id,'created_at'=>now()]);
   $this->actingAs($me);
   foreach(['nl','en'] as $lang){$r=$this->get('/profiel?section=comments&lang='.$lang)->assertOk()->assertSee('Dat zou gezellig zijn!')->assertSee('Misschien in ons buurthuis!')->assertDontSee('Geheime afgewezen tekst')->assertDontSee('Geheime moderatorreden')->assertViewHas('commentTotals',['hearts'=>1,'replies'=>1]);$this->assertSame(1,substr_count($r->getContent(),'id="conversation-'));$r->assertSee('/?story='.$a->id,false);
    if(getenv('COMMENTS_CAPTURE')){File::ensureDirectoryExists(base_path('../verification/comments-render'));File::put(base_path('../verification/comments-render/comments-'.$lang.'.html'),$r->getContent());}
+   $r->assertSee('conversation-reply-toggle',false)
+    ->assertSee('/comments/'.$reply->id.'/reply?',false)
+    ->assertDontSee('/comments/'.$root->id.'/reply?',false)
+    ->assertDontSee('/comments/'.$myReply->id.'/reply?',false);
   }
   $a->update(['hidden_at'=>now()]);$this->get('/profiel?section=comments')->assertOk()->assertSee('Dat wil ik ook in Arnhem :)')->assertDontSee('/?story='.$a->id,false)->assertDontSee('/reply?',false);
   $this->postJson('/comments/'.$reply->id.'/heart',['liked'=>true])->assertNotFound();

@@ -19,7 +19,7 @@ class CommunityAuthController extends Controller {
   $u->forceFill(['adult_confirmed_at'=>now(),'community_accepted_at'=>now(),'community_version'=>'2026-11-16','invite_code'=>bin2hex(random_bytes(16)),'referred_by'=>isset($v['invite'])?User::where('invite_code',$v['invite'])->where('is_suspended',false)->value('id'):null])->save();
   NewsPreferencesController::save($r,$u);\App\Support\SiteMailPreferences::save($r,$u);Auth::login($u);$r->session()->regenerate();
   try {event(new Registered($u));$message='Welkom! Bevestig je e-mailadres en breng je eerste glimlach.';}catch(\Throwable $e){$message='Je account is aangemaakt. De bevestigingsmail kon nog niet worden verstuurd; probeer dit straks opnieuw.';}
-  return redirect('/profiel')->with('status',$message);
+  return redirect('/profiel')->with(['status'=>$message,'show_lightpoints_intro'=>true]);
  }
  public function queueHeart(Request $r, \App\Models\Article $article){
   abort_unless(\App\Models\Article::visible()->whereKey($article->id)->exists() && \App\Support\StorySeo::readable($article),404);

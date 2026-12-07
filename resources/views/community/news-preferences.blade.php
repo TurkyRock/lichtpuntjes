@@ -11,6 +11,11 @@
 <div class="news-preferences">
 <p class="preferences-eyebrow">{{ $welcome ? ($en?'A little more you · optional':'Een beetje meer jij · vrijblijvend') : ($en?'Your daily light':'Jouw dagelijkse licht') }}</p>
 <h1>{{ $en?'What makes you smile?':'Waar krijg jij een glimlach van?' }}</h1>
+@if(!empty($preferences['enabled']))
+<p><a href="{{ \App\Support\StorySeo::home($lang,'all') }}?view=all">{{ $en?'View all bright spots':'Bekijk alle lichtpuntjes' }}</a>
+ @if(!empty($preferences['place']) || !empty($preferences['region'])) · <a href="{{ \App\Support\StorySeo::home($lang,'all') }}?view=nearby">{{ $en?'View news nearby':'Bekijk nieuws uit de buurt' }}</a>@endif
+</p>
+@endif
 <p class="account-intro">{{ $en?'A discovery, a kind gesture or good news from nearby? Choose what you enjoy reading.':'Een ontdekking, een mooi gebaar of goed nieuws van dichtbij? Kies wat jij graag leest.' }}</p>
 <form method="post" action="/mijn-interesses?lang={{ $lang }}" class="preferences-form">
 @csrf @method('PUT')

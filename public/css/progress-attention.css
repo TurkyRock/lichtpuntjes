@@ -34,3 +34,4 @@
 @media(forced-colors:active){.has-unread-lightpoints{outline:2px solid Highlight}.lightpoint-attention-count,.badge-path-new-label{border:1px solid CanvasText}.badge-path-route .badge-path-progress-route{stroke:Highlight}}
 
 @media(max-width:600px){.lightpoint-notice{left:12px;right:12px;bottom:12px;width:auto;max-width:410px;margin-left:auto;margin-right:auto}.lightpoint-notice-copy>strong{font-size:21px}.lightpoint-glow{width:36px;height:36px}.lightpoint-glow svg{width:36px;height:36px}}
+.site-header .has-unread-replies .reply-notification-dot { display:inline-block; flex:none; width:.55rem; height:.55rem; margin-inline-start:.35rem; border-radius:50%; background:#936b17; }

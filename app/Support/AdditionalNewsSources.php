@@ -264,11 +264,638 @@ $sources['scottish-government']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-05',
     'author_required'=>true,'language'=>'en','no_endorsement'=>true,
 ];
+$sources['360info']=[
+    'automatic'=>true,'name'=>'360info','hosts'=>['360info.org'],'paths'=>['/'],
+    'feed'=>'https://360info.org/feed/','editorial_markup'=>'360info',
+    'policy'=>'https://360info.org/how-to-use-our-content/',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'credit'=>'Oorspronkelijk gepubliceerd onder Creative Commons door 360info. Samengevat en vertaald door Jouw Lichtpuntjes (with 360info).',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['balkanistic-worlds']=[
+    'automatic'=>true,'name'=>'Balkanistic Worlds Publishing House','hosts'=>['journal.balkanistica.com'],
+    'paths'=>['/index.php/journal/en/article/view/'],
+    'feed'=>'https://journal.balkanistica.com/index.php/journal/en/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'BALKANISTIC WORLDS',
+    'journal_language_prefix'=>'/index.php/journal/en/','journal_canonical_prefix'=>'/index.php/journal/',
+    'journal_title_filter'=>'/\b(?:cinema|film|photography|literature|theatre|music|folk|heritage|museum)\b/iu',
+    'category'=>'media','policy'=>'https://journal.balkanistica.com/index.php/journal/bg/copyright-licensing',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['balkan-diskurs']=[
+    'automatic'=>true,'name'=>'Balkan Diskurs','hosts'=>['balkandiskurs.com'],'paths'=>['/en/20'],
+    'feed'=>'https://balkandiskurs.com/en/category/art/feed/','editorial_markup'=>'balkan-diskurs','category'=>'media',
+    'policy'=>'https://balkandiskurs.com/en/republishing-guidelines/',
+    'license'=>'CC BY 3.0','license_url'=>'https://creativecommons.org/licenses/by/3.0/',
+    'credit'=>'Oorspronkelijk gepubliceerd door Balkan Diskurs. Samengevat en vertaald door Jouw Lichtpuntjes.',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['editora-recima21-sport']=[
+    'automatic'=>true,'name'=>'Editora Recima21','hosts'=>['rcpef.org'],
+    'paths'=>['/cpef/en/article/view/'],'feed'=>'https://rcpef.org/cpef/en/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Coleção Pesquisa em Educação Física',
+    'journal_language_prefix'=>'/cpef/en/','journal_canonical_prefix'=>'/cpef/',
+    'journal_english_metadata'=>true,
+    'journal_title_filter'=>'/\b(?:sport\w*|physical education|educação física|tennis|soccer|football|futebol|esporte\w*|esportiv\w*)\b/iu',
+    'category'=>'sport','policy'=>'https://rcpef.org/cpef/en/about',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['university-valladolid-sport']=[
+    'automatic'=>true,'name'=>'Ediciones Universidad de Valladolid','hosts'=>['revistas.uva.es'],
+    'paths'=>['/index.php/agora/en/article/view/'],'landing'=>'https://revistas.uva.es/index.php/agora/en/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Ágora para la Educación Física y el Deporte',
+    'journal_language_prefix'=>'/index.php/agora/en/','journal_canonical_prefix'=>'/index.php/agora/',
+    'journal_issue_prefix'=>'/index.php/agora/en/issue/view/',
+    'category'=>'sport','policy'=>'https://revistas.uva.es/index.php/agora/en/about',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'es','journal_require_language'=>true,'no_endorsement'=>true,
+];
+$sources['luanti-blog']=[
+    'automatic'=>true,'name'=>'Luanti Blog','hosts'=>['blog.luanti.org'],'paths'=>['/20'],
+    'feed'=>'https://blog.luanti.org/feed.rss','editorial_markup'=>'luanti-blog','category'=>'games',
+    'policy'=>'https://blog.luanti.org/about/',
+    'license'=>'MIT','license_url'=>'https://github.com/luanti-org/blog/blob/master/LICENSE.txt',
+    'credit'=>'Copyright 2022 rubenwardy, MisterE, and contributors. Oorspronkelijk gepubliceerd op het Luanti Blog.',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['godot-engine-news']=[
+    'automatic'=>true,'name'=>'Godot Engine','hosts'=>['godotengine.org'],'paths'=>['/article/'],
+    'feed_hosts'=>['raw.githubusercontent.com'],'feed'=>'https://godotengine.org/rss.xml',
+    'editorial_markup'=>'godot-news','category'=>'games',
+    'policy'=>'https://contributing.godotengine.org/en/latest/development/other/website.html',
+    'license'=>'MIT','license_url'=>'https://github.com/godotengine/godot-website/blob/master/LICENSE.txt',
+    'credit'=>'Copyright (c) 2017-present Godot Engine contributors. Oorspronkelijk gepubliceerd door Godot Engine.',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['bevy-engine-news']=[
+    'automatic'=>true,'name'=>'Bevy Engine','hosts'=>['bevy.org'],'paths'=>['/news/'],
+    'feed_hosts'=>['raw.githubusercontent.com'],'landing'=>'https://bevy.org/news/',
+    'editorial_markup'=>'bevy-news','category'=>'games',
+    'policy'=>'https://bevy.org/learn/contribute/introduction/',
+    'license'=>'MIT','license_url'=>'https://github.com/bevyengine/bevy-website/blob/main/LICENSE',
+    'credit'=>'Copyright (c) 2020 Bevy Engine. Oorspronkelijk gepubliceerd door Bevy Engine.',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['stride-engine-news']=[
+    'automatic'=>true,'name'=>'Stride Game Engine','hosts'=>['www.stride3d.net'],'paths'=>['/blog/'],
+    'feed_hosts'=>['raw.githubusercontent.com'],'feed'=>'https://www.stride3d.net/feed.xml',
+    'editorial_markup'=>'stride-news','category'=>'games',
+    'policy'=>'https://github.com/stride3d/stride-website',
+    'license'=>'MIT','license_url'=>'https://github.com/stride3d/stride-website/blob/master/LICENSE.md',
+    'credit'=>'Copyright (c) 2022 Stride Contributors. Oorspronkelijk gepubliceerd door Stride Game Engine.',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['press-start-game-studies']=[
+    'automatic'=>true,'name'=>'Press Start (Matthew Barr, University of Glasgow)','hosts'=>['press-start.gla.ac.uk'],
+    'paths'=>['/article/view/'],'landing'=>'https://press-start.gla.ac.uk/issue/archive.html',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Press Start','journal_static_export'=>true,
+    'journal_canonical_prefix'=>'/press-start/','journal_issue_prefix'=>'/issue/view/',
+    'category'=>'games','policy'=>'https://press-start.gla.ac.uk/about.html',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+$sources['ibero-ciencias-games']=[
+    'automatic'=>true,'name'=>'Ibero Ciencias / Redilat','hosts'=>['revistaiberociencias.org'],
+    'paths'=>['/index.php/multidisciplinar/article/view/'],
+    'landing'=>'https://revistaiberociencias.org/index.php/multidisciplinar/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Ibero Ciencias - Revista Científica y Académica',
+    'journal_issue_prefix'=>'/index.php/multidisciplinar/issue/view/',
+    'journal_title_filter'=>'/\b(?:video[ -]?games?|videogames?|videojuegos?|gaming|gameplay|esports)\b/iu',
+    'category'=>'games','policy'=>'https://revistaiberociencias.org/index.php/multidisciplinar/about',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+$sources['universidade-federal-paraiba-media']=[
+    'automatic'=>true,'name'=>'Universidade Federal da Paraíba','hosts'=>['periodicos.ufpb.br'],
+    'paths'=>['/index.php/ies/en/article/view/'],'landing'=>'https://periodicos.ufpb.br/index.php/ies/en/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Informação & Sociedade',
+    'journal_language_prefix'=>'/index.php/ies/en/','journal_canonical_prefix'=>'/index.php/ies/',
+    'journal_issue_prefix'=>'/index.php/ies/en/issue/view/',
+    'journal_visible_publication_date'=>true,'journal_english_metadata'=>true,
+    'journal_title_filter'=>'/\b(?:museums?|museus?|heritage|patrim[oô]nio|exhibitions?|exposiç(?:ão|ões)|literatur[ae]|storytelling|media literacy)\b/iu',
+    'category'=>'media','policy'=>'https://periodicos.ufpb.br/index.php/ies/en/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['ceeinter-school-sport']=[
+    'automatic'=>true,'name'=>'CEEINTER','hosts'=>['revistas.ceeinter.com.br'],
+    'paths'=>['/revistadeestudosinterdisciplinar/en/article/view/'],
+    'landing'=>'https://revistas.ceeinter.com.br/revistadeestudosinterdisciplinar/en/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'REVISTA DE ESTUDOS INTERDISCIPLINARES',
+    'journal_language_prefix'=>'/revistadeestudosinterdisciplinar/en/','journal_canonical_prefix'=>'/revistadeestudosinterdisciplinar/',
+    'journal_issue_prefix'=>'/revistadeestudosinterdisciplinar/en/issue/view/','journal_issue_count'=>5,
+    'journal_title_filter'=>'/\b(?:volleyball|voleibol|football|futebol|tennis|tênis|handball|handebol|esporte escolar|school sports?)\b/iu',
+    'category'=>'sport','policy'=>'https://revistas.ceeinter.com.br/revistadeestudosinterdisciplinar/en/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['bentham-open-sports']=[
+    'automatic'=>true,'name'=>'Bentham Open','hosts'=>['www.opensportssciencesjournal.com'],
+    'paths'=>['/VOLUME/'],'landing'=>'https://www.opensportssciencesjournal.com/VOLUME/',
+    'editorial_markup'=>'bentham-sports','category'=>'sport',
+    'policy'=>'https://www.opensportssciencesjournal.com/',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['porcelain-publishing-media']=[
+    'automatic'=>true,'name'=>'Porcelain Publishing International','hosts'=>['www.ppipress.com'],
+    'paths'=>['/journal/IVC/'],'landing'=>'https://www.ppipress.com/journal/IVC/articles/current_issue',
+    'editorial_markup'=>'porcelain-media','category'=>'media',
+    'policy'=>'https://www.ppipress.com/journal/IVC/about/overview',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['claec-school-sport']=[
+    'automatic'=>true,'name'=>'Centro Latino-Americano de Estudos em Cultura (CLAEC)','hosts'=>['periodicos.claec.org'],
+    'paths'=>['/relacult/es/article/view/'],'landing'=>'https://periodicos.claec.org/relacult/es/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'RELACult - Revista Latino-Americana de Estudos em Cultura e Sociedade',
+    'journal_language_prefix'=>'/relacult/es/','journal_canonical_prefix'=>'/relacult/',
+    'journal_issue_prefix'=>'/relacult/es/issue/view/','journal_english_metadata'=>true,
+    'journal_title_filter'=>'/\b(?:sport\w*|deport\w*|esport\w*|futebol|fútbol|football|educaç(?:ão|oes) física|educación física)\b/iu',
+    'category'=>'sport','policy'=>'https://periodicos.claec.org/relacult/es/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['unijui-education-games']=[
+    'automatic'=>true,'name'=>'Editora Unijuí','hosts'=>['www.revistas.unijui.edu.br'],
+    'paths'=>['/contextoeducacao/pt_BR/article/view/'],'landing'=>'https://www.revistas.unijui.edu.br/contextoeducacao/pt_BR/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Revista Contexto & Educação',
+    'journal_language_prefix'=>'/contextoeducacao/pt_BR/','journal_canonical_prefix'=>'/contextoeducacao/',
+    'journal_issue_prefix'=>'/contextoeducacao/pt_BR/issue/view/',
+    'journal_title_filter'=>'/\b(?:RPG|videojogos?|videogames?|video games?|jogos? digitais?|digital games?)\b/iu',
+    'category'=>'games','policy'=>'https://www.revistas.unijui.edu.br/contextoeducacao/pt_BR/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'pt-BR','journal_require_language'=>true,'no_endorsement'=>true,
+];
+$sources['mahadewa-university-sport']=[
+    'automatic'=>true,'name'=>'Universitas PGRI Mahadewa Indonesia','hosts'=>['ojs.mahadewa.ac.id'],
+    'paths'=>['/index.php/ijed/article/view/'],'landing'=>'https://ojs.mahadewa.ac.id/index.php/ijed/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Indonesian Journal of Educational Development (IJED)',
+    'journal_issue_prefix'=>'/index.php/ijed/issue/view/','journal_issue_count'=>5,
+    'journal_title_filter'=>'/\b(?:sport|sports|physical education)\b/iu',
+    'category'=>'sport','policy'=>'https://ojs.mahadewa.ac.id/index.php/ijed/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['journal-of-education-culture-and-society-games']=[
+    'automatic'=>true,'name'=>'Journal of Education Culture and Society','hosts'=>['www.jecs.pl'],
+    'paths'=>['/index.php/jecs/article/view/'],'landing'=>'https://www.jecs.pl/index.php/jecs/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Education Culture and Society',
+    'journal_issue_prefix'=>'/index.php/jecs/issue/view/',
+    'journal_title_filter'=>'/\b(?:video games?|videogames?|gaming|esports)\b/iu',
+    'category'=>'games','policy'=>'https://www.jecs.pl/index.php/jecs/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['socine-documentary']=[
+    'automatic'=>true,'name'=>'Sociedade Brasileira de Estudos de Cinema e Audiovisual','hosts'=>['rebeca.socine.org.br'],
+    'paths'=>['/1/article/view/'],'landing'=>'https://rebeca.socine.org.br/1/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Rebeca - Revista Brasileira de Estudos de Cinema e Audiovisual',
+    'journal_issue_prefix'=>'/1/issue/view/',
+    'category'=>'media','policy'=>'https://rebeca.socine.org.br/1/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['federal-ceara-film']=[
+    'automatic'=>true,'name'=>'Universidade Federal do Ceará','hosts'=>['periodicos.ufc.br'],
+    'paths'=>['/passagens/article/view/'],'landing'=>'https://periodicos.ufc.br/passagens/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Passagens: Revista do Programa de Pós-Graduação em Comunicação da Universidade Federal do Ceará',
+    'journal_issue_prefix'=>'/passagens/issue/view/',
+    'category'=>'media','policy'=>'https://periodicos.ufc.br/passagens/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['panamericana-cinema']=[
+    'automatic'=>true,'name'=>'Universidad Panamericana','hosts'=>['revistas.up.edu.mx'],
+    'paths'=>['/rpc/en/article/view/'],'feed'=>'https://revistas.up.edu.mx/rpc/en/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Revista Panamericana de Comunicación',
+    'journal_language_prefix'=>'/rpc/en/','journal_canonical_prefix'=>'/rpc/',
+    'category'=>'media','policy'=>'https://revistas.up.edu.mx/rpc/en/about',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+
+$sources['ufmg-book-media']=[
+    'automatic'=>true,'name'=>'Universidade Federal de Minas Gerais','hosts'=>['periodicos.ufmg.br'],
+    'paths'=>['/index.php/textolivre/article/view/'],'landing'=>'https://periodicos.ufmg.br/index.php/textolivre/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Texto Livre',
+    'journal_issue_prefix'=>'/index.php/textolivre/issue/view/','journal_issue_count'=>5,
+    'journal_title_filter'=>'/\b(?:booktok|booktube|bookstagram|literatur\w*|reading|leitura)\b/iu',
+    'category'=>'media','policy'=>'https://periodicos.ufmg.br/index.php/textolivre/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['rsd-games']=[
+    'automatic'=>true,'name'=>'Research, Society and Development','hosts'=>['rsdjournal.org'],
+    'paths'=>['/rsd/article/view/'],'landing'=>'https://rsdjournal.org/rsd/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Research, Society and Development',
+    'journal_issue_prefix'=>'/rsd/issue/view/','journal_issue_count'=>6,
+    'journal_title_filter'=>'/\b(?:video gam\w*|videogames?|digital games?|jogos? digitais?|gaming|esports)\b/iu',
+    'category'=>'games','policy'=>'https://rsdjournal.org/rsd/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+
+$sources['jasdg-community-sport']=[
+    'automatic'=>true,'name'=>'Journal for the Advancement of Sustainable Development Goals','hosts'=>['jasdg.com'],
+    'paths'=>['/index.php/jasdg/article/view/'],'landing'=>'https://jasdg.com/index.php/jasdg/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal for the Advancement of Sustainable Development Goals',
+    'journal_issue_prefix'=>'/index.php/jasdg/issue/view/',
+    'journal_title_filter'=>'/\b(?:sport\w*|football|volleyball|basketball)\b/iu',
+    'category'=>'sport','policy'=>'https://jasdg.com/index.php/jasdg/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-06',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['rijksdienst-cultureel-erfgoed']=[
+    'automatic'=>true,'name'=>'Rijksdienst voor het Cultureel Erfgoed',
+    'landing'=>'https://www.cultureelerfgoed.nl/actueel',
+    'hosts'=>['www.cultureelerfgoed.nl'],'paths'=>['/actueel/nieuws/'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'media',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.cultureelerfgoed.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+
+$sources['raad-volksgezondheid-samenleving']=[
+    'automatic'=>true,'name'=>'Raad voor Volksgezondheid en Samenleving',
+    'landing'=>'https://www.raadrvs.nl/actueel',
+    'hosts'=>['www.raadrvs.nl'],'paths'=>['/actueel/nieuws/'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.raadrvs.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+
+$sources['inspectie-leefomgeving-transport']=[
+    'automatic'=>true,'name'=>'Inspectie Leefomgeving en Transport',
+    'landing'=>'https://www.ilent.nl/actueel',
+    'hosts'=>['www.ilent.nl'],'paths'=>['/actueel/nieuws/'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.ilent.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+
+$sources['digitale-overheid']=[
+    'automatic'=>true,'name'=>'Digitale Overheid','feed'=>'https://www.digitaleoverheid.nl/feed/',
+    'hosts'=>['www.digitaleoverheid.nl'],'paths'=>['/nieuws/'],
+    'editorial_markup'=>'digitale-overheid','category'=>'people','province_in_title'=>true,
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.digitaleoverheid.nl/copyright/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+
+$sources['nederlandse-emissieautoriteit']=[
+    'automatic'=>true,'name'=>'Nederlandse Emissieautoriteit',
+    'landing'=>'https://www.emissieautoriteit.nl/actueel',
+    'hosts'=>['www.emissieautoriteit.nl'],'paths'=>['/actueel/nieuws/'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.emissieautoriteit.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+
+$sources['acta-innovations-games']=[
+    'automatic'=>true,'name'=>'Rotherham Academic Press – Acta Innovations','hosts'=>['actainnovations.com'],
+    'paths'=>['/index.php/pub/article/view/'],'landing'=>'https://actainnovations.com/index.php/pub/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'ACTA INNOVATIONS','journal_axis_layout'=>true,
+    'journal_issue_prefix'=>'/index.php/pub/issue/view/',
+    'journal_title_filter'=>'/\b(?:video games?|videogames?|gaming|esports|play, culture and heritage)\b/iu',
+    'category'=>'games','policy'=>'https://actainnovations.com/index.php/pub/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['scimago-infonomy']=[
+    'automatic'=>true,'name'=>'Ediciones Profesionales de la Información – Infonomy','hosts'=>['infonomy.scimagoepi.com'],
+    'paths'=>['/index.php/infonomy/en/article/view/'],
+    'landing'=>'https://infonomy.scimagoepi.com/index.php/infonomy/en/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Infonomy',
+    'journal_language_prefix'=>'/index.php/infonomy/en/','journal_canonical_prefix'=>'/index.php/infonomy/',
+    'journal_issue_prefix'=>'/index.php/infonomy/en/issue/view/','journal_issue_count'=>6,
+    'journal_title_filter'=>'/\b(?:cine(?:ma)?|film\w*|documental\w*|documentar\w*|media|periodismo|journalism)\b/iu',
+    'category'=>'media','policy'=>'https://infonomy.scimagoepi.com/index.php/infonomy/en/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'es','no_endorsement'=>true,
+];
+
+$sources['federal-lavras-film']=[
+    'automatic'=>true,'name'=>'Universidade Federal de Lavras','hosts'=>['cienciadainformacaoexpress.ufla.br'],
+    'paths'=>['/index.php/revista/pt_BR/article/view/'],
+    'landing'=>'https://cienciadainformacaoexpress.ufla.br/index.php/revista/pt_BR/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Ciência da Informação Express',
+    'journal_language_prefix'=>'/index.php/revista/pt_BR/','journal_canonical_prefix'=>'/index.php/revista/',
+    'journal_issue_prefix'=>'/index.php/revista/pt_BR/issue/view/',
+    'journal_title_filter'=>'/\b(?:cinema\w*|film\w*|biblioteca\w*|librar\w*|patrim[oô]nio|museu\w*)\b/iu',
+    'category'=>'media','policy'=>'https://cienciadainformacaoexpress.ufla.br/index.php/revista/pt_BR/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['nusantara-pgri-kediri-sport']=[
+    'automatic'=>true,'name'=>'Universitas Nusantara PGRI Kediri','hosts'=>['jurnal.unpkediri.ac.id'],
+    'paths'=>['/JSPG/article/view/'],'landing'=>'https://jurnal.unpkediri.ac.id/JSPG/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Jurnal Simki Postgraduate',
+    'journal_issue_prefix'=>'/JSPG/issue/view/',
+    'journal_title_filter'=>'/\b(?:volleyball|bola voli|badminton|sport\w*|olahraga|sepak bola|football)\b/iu',
+    'category'=>'sport','policy'=>'https://jurnal.unpkediri.ac.id/JSPG/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'id','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['eureka-sport']=[
+    'automatic'=>true,'name'=>'Eureka Open Access','hosts'=>['eurekaoa.com'],
+    'paths'=>['/index.php/2/article/view/'],'landing'=>'https://eurekaoa.com/index.php/2/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Eureka Journal of Education & Learning Technologies',
+    'journal_issue_prefix'=>'/index.php/2/issue/view/','journal_issue_count'=>7,
+    'journal_title_filter'=>'/\b(?:volleyball|badminton|basketball|football|physical education)\b/iu',
+    'category'=>'sport','policy'=>'https://eurekaoa.com/index.php/2/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['parana-state-music']=[
+    'automatic'=>true,'name'=>'Universidade Estadual do Paraná','hosts'=>['periodicos.unespar.edu.br'],
+    'paths'=>['/vortex/en/article/view/'],'landing'=>'https://periodicos.unespar.edu.br/vortex/en/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Revista Vórtex',
+    'journal_language_prefix'=>'/vortex/en/','journal_canonical_prefix'=>'/vortex/',
+    'journal_issue_prefix'=>'/vortex/en/issue/view/',
+    'category'=>'media','policy'=>'https://periodicos.unespar.edu.br/vortex/en/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['santa-catarina-music']=[
+    'automatic'=>true,'name'=>'Universidade do Estado de Santa Catarina','hosts'=>['revistas.udesc.br'],
+    'paths'=>['/index.php/orfeu/pt_BR/article/view/'],'landing'=>'https://revistas.udesc.br/index.php/orfeu/pt_BR/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Orfeu',
+    'journal_language_prefix'=>'/index.php/orfeu/pt_BR/','journal_canonical_prefix'=>'/index.php/orfeu/',
+    'journal_issue_prefix'=>'/index.php/orfeu/pt_BR/issue/view/',
+    'category'=>'media','policy'=>'https://revistas.udesc.br/index.php/orfeu/pt_BR/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['fundarte-music']=[
+    'automatic'=>true,'name'=>'Fundação Municipal de Artes de Montenegro','hosts'=>['seer.fundarte.rs.gov.br'],
+    'paths'=>['/RevistadaFundarte/pt_BR/article/view/'],
+    'landing'=>'https://seer.fundarte.rs.gov.br/RevistadaFundarte/pt_BR/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Revista da FUNDARTE',
+    'journal_language_prefix'=>'/RevistadaFundarte/pt_BR/','journal_canonical_prefix'=>'/RevistadaFundarte/',
+    'journal_issue_prefix'=>'/RevistadaFundarte/pt_BR/issue/view/',
+    'journal_title_filter'=>'/\b(?:m[uú]sica\w*|music\w*|arte\w*|dança|teatro|cinema)\b/iu',
+    'category'=>'media','policy'=>'https://seer.fundarte.rs.gov.br/RevistadaFundarte/pt_BR/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','no_endorsement'=>true,
+];
+
+$sources['lviv-state-sport']=[
+    'automatic'=>true,'name'=>'Lviv State University of Physical Culture','hosts'=>['journals.ldufk.lviv.ua'],
+    'paths'=>['/index.php/pahs/article/view/'],'landing'=>'https://journals.ldufk.lviv.ua/index.php/pahs/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Фізична активність, здоров’я і спорт',
+    'journal_issue_prefix'=>'/index.php/pahs/issue/view/',
+    'journal_title_filter'=>'/волейбол|баскетбол|футбол|плаванн|кросфіт|бадмінтон|теніс|легка атлетика/iu',
+    'category'=>'sport','policy'=>'https://journals.ldufk.lviv.ua/index.php/pahs/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'uk','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['junior-academy-ukraine-games']=[
+    'automatic'=>true,'name'=>'Junior Academy of Sciences of Ukraine','hosts'=>['snman.science'],
+    'paths'=>['/index.php/sn/uk/article/view/'],'landing'=>'https://snman.science/index.php/sn/uk/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Наукові записки Малої академії наук України',
+    'journal_language_prefix'=>'/index.php/sn/uk/','journal_canonical_prefix'=>'/index.php/sn/',
+    'journal_issue_prefix'=>'/index.php/sn/uk/issue/view/','journal_issue_count'=>5,
+    'journal_title_filter'=>'/гейміфікац|відеоігр|відеоігор|відеоігри|цифрові ігри/iu',
+    'category'=>'games','policy'=>'https://snman.science/index.php/sn/uk/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'uk','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['ufms-parasport']=[
+    'automatic'=>true,'name'=>'Universidade Federal de Mato Grosso do Sul','hosts'=>['periodicos.ufms.br'],
+    'paths'=>['/index.php/persdia/article/view/'],'landing'=>'https://periodicos.ufms.br/index.php/persdia/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Perspectivas em Diálogo: Revista de Educação e Sociedade',
+    'journal_issue_prefix'=>'/index.php/persdia/issue/view/',
+    'journal_title_filter'=>'/\b(?:paral[ií]mpic\w*|para[- ]?pan[\p{L}-]*|paradesport\w*|esport\w*|educação física)\b/iu',
+    'category'=>'sport','policy'=>'https://periodicos.ufms.br/index.php/persdia/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['omega-inclusive-sport']=[
+    'automatic'=>true,'name'=>'Omega Journals','hosts'=>['omegajournals.org'],
+    'paths'=>['/index.php/4/article/view/'],'landing'=>'https://omegajournals.org/index.php/4/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Omega Journal of Inclusive Education and Practice',
+    'journal_section_layout'=>true,'journal_issue_prefix'=>'/index.php/4/issue/view/','journal_issue_count'=>8,
+    'journal_title_filter'=>'/\b(?:athletics|sport\w*|physical education)\b/iu',
+    'category'=>'sport','policy'=>'https://omegajournals.org/index.php/4/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['puc-sao-paulo-cinema']=[
+    'automatic'=>true,'name'=>'Pontifícia Universidade Católica de São Paulo','hosts'=>['revistas.pucsp.br'],
+    'paths'=>['/index.php/galaxia/article/view/'],'landing'=>'https://revistas.pucsp.br/index.php/galaxia/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'GALÁxIA - Revista Interdisciplinar de Comunicação e Cultura',
+    'journal_issue_prefix'=>'/index.php/galaxia/issue/view/',
+    'journal_title_filter'=>'/\b(?:cine\w*|film\w*|audiovisua\w*|document[aá]ri\w*)\b/iu',
+    'category'=>'media','policy'=>'https://revistas.pucsp.br/index.php/galaxia/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'pt','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['naples-fine-arts-blackout']=[
+    'automatic'=>true,'name'=>'Accademia di Belle Arti di Napoli','hosts'=>['blackout.abana.it'],
+    'paths'=>['/index.php/blackout/it/article/view/'],
+    'landing'=>'https://blackout.abana.it/index.php/blackout/it/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'BLACKOUT. Cinema e altre visioni',
+    'journal_language_prefix'=>'/index.php/blackout/it/','journal_canonical_prefix'=>'/index.php/blackout/',
+    'journal_issue_prefix'=>'/index.php/blackout/it/issue/view/',
+    'category'=>'media','policy'=>'https://blackout.abana.it/index.php/blackout/it/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'it','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['mmtc-animation']=[
+    'automatic'=>true,'name'=>'Sekolah Tinggi Multi Media MMTC','hosts'=>['ojs.mmtc.ac.id'],
+    'paths'=>['/index.php/jimk/article/view/'],'landing'=>'https://ojs.mmtc.ac.id/index.php/jimk/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Jurnal Ilmiah Multimedia dan Komunikasi',
+    'journal_issue_prefix'=>'/index.php/jimk/issue/view/',
+    'journal_title_filter'=>'/\b(?:film\w*|anima\w*|media|cinema\w*|multimedia)\b/iu',
+    'category'=>'media','policy'=>'https://ojs.mmtc.ac.id/index.php/jimk/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+
+$sources['journal-media-rights']=[
+    'automatic'=>true,'name'=>'AOSIS – Journal of Media and Rights','hosts'=>['journalmediarights.org'],
+    'paths'=>['/index.php/jmr/article/view/'],'feed'=>'https://journalmediarights.org/index.php/jmr/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Media and Rights','journal_aosis_layout'=>true,
+    'category'=>'media','policy'=>'https://journalmediarights.org/index.php/jmr/pages/view/journal-information',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['pens-cultural-media']=[
+    'automatic'=>true,'name'=>'Politeknik Elektronika Negeri Surabaya','hosts'=>['journals.pens.ac.id'],
+    'paths'=>['/jmagic/article/view/'],'landing'=>'https://journals.pens.ac.id/jmagic/issue/archive',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Multimedia, Animation, Game, Interaction, and Creative',
+    'journal_issue_prefix'=>'/jmagic/issue/view/',
+    'journal_title_filter'=>'/\b(?:film\w*|anima\w*|media|cinema\w*|storytelling|cultural)\b/iu',
+    'category'=>'media','policy'=>'https://journals.pens.ac.id/jmagic/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
+$sources['makassar-state-university-sport']=[
+    'automatic'=>true,'name'=>'Universitas Negeri Makassar','hosts'=>['competitor.ojsunm.ac.id'],
+    'paths'=>['/index.php/competitor/article/view/'],
+    'landing'=>'https://competitor.ojsunm.ac.id/index.php/competitor/issue/archive',
+    'journal_issue_prefix'=>'/index.php/competitor/issue/view/','journal_issue_count'=>4,
+    'journal_priority_issue'=>'https://competitor.ojsunm.ac.id/index.php/competitor/issue/view/9',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'COMPETITOR: Jurnal Pendidikan Kepelatihan Olahraga',
+    'category'=>'sport','policy'=>'https://competitor.ojsunm.ac.id/index.php/competitor/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
+];
+
 $openJournals=[
+    'johmos-sport'=>[
+        'name'=>'Prince Abubakar Audu University','base'=>'https://www.johmos.org.ng/index.php/johmos',
+        'journal_title'=>'Journal of Health and Human Movement Studies','policy_path'=>'/about/submissions','journal_main_layout'=>true,
+        'journal_title_filter'=>'/\b(?:sport\w*|coaching|football|volleyball|physical education)\b/iu',
+    ],
+    'surabaya-state-sport'=>[
+        'name'=>'Universitas Negeri Surabaya','base'=>'https://journal.unesa.ac.id/index.php/jscpe',
+        'journal_title'=>'Journal of Sports Coaching and Performance Education ','policy_path'=>'/about/submissions','language'=>'en',
+    ],
+    'danish-musicology'=>[
+        'name'=>'Danish Musicological Society','base'=>'https://tidsskrift.dk/music',
+        'journal_title'=>'Danish Journal of Musicology','policy_path'=>'/about/submissions','category'=>'media','language'=>'da','journal_require_language'=>false,
+    ],
+    'adolescencia-sport'=>[
+        'name'=>'Adolescência e Saúde','base'=>'https://adolescenciaesaude.com/index.php/aes',
+        'journal_title'=>'Adolescência e Saúde','policy_path'=>'/about/submissions',
+        'journal_title_filter'=>'/\b(?:football|soccer|volleyball|sport\w*)\b/iu',
+    ],
+    'medan-state-university-sport'=>[
+        'name'=>'Universitas Negeri Medan','base'=>'https://jurnal.unimed.ac.id/2012/index.php/jpor',
+        'journal_title'=>'Jurnal Pedagogik Olahraga','policy_path'=>'/about/submissions',
+    ],
+    'academic-hub-games'=>[
+        'name'=>'Academic Hub','base'=>'https://academichub.eu/CreativePerspectives/index.php/journal',
+        'journal_title'=>'Journal of Creative Perspectives','policy_path'=>'/about/submissions','category'=>'games',
+        'journal_title_filter'=>'/\b(?:video gam\w*|videogames?|digital games?|gaming|esports)\b/iu',
+    ],
+    'phedss-sport'=>[
+        'name'=>'FIEPS Serbia – Physical Education and Sport Through The Centuries','base'=>'https://phedss.fsfv-pr.rs/index.php/phedss',
+        'journal_title'=>'Physical Education and Sport Through The Centuries','policy_path'=>'/about/submissions',
+    ],
+    'sportif-bakis'=>[
+        'name'=>'Sportif Bakış','base'=>'https://sportifbakis.com/index.php/pub',
+        'journal_title'=>'Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi','policy_path'=>'/copyright','journal_atlas_layout'=>true,
+    ],
+    'vilnius-tech-games'=>[
+        'name'=>'Vilnius Gediminas Technical University','base'=>'https://journals.vilniustech.lt/index.php/CS',
+        'journal_title'=>'Creativity Studies','policy_path'=>'/about/submissions','category'=>'games',
+        'journal_title_filter'=>'/\b(?:video games?|videogames?|gaming|esports)\b/iu',
+    ],
+    'bhayangkara-jakarta-raya-university'=>[
+        'name'=>'Universitas Bhayangkara Jakarta Raya','base'=>'https://ejurnal.ubharajaya.ac.id/index.php/JCESPORTS',
+        'journal_title'=>'Journal Coaching Education Sports','policy_path'=>'/about/submissions',
+    ],
+    'universidad-de-la-frontera-sport'=>[
+        'name'=>'Universidad de La Frontera','base'=>'https://redfisica.ufro.cl/index.php/redfisica',
+        'journal_title'=>'Revista de Educación Física y Calidad de Vida','policy_path'=>'/about','language'=>'es',
+    ],
+    'universidad-de-jaen-jump'=>[
+        'name'=>'Universidad de Jaén – JUMP','base'=>'https://revistaselectronicas.ujaen.es/index.php/JUMP',
+        'journal_title'=>'JUMP','policy_path'=>'/about/submissions','feed_date_locale'=>'es','language'=>'es',
+    ],
+    'state-university-of-maringa-sport'=>[
+        'name'=>'Universidade Estadual de Maringá','base'=>'https://www.periodicos.uem.br/ojs/index.php/RevEducFis',
+        'journal_title'=>'Journal of Physical Education','policy_path'=>'/about','feed_date_locale'=>'pt',
+        'journal_english_metadata'=>true,
+    ],
+    'media-digital-publikasi-culture'=>[
+        'name'=>'Media Digital Publikasi',
+        'base'=>'https://journal.mediadigitalpublikasi.com/index.php/athena',
+        'journal_title'=>'Athena: Journal of Social, Culture and Society','policy_path'=>'/about','category'=>'media',
+        'journal_title_filter'=>'/\b(?:arts?|artistic|music|ethnomusicology|folklore|heritage|cinema|film|theatre|museum|photography|literature)\b/iu',
+    ],
+    'asers-publishing-sport'=>[
+        'name'=>'ASERS Publishing','base'=>'https://www.journals.aserspublishing.eu/jarsia',
+        'journal_title'=>'Journal of Advanced Research in Sports: Interdisciplinary Approach','policy_path'=>'/about/submissions',
+        'journal_require_language'=>false,
+        'journal_license_notice'=>'/^Copyright\s*©\s*\d{4} The Author\(s\)\. Published by ASERS Publishing \d{4}\. This is an open access article distributed under the terms of CC-BY 4\.0 license\.$/uD',
+    ],
+    'iermakov-sport-pedagogy'=>[
+        'name'=>'Sergii Iermakov – Pedagogy of Physical Culture and Sports',
+        'base'=>'https://sportpedagogy.org.ua/index.php/ppcs',
+        'journal_title'=>'Pedagogy of Physical Culture and Sports','policy_path'=>'/pages/view/ot-redakcii-e',
+        'journal_english_metadata'=>true,
+    ],
     'brazilian-computer-society-games'=>[
         'name'=>'Sociedade Brasileira de Computação',
         'base'=>'https://journals-sol.sbc.org.br/index.php/jis',
-        'journal_title'=>'Journal on Interactive Systems','policy_path'=>'/about','category'=>'games',
+        'journal_title'=>'Journal on Interactive Systems','policy_path'=>'/about/submissions','category'=>'games',
         'journal_title_filter'=>'/\b(?:games?|gaming|gamification|gameplay|videogames?|videojogos?|jogos?(?: digitais?)?)\b/iu',
     ],
     'lithuanian-sports-university'=>[
@@ -328,8 +955,8 @@ foreach ($openJournals as $key=>$journal) {
         'category'=>$journal['category']??'sport','policy'=>$base.$journal['policy_path'],
         'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
         'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-05',
-        'author_required'=>true,'language'=>$journal['language']??'en','journal_require_language'=>true,'no_endorsement'=>true,
-    ]+array_intersect_key($journal,['polish_film_layout'=>true,'journal_title_filter'=>true]);
+        'author_required'=>true,'language'=>$journal['language']??'en','journal_require_language'=>$journal['journal_require_language']??true,'no_endorsement'=>true,
+    ]+array_intersect_key($journal,['polish_film_layout'=>true,'journal_title_filter'=>true,'journal_english_metadata'=>true,'journal_license_notice'=>true,'feed_date_locale'=>true,'journal_atlas_layout'=>true,'journal_main_layout'=>true]);
 }
 $sources['european-centre-for-minority-issues']=[
     'automatic'=>true,'name'=>'European Centre for Minority Issues','hosts'=>['www.ecmi.de'],

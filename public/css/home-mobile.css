@@ -215,3 +215,6 @@
  .home-unified .daily-highlights .highlight-main .card-metadata{position:static;max-width:none}
  .home-unified .daily-highlights .highlight-card::after{display:none}
 }
+@media (max-width: 1023px) {
+ .home-unified .daily-highlights .highlight-main .card-metadata { display: none; }
+}

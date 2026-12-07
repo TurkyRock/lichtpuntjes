@@ -17,7 +17,7 @@
 @else
 <p>{{ $locale==='en'?'A kind gesture, a helpful hand or a lovely conversation.':'Een lief gebaar, een helpende hand of een fijn gesprek.' }}</p>
 @endif
-<a href="/momentjes?lang={{ $locale }}">{{ $locale==='en'?'Read the moments':'Lees de Momentjes' }} →</a>
+<a href="/momentjes?lang={{ $locale }}">{{ $locale==='en'?'Read the moments':'Lees de momentjes' }} →</a>
 </div>
 @if($dailyMoment?->user)
 <div class="daily-return-author">

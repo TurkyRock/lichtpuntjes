@@ -21,7 +21,7 @@
 .highlight-teaser{font-size:13px;line-height:1.5;color:#536862;margin:0 0 8px}
 .highlight-read{font-size:12px;font-weight:650;text-decoration:none;margin-top:auto}
 .daily-return-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 8px}
-.daily-return-card{position:relative;isolation:isolate;display:flex;align-items:center;gap:14px;min-width:0;min-height:112px;padding:14px 18px;background:#fff9e9 url('/images/scrap-paper-ivory.webp') center/cover;border:2px solid #efd06c;border-radius:9px 5px 10px 6px;box-shadow:0 3px 6px #36523b18}
+.daily-return-card{position:relative;isolation:isolate;display:flex;align-items:center;gap:14px;min-width:0;min-height:112px;padding:14px 18px;background:#fff9e9;border:2px solid #efd06c;border-radius:9px 5px 10px 6px;box-shadow:0 3px 6px #36523b18}
 .daily-return-card::after{content:"";position:absolute;inset:5px;z-index:-1;border:1px dashed #d9c991;border-radius:6px;pointer-events:none}
 .daily-return-moment{border-color:#a9bd99}.daily-return-moment::after{border-color:#bec9b2}
 .daily-return-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#f4d677;color:#315744;font:700 34px/1 Georgia,serif}
@@ -39,7 +39,7 @@
 .home-unified #grid>.homepage-daily-prompts{grid-column:1/-1;min-width:0;margin:4px 0 10px}
 .home-unified .homepage-daily-prompts>h2{margin:0 0 10px;color:#153e39;font:700 28px/1.15 Georgia,serif;letter-spacing:-.35px}
 .home-unified .homepage-prompt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.home-unified .homepage-prompt{min-width:0;padding:15px 17px;background:#fff9e9 url('/images/scrap-paper-ivory.webp') center/cover;border:2px solid #efcc69;border-radius:7px;box-shadow:0 2px 5px #36523b18}
+.home-unified .homepage-prompt{min-width:0;padding:15px 17px;background:#fff9e9;border:2px solid #efcc69;border-radius:7px;box-shadow:0 2px 5px #36523b18}
 .home-unified .homepage-prompt--story{border-color:#a5b997}
 .home-unified .homepage-prompt-tag{display:inline-block;padding:4px 9px;background:#f3d983 url('/images/button-paper-grain.svg');color:#254b3d;font-size:11px;font-weight:750}
 .home-unified .homepage-prompt h3{margin:6px 0 7px;color:#153e39;font:700 23px/1.12 Georgia,serif;letter-spacing:-.25px}

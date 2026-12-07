@@ -324,6 +324,27 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($nl,$candidate->fresh()->nl);
     }
 
+    public function test_gemini_rewrites_selected_news_and_the_local_audit_still_has_the_final_word():void {
+        config(['news.use_local_text_ai'=>true,'news.gemini_key'=>'test-key']);
+        $article=$this->story('nature','pending');
+        $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
+        $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $nl=['title'=>'Buurt maakt plek voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>['In het stadspark hebben buurtbewoners een bloemenplek aangelegd. Die is bedoeld voor wilde bijen en vlinders.']];
+        $en=['title'=>'Neighbours make room for wild bees','teaser'=>'Butterflies get more space too.','body'=>['Neighbours planted flowers in the city park to give wild bees and butterflies more space.']];
+        $this->mock(\App\Services\LocalAi::class,function($mock)use($nl,$en){
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek in het park.','nl'=>$nl,'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>false,'natural_language'=>true,'reason'=>'De teksten verschillen.']);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        $this->mock(\App\Services\GeminiJson::class,fn($mock)=>$mock->shouldReceive('rewritePublicNews')->once()
+            ->withArgs(fn($prompt,$title,$text)=>$title===$article->source_title && $text===$source)
+            ->andReturn(['nl'=>$nl,'en'=>$en]));
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->assertTrue(app(\App\Services\NewsTextAudit::class)->current($article->fresh()));
+    }
+
     public function test_repeated_publisher_cursor_keeps_searching_after_rejected_candidates():void {
         config(['news_hourly.per_category'=>1]);
         foreach(array_diff(NewsCategoryBalance::CATEGORIES,['nature']) as $category)$this->story($category);

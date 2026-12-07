@@ -67,8 +67,13 @@ final class PipelineStatus
             $rejected=(clone $recent)->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%');
             $rejectedCount=$rejected->count();
             if ($rejectedCount) {
-                $ids=$rejected->latest('updated_at')->latest('id')->limit(5)->pluck('id')->map(fn($id)=>'#'.$id)->implode(', ');
+                $latest=$rejected->latest('updated_at')->latest('id')->limit(5)->get(['id','reason']);
+                $ids=$latest->map(fn($article)=>'#'.$article->id)->implode(', ');
                 $alerts[]='LET OP: tweede taalcontrole: '.$rejectedCount.' artikel(en) afgekeurd in de afgelopen 24 uur. Laatste: '.$ids.'.';
+                if ($article=$latest->first()) {
+                    $reason=\Illuminate\Support\Str::squish(substr($article->reason,strlen(NewsImporter::FINAL_EDIT_REJECTION_PREFIX)));
+                    $alerts[]='Afkeurreden #'.$article->id.' — '.\Illuminate\Support\Str::limit($reason,240);
+                }
             }
             $failed=$recent->where('status','error')->where('reason',NewsImporter::FINAL_EDIT_ERROR)->count();
             if ($failed) {

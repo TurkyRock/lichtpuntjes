@@ -65,12 +65,17 @@ class FeedReader
             $published=trim((string)($item->pubDate ?? $item->pubdate));
             if ($published==='') continue;
             try{
-                if (($source['feed_date_locale']??null)==='es') {
+                if (isset($source['feed_date_locale'])) {
                     $published=preg_replace('/^[^,]+,\s*/u','',$published);
-                    $published=strtr($published,[
-                        'ene.'=>'Jan','feb.'=>'Feb','mar.'=>'Mar','abr.'=>'Apr','may.'=>'May','jun.'=>'Jun',
-                        'jul.'=>'Jul','ago.'=>'Aug','sep.'=>'Sep','oct.'=>'Oct','nov.'=>'Nov','dic.'=>'Dec',
-                    ]);
+                    $months=match($source['feed_date_locale']){
+                        'es'=>['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
+                        'pt'=>['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],
+                        default=>[],
+                    };
+                    if ($months!==[]) {
+                        $english=array_combine($months,['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']);
+                        $published=preg_replace_callback('/^(\d{1,2}\s+)([a-z]{3})\.?\s+/i',fn($match)=>$match[1].($english[strtolower($match[2])]??$match[2]).' ',$published);
+                    }
                 }
                 $date=\Carbon\CarbonImmutable::parse($published);
             }catch(\Throwable $e){continue;}

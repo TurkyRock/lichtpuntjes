@@ -1,23 +1,6 @@
 @once
 <link rel="stylesheet" href="/css/personal-news.css?v={{ filemtime(public_path('css/personal-news.css')) }}">
 @endonce
-@php($hasNewsPreferences=app(\App\Services\NewsPreferences::class)->enabled(auth()->user()))
-@if(auth()->check())
-<div class="personal-news-switch">
-@php($needsNewsPreferences=!$hasNewsPreferences && !auth()->user()->news_preferences_answered_at)
-<div class="personal-news-choices">
-<nav aria-label="{{ $locale==='en'?'News selection':'Nieuwsselectie' }}">
-@php($personalView=($feed['personalized']??false))
-@php($nearbyView=($feed['nearby']??false))
-@php($hasLocation=$hasNewsPreferences && \App\Support\StoryLocation::places(auth()->user()->news_preferences['place']??null,auth()->user()->news_preferences['region']??null))
-<a href="{{ $hasNewsPreferences ? \App\Support\StorySeo::home($locale,$category).'?view=for-you' : '/mijn-interesses?welcome=1&lang='.$locale }}" data-news-view="for-you" @if($personalView) aria-current="page" @endif>{{ $locale==='en'?'For you':'Voor jou' }}</a>
-<a href="{{ $hasLocation ? \App\Support\StorySeo::home($locale,$category).'?view=nearby' : '/mijn-interesses?lang='.$locale.'#preferencePlace' }}" data-news-view="nearby" @if($nearbyView) aria-current="page" @endif>{{ $locale==='en'?'Nearby':'Uit de buurt' }}</a>
-<a href="{{ \App\Support\StorySeo::home($locale,$category) }}?view=all" data-news-view="all" @if(!$personalView && !$nearbyView) aria-current="page" @endif>{{ $locale==='en'?'All bright spots':'Alle lichtpuntjes' }}</a>
-<a class="news-preference-edit{{ $needsNewsPreferences?' interests-unset':'' }}" href="/mijn-interesses?{{ $needsNewsPreferences?'welcome=1&':'' }}lang={{ $locale }}"><span aria-hidden="true">✦</span> {{ !$needsNewsPreferences?($locale==='en'?'My interests':'Mijn interesses'):($locale==='en'?'Choose your interests':'Kies je interesses') }}</a>
-</nav>
-</div>
-</div>
-@endif
 @php($selectedSort=in_array(request('sort'),['reads','likes'],true)?request('sort'):'newest')
 <div class="news-toolbar category-clothesline" role="region" aria-label="{{ $locale==='en'?'Choose a category and sort the news':'Kies een categorie en sorteer het nieuws' }}">
 <h2 class="mobile-news-heading">{{ $locale==='en'?'Discover bright spots':'Ontdek lichtpuntjes' }}</h2>

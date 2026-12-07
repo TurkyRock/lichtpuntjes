@@ -9,6 +9,7 @@
 <h3>Voor de kleine gelukjes.</h3><p>Ik ben Erik, de maker van Lichtpuntjes. Ik bouw aan een plek waar je even kunt opladen met iets positiefs. Fijn dat je er bent!</p><p>Er valt al zoveel ellende te lezen. Daarom doe ik het hier eens anders: geen negativiteit, maar goed nieuws, mooie momenten en verhalen die je laten glimlachen.</p><p>Ik verzamel positieve nieuwsverhalen van over de hele wereld én geef ruimte aan jouw eigen lichtpuntjes. Een bijzondere ontmoeting, een lief gebaar of gewoon iets kleins dat je dag mooier maakt. Want geluk zit vaak in de kleine dingen!</p>
 @endif
 </article>
+@include('shared.family-photo', ['en'=>$locale==='en'])
 <div class="story-paper story-quote"><span class="story-tape" aria-hidden="true"></span>
 @if($locale === 'en')
 <div class="story-quote-label">A little more today</div><div class="story-letter-word" role="img" aria-label="smile"><span aria-hidden="true">s</span><span aria-hidden="true">m</span><span aria-hidden="true">i</span><span aria-hidden="true">l</span><span aria-hidden="true">e</span></div><div class="story-handwritten">A small act of kindness can be a big bright spot.</div>

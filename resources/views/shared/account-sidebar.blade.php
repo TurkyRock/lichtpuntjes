@@ -14,6 +14,7 @@
    ['/mijn-bijdragen', null, $accountEn ? 'My donations' : 'Mijn donaties', request()->is('mijn-bijdragen'), 'donations'],
   ]],
   ['account', 'Account', [
+   ['/mijn-interesses', null, $accountEn ? 'News preferences' : 'Nieuwsvoorkeuren', request()->is('mijn-interesses'), 'settings'],
    ['/profiel/mail', null, $accountEn ? 'Email preferences' : 'Mailvoorkeuren', request()->is('profiel/mail'), 'mail'],
    ['/profiel', 'invite', $accountEn ? 'Invite a friend' : 'Nodig iemand uit', request()->is('profiel') && $sidebarSection === 'invite', 'invite'],
    ['/privacy/verzoeken', null, $accountEn ? 'My data' : 'Mijn gegevens', request()->is('privacy/verzoeken','profiel/email/*','beveiliging','beveiliging/*'), 'settings'],
