@@ -50,6 +50,14 @@ class PublicSeoTest extends TestCase {
   $article->nl=$text['nl'];
   $this->assertSame([1=>'De proefopstelling'],StorySeo::summaryHeadings($article,'nl'));
  }
+ public function test_a_brief_summary_can_show_a_heading_for_a_definition():void {
+  $article=new Article(['nl'=>[
+   'title'=>'Onderzoekers meten hoe droog planten zijn',
+   'body'=>['Een nieuw meetinstrument volgt hoe droog planten zijn.','Met vegetatievocht bedoelen de onderzoekers hoeveel water er in levende planten zit.'],
+   'headings'=>['','Wat betekent dat?'],
+  ]]);
+  $this->assertSame([1=>'Wat betekent dat?'],StorySeo::summaryHeadings($article,'nl'));
+ }
  public function test_highlights_are_excluded_from_the_homepage_and_feed_pagination():void {
   $author=User::factory()->create();
   $featured=$this->article(['origin'=>'community','author_id'=>$author->id]);

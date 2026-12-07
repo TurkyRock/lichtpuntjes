@@ -44,12 +44,13 @@ class StorySeo
    $wordCount>=100=>1,
    default=>0,
   };
-  if (!$budget) return [];
   $headings=$text['headings']??[];
   $result=[];
   foreach (array_values($body) as $index=>$paragraph) {
    if (!is_string($paragraph) || trim($paragraph)==='') continue;
    $heading=is_array($headings)?($headings[$index]??null):null;
+   if (!$budget && ($index!==1 || !is_string($heading)
+       || !in_array(Str::slug($heading),['wat-betekent-dat','what-does-that-mean'],true))) continue;
    if (is_string($heading) && trim($heading)!=='' && mb_strlen($heading)<=85
        && !str_ends_with(trim($heading),'…')
        && !str_starts_with(Str::slug($paragraph),Str::slug($heading))
@@ -58,7 +59,7 @@ class StorySeo
     continue;
    }
   }
-  if (count($result)<=$budget) return $result;
+  if (!$budget || count($result)<=$budget) return $result;
   $indices=array_keys($result);
   $selected=[];
   for ($section=0;$section<$budget;$section++) {
