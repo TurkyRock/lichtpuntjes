@@ -52,6 +52,12 @@ class Pool
                     $entry['title']=mb_substr($entry['title'],0,1000);
                     $entry['body']=mb_substr($entry['body'],0,12000);
                     $regions=$source['regions']??[];
+                    $titlePlaces=[];
+                    foreach ($source['regional_title_places']??[] as $place) {
+                        if (preg_match('/(?<![\pL\pN])'.preg_quote($place,'/').'(?![\pL\pN])/iu',$entry['title'])) $titlePlaces[]=$place;
+                    }
+                    $regions=[...$regions,...Regions::fromPlaces($titlePlaces)];
+                    $places=[...($source['places']??[]),...$titlePlaces];
                     // A regional pool is based on explicit province names in source text, not the publisher's office.
                     if($key==='rijksoverheid')foreach(Regions::ALL as $r=>$name)if(preg_match('/(?<![\pL])'.preg_quote($name,'/').'(?![\pL])/iu',$entry['title'].' '.$entry['body']))$regions[]=$r;
                     if (!empty($source['province_in_title'])) {
@@ -64,7 +70,7 @@ class Pool
                     if ($key==='frontiers-computer-science' && $category!=='games') continue;
                     $check['new_entries']+=DB::table('news_feed_entries')->insertOrIgnore($entry+[
                         'source_key'=>$key,'url_hash'=>hash('sha256',$entry['url']),'category'=>$category,
-                        'regions'=>json_encode(array_unique($regions)),'places'=>json_encode($source['places']??[]),
+                        'regions'=>json_encode(array_values(array_unique($regions))),'places'=>json_encode(array_values(array_unique($places))),
                         'created_at'=>now(),'updated_at'=>now(),
                     ]);
                 }

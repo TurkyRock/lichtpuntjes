@@ -1091,4 +1091,14 @@ foreach ($filmJournals as $key=>$journal) {
         'author_required'=>true,'language'=>'en','no_endorsement'=>true,
     ];
 }
+$sources['rijksvastgoedbedrijf']=[
+    'automatic'=>true,'name'=>'Rijksvastgoedbedrijf','hosts'=>['www.rijksvastgoedbedrijf.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.rijksvastgoedbedrijf.nl/actueel',
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'regional_title_places'=>['Amsterdam','Utrecht','Leeuwarden','Zaandam','Maastricht'],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.rijksvastgoedbedrijf.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
 return $sources;
