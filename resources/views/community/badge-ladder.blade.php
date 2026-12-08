@@ -18,12 +18,17 @@ $next=$progress['next'];
 <h2>{{ $en?'What made your day a little brighter?':'Wat maakte jouw dag lichter?' }}</h2>
 <a href="/mijn-momentjes?lang={{ $en?'en':'nl' }}#new-moment">{{ $en?'Share a moment':'Deel een momentje' }} <span aria-hidden="true">→</span></a>
 </article>
+<button type="button" class="badge-earn-invite badge-earn-invite-help" data-badge-guide-open aria-haspopup="dialog" aria-controls="badgeGuide">{{ $en?'How do I earn bright points?':'Hoe verdien ik lichtpuntjes?' }}</button>
 <article class="badge-earn-invite badge-earn-invite-story">
 <span class="badge-earn-invite-label">{{ $en?'Your own story':'Een eigen verhaal' }}</span>
 <h2>{{ $en?'What good initiative deserves more attention?':'Welk mooi initiatief verdient aandacht?' }}</h2>
 <a href="/lichtpuntje/schrijven?lang={{ $en?'en':'nl' }}">{{ $en?'Write a story':'Schrijf een verhaal' }} <span aria-hidden="true">→</span></a>
 </article>
 </div>
+<dialog id="badgeGuide" class="badge-guide-dialog" data-badge-guide aria-labelledby="badgePointsTitle">
+<form method="dialog"><button class="quiet">{{ $en?'Close':'Sluiten' }}</button></form>
+@include('community.points-explained')
+</dialog>
 <ol class="badge-path-grid">
 @foreach($progress['stages'] as $stage)
 @php

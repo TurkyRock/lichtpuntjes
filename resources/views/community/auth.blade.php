@@ -5,7 +5,7 @@
 @else
 @include('shared.privacy-note')<section class="panel auth-panel"><h1>{{ ['register'=>'Kom erbij. Breng je glimlach mee.','login'=>'Welkom terug, zonnetje.','forgot'=>'Even je wachtwoord kwijt?','reset'=>'Een frisse start.'][$mode] }}</h1>
 @if($mode==='register')@include('community.intentions')@include('community.points-explained')@endif
-@if($mode==='login' && session('pending_article_heart'))<p>Log in om dit artikel een hartje te geven. Daarna ga je terug naar het artikel.</p>@endif
+@if($mode==='login' && session('pending_article_heart'))<p>Log in om dit artikel een lichtpuntje te geven. Daarna ga je terug naar het artikel.</p>@endif
 @if(in_array($mode, ['register','login']))
 @if($mode==='login')@include('community.remember-device')@endif
 @include('community.social-buttons',['rememberControlId'=>$mode==='login'?'remember-device':null])

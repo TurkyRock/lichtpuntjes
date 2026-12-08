@@ -15,10 +15,10 @@
 @php($p=$card['publication'])
 @php($a=$card['article'])
 <article class="social-day-card social-day-card--{{ $card['kind'] }} {{ $kind===$card['kind']?'is-selected':'' }}">
-<span class="social-tape" aria-hidden="true"></span><div class="social-card-heading"><span aria-hidden="true">{{ ['daily'=>'☀','reads'=>'▤','likes'=>'♡'][$card['kind']] }}</span><strong>{{ $card['slot']['time'] }}</strong><span>{{ $card['slot']['label'] }}</span></div>
+<span class="social-tape" aria-hidden="true"></span><div class="social-card-heading"><span aria-hidden="true">{{ ['daily'=>'☀','reads'=>'▤','likes'=>'○'][$card['kind']] }}</span><strong>{{ $card['slot']['time'] }}</strong><span>{{ $card['slot']['label'] }}</span></div>
 @if($a && $card['usable'])<img class="social-article-image" src="{{ $p?->snapshot['photo']['url']??$a->photo['url'] }}" alt="" loading="lazy"><h2>{{ $p?->snapshot['title']??$a->nl['title'] }}</h2>
 <span class="social-chip">{{ $p?->first_shared_at?'Publicatieronde gestart':($p?'Vastgelegd · nog niet gedeeld':'Voorlopige kandidaat') }}</span>
-@else<div class="social-empty-image" aria-hidden="true">{{ ['daily'=>'☀','reads'=>'▤','likes'=>'♡'][$card['kind']] }}</div><h2>{{ $p?->status==='cancelled'?'Niet gepubliceerd':'Nog geen nieuwe kandidaat' }}</h2><p>Er wordt alleen een geschikt, nog niet gedeeld artikel gekozen.</p>@endif
+@else<div class="social-empty-image" aria-hidden="true">{{ ['daily'=>'☀','reads'=>'▤','likes'=>'○'][$card['kind']] }}</div><h2>{{ $p?->status==='cancelled'?'Niet gepubliceerd':'Nog geen nieuwe kandidaat' }}</h2><p>Er wordt alleen een geschikt, nog niet gedeeld artikel gekozen.</p>@endif
 <div class="social-small-channels">@foreach(config('social-publishing.channels') as $key=>$info)<img src="/images/share/{{ $key }}.svg" width="22" height="22" alt="{{ $info['label'] }}" title="{{ $info['label'] }}">@endforeach</div>
 <a class="button" href="{{ '/beheer/sociaal?'.http_build_query(['date'=>$date,'kind'=>$card['kind'],'channel'=>$channel]) }}#social-preview">Bekijk voorbeeld</a>
 @if(($card['rank']??0)>1)<p class="social-selection-note">Nummer {{ $card['rank'] }} gekozen. Hogere kandidaten zijn al gedeeld, gereserveerd of niet geschikt.</p>@endif

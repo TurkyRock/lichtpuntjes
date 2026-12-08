@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="/css/comment-board.css?v={{ filemtime(public_path('css/comment-board.css')) }}">
 <section class="conversation-board" id="myCommentsTitle" aria-label="{{ $en?'Your conversations':'Jouw gesprekken' }}">
  <div class="conversation-summary">
-  <p class="conversation-note"><span aria-hidden="true">♥</span><span><b>{{ $receivedHearts }}</b> {{ $en?($receivedHearts===1?'heart':'hearts'):($receivedHearts===1?'hartje':'hartjes') }}<br>{{ $en?'received in total':'in totaal gekregen' }}</span></p>
+  <p class="conversation-note"><span aria-hidden="true">●</span><span><b>{{ $receivedHearts }}</b> {{ $en?($receivedHearts===1?'bright point':'bright points'):($receivedHearts===1?'lichtpuntje':'lichtpuntjes') }}<br>{{ $en?'received in total':'in totaal gekregen' }}</span></p>
   <p class="conversation-note conversation-note--blue"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32"><path d="M4 4 28 3 29 23 14 24 6 30 6 24 3 23Z" fill="currentColor"/></svg><span><b>{{ $commentTotals['replies'] }}</b> {{ $en?($commentTotals['replies']===1?'reply':'replies'):($commentTotals['replies']===1?'antwoord':'antwoorden') }}<br>{{ $en?'to your comments':'op jouw reacties' }}</span></p>
   <p class="conversation-private">{{ $en?'Only you can see feedback on your comments.':'Alleen jij ziet de feedback op jouw reacties.' }}</p>
  </div>
@@ -21,7 +21,7 @@
  <article class="conversation-card {{ $available?'':'conversation-card--archived' }}" id="activity-article-{{ $article->id }}">
   <header class="conversation-heading">
    <div class="conversation-polaroid" aria-hidden="true">@if($photo)<img src="{{ $photo }}" alt="" loading="lazy">@else<span>☀</span>@endif</div>
-   <div class="conversation-title"><h2>{{ $title }}</h2>@if(!$available)<p>{{ $en?'This article is no longer on the site. Your comments are kept here.':'Dit artikel staat niet meer op de site. Je reacties blijven hier bewaard.' }}</p>@endif<p><b>♥ {{ $storyHearts+$replyHearts }}</b> {{ $en?'hearts received here':'hartjes hier gekregen' }}@if($article->author_id===$user->id) · {{ $storyHearts }} {{ $en?'on your article':'op jouw artikel' }}@endif · {{ $replyHearts }} {{ $en?'on your comments':'op jouw reacties' }}</p></div>
+   <div class="conversation-title"><h2>{{ $title }}</h2>@if(!$available)<p>{{ $en?'This article is no longer on the site. Your comments are kept here.':'Dit artikel staat niet meer op de site. Je reacties blijven hier bewaard.' }}</p>@endif<p><b>● {{ $storyHearts+$replyHearts }}</b> {{ $en?'bright points received here':'lichtpuntjes hier gekregen' }}@if($article->author_id===$user->id) · {{ $storyHearts }} {{ $en?'on your article':'op jouw artikel' }}@endif · {{ $replyHearts }} {{ $en?'on your comments':'op jouw reacties' }}</p></div>
    @if($available)<a class="button" href="/?story={{ $article->id }}&amp;lang={{ $en?'en':'nl' }}">{{ $en?'Read article ↗':'Naar artikel ↗' }}</a>@else<span class="conversation-unavailable">{{ $en?'Article unavailable':'Artikel niet meer beschikbaar' }}</span>@endif
   </header>
   @foreach($threads->get($article->id,[]) as $root)
@@ -41,7 +41,7 @@
  <div class="conversation-empty">
   <img src="/images/account-paper-sun.svg" width="80" height="80" alt="">
   <h2>{{ $en?'A kind word starts something lovely':'Een aardig woord maakt iets moois los' }}</h2>
-  <p>{{ $en?'Leave a comment on a story that makes you smile. You will find your conversations, hearts and replies here.':'Reageer op een verhaal dat je blij maakt. Hier vind je daarna je gesprekken, hartjes en antwoorden bij elkaar.' }}</p>
+  <p>{{ $en?'Leave a comment on a story that makes you smile. You will find your conversations, hearts and replies here.':'Reageer op een verhaal dat je blij maakt. Hier vind je daarna je gesprekken, lichtpuntjes en antwoorden bij elkaar.' }}</p>
   <a class="button" href="/?lang={{ $en?'en':'nl' }}">{{ $en?'Discover the stories':'Ontdek de lichtpuntjes' }}</a>
  </div>
  @endif
@@ -56,7 +56,7 @@
   <header class="conversation-heading">
    <div class="conversation-title">
     <h3>{{ \Illuminate\Support\Str::limit($moment->bodyFor(),100) }}</h3>
-    <p>♥ {{ $moment->hearts_count }} {{ $en?'hearts received':'hartjes gekregen' }}</p>
+    <p>● {{ $moment->hearts_count }} {{ $en?'bright points received':'lichtpuntjes gekregen' }}</p>
    </div>
    <a class="button" href="/momentjes/{{ $moment->id }}/reacties?lang={{ app()->getLocale() }}#reacties">{{ $en?'View moment':'Naar momentje' }}</a>
   </header>

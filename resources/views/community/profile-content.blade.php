@@ -35,7 +35,6 @@ $sectionTitles = [
 <section class="panel"><h2>{{ $profileEn ? 'Make someone’s day a little brighter' : 'Maak iemands dag een beetje lichter' }}</h2><p>{{ $profileEn ? 'Keep a little joy for yourself or share it with others. Have more to tell? Give your story some room.' : 'Bewaar een klein gelukje voor jezelf of deel het met anderen. Heb je meer te vertellen? Geef jouw verhaal de ruimte.' }}</p><div class="row"><a class="button" href="/lichtpuntje/delen?lang={{ app()->getLocale() }}">{{ $profileEn ? 'Share a bright spot' : 'Deel een lichtpuntje' }}</a><a class="button quiet" href="/mijn-lichtpuntjes?lang={{ app()->getLocale() }}">{{ $profileEn ? 'My stories & feedback' : 'Mijn verhalen & feedback' }}</a></div></section>
 @elseif($accountSection === 'badges')
 @include('community.badge-ladder')
-@include('community.points-explained')
 @elseif($accountSection === 'comments')
 @include('community.my-comments')
 @elseif($accountSection === 'invite')

@@ -1,5 +1,7 @@
 (()=>{
  'use strict';const grid=document.querySelector('.badge-path-grid');if(!grid)return;
+ const guide=document.querySelector('[data-badge-guide]');
+ document.querySelector('[data-badge-guide-open]')?.addEventListener('click',()=>guide?.showModal());
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.classList.add('badge-path-route');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
  const make=(tag,name)=>{const e=document.createElementNS(ns,tag);e.classList.add(name);svg.append(e);return e;};
  const base=make('path','badge-path-base-route'),old=make('path','badge-path-earned-route'),glow=make('path','badge-path-progress-route'),orb=make('circle','badge-path-light-orb');orb.setAttribute('r','5');old.style.display=glow.style.display=orb.style.display='none';grid.append(svg);

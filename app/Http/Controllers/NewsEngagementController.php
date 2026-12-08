@@ -139,11 +139,14 @@ class NewsEngagementController extends Controller {
                 ]);
                 if ($added) $a->increment('likes_count');
                 if ($added && (int)$a->author_id !== $userId) {
+                    if ($a->origin === 'community' && $a->author_id && ($author = \App\Models\User::find($a->author_id))) {
+                        app(\App\Services\Lightpoints::class)->award($author, "received:article:{$a->id}:{$userId}", 'article_light', 1, 'Je artikel heeft een lichtpuntje gekregen');
+                    }
                     // Older rewards included the day in their reference.
                     $legacyReward = DB::table('lightpoint_events')->where('user_id', $userId)
                         ->where('reference', 'like', 'heart:article:____-__-__:'.$a->id)->exists();
                     if (!$legacyReward) {
-                        $awarded = app(\App\Services\Lightpoints::class)->award($user, 'heart:article:'.$a->id, 'heart', 1, 'Je gaf wat liefde met een hartje');
+                        $awarded = app(\App\Services\Lightpoints::class)->award($user, 'heart:article:'.$a->id, 'heart', 1, 'Je gaf wat liefde met een lichtpuntje');
                     }
                 }
             } else {
@@ -152,7 +155,7 @@ class NewsEngagementController extends Controller {
             }
             app(\App\Services\NewsReadingInterests::class)->record($user,$a,'like',$desired);
             return ['likes_count'=>(int)$a->likes_count,'liked'=>$desired,'awarded'=>$awarded,'points_awarded'=>$awarded?1:0];
-        });
+        },3);
         return $stats;
     }
 }

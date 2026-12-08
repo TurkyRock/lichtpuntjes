@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 class PointsDiary
 {
- public const KINDS=['heart','read','return','comment','moment','share','invite'];
+ public const KINDS=['heart','article_light','moment_light','read','return','comment','moment','share','invite'];
  public function forUser(User $user):array {
   $base=DB::table('lightpoint_events')->where('user_id',$user->id);
   $days=(clone $base)->select('period')->groupBy('period')->orderByDesc('period')->paginate(3)->appends(['section'=>'points','lang'=>app()->getLocale()]);
@@ -26,7 +26,9 @@ class PointsDiary
  public static function label(array $group,bool $en):string {
   $n=$group['count'];$one=$n===1;
   return match($group['kind']){
-   'heart'=>$en?$n.' '.($one?'heart given':'hearts given'):$n.' '.($one?'hartje gegeven':'hartjes gegeven'),
+   'heart'=>$en?$n.' '.($one?'bright point given':'bright points given'):$n.' '.($one?'lichtpuntje gegeven':'lichtpuntjes gegeven'),
+   'article_light'=>$en?$n.' from your articles':$n.' verdiend met je artikelen',
+   'moment_light'=>$en?$n.' from your moments':$n.' verdiend met je momentjes',
    'read'=>$en?$n.' '.($one?'article read':'articles read'):$n.' '.($one?'artikel gelezen':'artikelen gelezen'),
    'return'=>$en?($one?'Stopped by':'Stopped by '.$n.' times'):($one?'Even langsgekomen':$n.' keer langsgekomen'),
    'comment'=>$en?$n.' '.($one?'friendly comment':'friendly comments'):$n.' vriendelijke '.($one?'reactie':'reacties'),

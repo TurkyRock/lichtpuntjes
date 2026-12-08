@@ -34,6 +34,21 @@ class HeartPointsTest extends TestCase {
   $m=$this->moment($this->member());$u->forceFill(['is_suspended'=>true])->save();$this->postJson('/momentjes/'.$m->id.'/hart',['liked'=>true])->assertForbidden();
   $this->assertDatabaseCount('moment_hearts',0);$this->assertDatabaseCount('lightpoint_events',0);
  }
+ public function test_contribution_author_receives_each_bright_point_once_and_sees_its_origin():void {
+  $author=$this->member();$reader=$this->member();
+  $article=$this->article(['origin'=>'community','author_id'=>$author->id]);
+  $moment=$this->moment($author);
+  $this->actingAs($reader);
+  foreach (['/news/'.$article->id.'/like','/momentjes/'.$moment->id.'/hart'] as $url) {
+   $this->postJson($url,['liked'=>true])->assertOk();
+   $this->postJson($url,['liked'=>false])->assertOk();
+   $this->postJson($url,['liked'=>true])->assertOk();
+  }
+  $this->assertSame(2,app(Lightpoints::class)->summary($author)['points']);
+  $this->actingAs($author)->postJson('/lichtpuntjes/meldingen?lang=nl')
+   ->assertOk()->assertJsonPath('notice.points',2)
+   ->assertJsonPath('notice.label','Verdiend met je eigen artikel(en) +1 · Verdiend met je eigen momentje(s) +1');
+ }
  public function test_private_and_public_moments_together_earn_only_one_daily_point():void {
   $u=$this->member();$private=$this->moment($u,['visibility'=>'private']);$public=$this->moment($u);$pending=$this->moment($u,['status'=>'pending']);
   $points=app(MomentModerator::class);$points->syncPoints($private);$points->syncPoints($public);$points->syncPoints($pending);$points->syncPoints($private);

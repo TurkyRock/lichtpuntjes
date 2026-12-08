@@ -17,17 +17,17 @@
    sameForms(id).forEach(f => {
     const b = f.querySelector('button'), en = document.documentElement.lang === 'en';
     b.textContent = f.hasAttribute('data-heart-list-separated') ? (result.liked ? '−' : '+')
-      : (result.liked ? '♥' : '♡') + ' ' + result.hearts_count;
+      : (result.liked ? '●' : '○') + ' ' + result.hearts_count;
     const counter = f.parentElement.querySelector('[data-heart-total]');
     if (counter) counter.textContent = result.hearts_count;
     b.setAttribute('aria-pressed', String(result.liked));
-    b.setAttribute('aria-label', en ? (result.liked ? 'Remove heart' : 'Give a heart') : (result.liked ? 'Hartje intrekken' : 'Geef een hartje'));
+    b.setAttribute('aria-label', en ? (result.liked ? 'Take back bright point' : 'Give a bright point') : (result.liked ? 'Lichtpuntje intrekken' : 'Geef een lichtpuntje'));
     f.querySelector('[name="liked"]').value = result.liked ? '0' : '1';
    });
    document.dispatchEvent(new CustomEvent('lichtpunt:points-check', {detail:{}}));
    document.dispatchEvent(new CustomEvent('lichtpunt:heart-changed', {detail:{url:'/hartjes/moment/'+id,count:result.hearts_count}}));
   } catch (error) {
-   sameForms(id).forEach(f => { f.querySelector('[role="status"]').textContent = document.documentElement.lang === 'en' ? 'Could not save your heart. Please try again.' : 'Je hartje kon niet worden opgeslagen. Probeer opnieuw.'; });
+   sameForms(id).forEach(f => { f.querySelector('[role="status"]').textContent = document.documentElement.lang === 'en' ? 'Could not save your bright point. Please try again.' : 'Je lichtpuntje kon niet worden opgeslagen. Probeer opnieuw.'; });
   } finally {pending.delete(id); busy(id, false);}
  });
 })();
@@ -38,7 +38,7 @@
  const dialog = document.createElement('dialog');
  dialog.className = 'heart-names-dialog';
  dialog.setAttribute('aria-labelledby', 'heartNamesTitle');
- dialog.innerHTML = '<header><h2 id="heartNamesTitle">'+(en?'Hearts':'Hartjes')+'</h2><button type="button" class="heart-names-close" aria-label="'+(en?'Close':'Sluiten')+'">×</button></header><div class="heart-names-panel"></div>';
+ dialog.innerHTML = '<header><h2 id="heartNamesTitle">'+(en?'Bright points':'Lichtpuntjes')+'</h2><button type="button" class="heart-names-close" aria-label="'+(en?'Close':'Sluiten')+'">×</button></header><div class="heart-names-panel"></div>';
  document.body.append(dialog);
  const panel = dialog.querySelector('.heart-names-panel');
  let request, opener;
@@ -71,7 +71,7 @@
     const avatar = document.createElement('span');
     avatar.className = 'heart-names-avatar';
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = Array.from(member.name.trim())[0]?.toLocaleUpperCase() ?? '♥';
+    avatar.textContent = Array.from(member.name.trim())[0]?.toLocaleUpperCase() ?? '●';
     if (member.photo && /^\/profielfotos\/\d+$/.test(member.photo)) {
      const photo = document.createElement('img');
      photo.alt = '';
@@ -85,7 +85,7 @@
     list.append(item);
    }
    if (list) status.remove();
-   else status.textContent = en ? 'No hearts yet.' : 'Nog geen hartjes.';
+   else status.textContent = en ? 'No bright points yet.' : 'Nog geen lichtpuntjes.';
    if (result.next_page) addButton(en?'Show more':'Toon meer', result.next_page);
   } catch {
    if (controller.signal.aborted) return;

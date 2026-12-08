@@ -1,7 +1,7 @@
 @php
 $c=$activityCalendar;$calendarMonth=$c['month'];$selected=$c['selected'];$en=$profileEn;
 $monthLink=fn($month)=>'/profiel?'.http_build_query(['lang'=>app()->getLocale(),'month'=>$month->format('Y-m')]).'#activity-calendar';
-$labels=$en?['read'=>'Articles read','heart'=>'Hearts given','moment'=>'Approved moments saved','comment'=>'Approved comments','story'=>'Original stories published','share'=>'Stories ready to share','invite'=>'Friends welcomed']:['read'=>'Artikelen gelezen','heart'=>'Hartjes gegeven','moment'=>'Goedgekeurde momentjes bewaard','comment'=>'Goedgekeurde reacties','story'=>'Eigen verhalen gepubliceerd','share'=>'Berichten klaargezet om te delen','invite'=>'Vrienden verwelkomd'];
+$labels=$en?['read'=>'Articles read','heart'=>'Hearts given','moment'=>'Approved moments saved','comment'=>'Approved comments','story'=>'Original stories published','share'=>'Stories ready to share','invite'=>'Friends welcomed']:['read'=>'Artikelen gelezen','heart'=>'Lichtpuntjes gegeven','moment'=>'Goedgekeurde momentjes bewaard','comment'=>'Goedgekeurde reacties','story'=>'Eigen verhalen gepubliceerd','share'=>'Berichten klaargezet om te delen','invite'=>'Vrienden verwelkomd'];
 @endphp
 <div class="activity-calendar-layout" id="activity-calendar">
 <section class="panel activity-calendar-sheet" aria-labelledby="activityCalendarTitle">

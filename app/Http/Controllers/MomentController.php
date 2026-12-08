@@ -35,13 +35,14 @@ class MomentController extends Controller {
  private function validateMoment(Request $r,?PositiveMoment $moment=null):array {\App\Services\ContributionConsent::validate($r);return $r->validate(['body'=>'required|string|min:3|max:500','visibility'=>['required',\Illuminate\Validation\Rule::in($moment?['private','public']:['public'])],'ai_processing'=>'accepted','image_processing'=>'sometimes|accepted','website'=>'prohibited']);}
  private function dispatch(PositiveMoment $m):void {try{ReviewMoment::dispatch($m->id,$m->revision);}catch(\Throwable $e){$m->update(['status'=>'doubt','reason'=>['nl'=>'De controle kon niet starten. Probeer later opnieuw.','en'=>'Review could not start. Please retry later.']]);}}
  public function heart(Request $r,PositiveMoment $moment){
-  $v=$r->validate(['liked'=>'required|boolean']);abort_if($r->user()->id===$moment->user_id,422,'Een hartje is voor iemand anders.');
+  $v=$r->validate(['liked'=>'required|boolean']);abort_if($r->user()->id===$moment->user_id,422,'Een lichtpuntje is voor iemand anders.');
   $stats=DB::transaction(function()use($r,$moment,$v){
    $u=\App\Models\User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();abort_if($u->is_suspended,403);abort_unless($u->community_accepted_at,403);
    $m=PositiveMoment::whereKey($moment->id)->publicVisible()->lockForUpdate()->first();abort_unless($m,404);$awarded=false;
    if($v['liked']){
-    DB::table('moment_hearts')->insertOrIgnore(['moment_id'=>$m->id,'user_id'=>$u->id,'created_at'=>now()]);
-    $awarded=app(\App\Services\Lightpoints::class)->award($u,'heart:moment:'.now('Europe/Amsterdam')->toDateString().':'.$m->id,'heart',1,'Je gaf wat liefde met een hartje');
+    $added=DB::table('moment_hearts')->insertOrIgnore(['moment_id'=>$m->id,'user_id'=>$u->id,'created_at'=>now()]);
+    if($added)app(\App\Services\Lightpoints::class)->award($m->user,"received:moment:{$m->id}:{$u->id}",'moment_light',1,'Je momentje heeft een lichtpuntje gekregen');
+    $awarded=app(\App\Services\Lightpoints::class)->award($u,'heart:moment:'.now('Europe/Amsterdam')->toDateString().':'.$m->id,'heart',1,'Je gaf wat liefde met een lichtpuntje');
    }else DB::table('moment_hearts')->where('moment_id',$m->id)->where('user_id',$u->id)->delete();
    return ['moment_id'=>(string)$m->id,'liked'=>(bool)$v['liked'],'hearts_count'=>$m->hearts()->where('is_suspended',false)->count(),'awarded'=>$awarded,'points_awarded'=>$awarded?1:0];
   },3);

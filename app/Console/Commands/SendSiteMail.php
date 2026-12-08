@@ -75,7 +75,7 @@ class SendSiteMail extends Command
         $reads=DB::table('article_reads')->where('read_date',$date->toDateString());
         $hearts=DB::table('user_article_likes')->whereBetween('created_at',[$date->startOfDay()->utc(),$date->utc()])
             ->whereIn('user_id',User::where('is_suspended',false)->select('id'));
-        foreach ([[$reads,['Meest gelezen','Most read']],[$hearts,['Meest geliefd','Most loved']]] as [$events,$label]) {
+        foreach ([[$reads,['Meest gelezen','Most read']],[$hearts,['Meeste lichtpuntjes','Most bright points']]] as [$events,$label]) {
             $rank=$events->select('article_id')->selectRaw('COUNT(*) AS total')->groupBy('article_id');
             $ranked=Article::visible()->joinSub($rank,'mail_rank',fn($join)=>$join->on('articles.id','=','mail_rank.article_id'))
                 ->orderByDesc('mail_rank.total')->orderByDesc('articles.id')->select('articles.*')->limit(10)->get();

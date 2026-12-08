@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class SiteMailPreferences
 {
     public const OPTIONS = [
-        'daily'=>['Elke dag drie lichtpuntjes in mijn inbox: het lichtpuntje van de dag, het meest gelezen en het meest geliefde artikel.','Send me three bright spots each day: the daily pick, the most-read article and the most-loved article.'],
+        'daily'=>['Elke dag drie lichtpuntjes in mijn inbox: het lichtpuntje van de dag, het meest gelezen en het artikel met de meeste lichtpuntjes.','Send me three bright spots each day: the daily pick, the most-read article and the most-loved article.'],
         'updates'=>['Houd me af en toe op de hoogte van nieuws en nieuwe functies van Jouw Lichtpuntjes.','Keep me posted occasionally about news and new features from Jouw Lichtpuntjes.'],
         'replies'=>['Mail me als iemand reageert op mijn verhaal, reactie of momentje.','Email me when someone replies to my story, comment or moment.'],
     ];

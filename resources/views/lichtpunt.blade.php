@@ -25,7 +25,7 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 <p class="mobile-home-tagline">{{ $locale==='en'?'your daily dose of positive news':'jouw dagelijkse dosis positief nieuws' }}</p>
 <p class="welcome-subtitle" data-i="intro">{{ $locale==='en'?'Here you’ll find only good news and positivity.':'Hier vind je alleen maar goed nieuws en positiviteit.' }}</p>
 <div class="daily-welcome-actions"><button type="button" class="daily-yellow" id="openSiteShare" aria-haspopup="dialog" aria-controls="siteShareDialog"><img src="/images/share/paper-share.svg" width="18" height="18" alt=""><span data-i="siteShare">{{ $locale==='en'?'Share':'Delen' }}</span></button><button type="button" class="daily-yellow" id="openStart" aria-haspopup="dialog" aria-controls="startDialog"><img src="/images/share/home.svg" width="18" height="18" alt=""><span data-i="startLink">{{ $locale==='en'?'Set as homepage':'Als startpagina' }}</span></button>
-<button type="button" class="daily-yellow" id="openFollowUs" aria-haspopup="dialog" aria-controls="followUsDialog"><span aria-hidden="true">♡</span><span data-nav-nl="Volg ons" data-nav-en="Follow us">{{ $locale==='en'?'Follow us':'Volg ons' }}</span></button>
+<button type="button" class="daily-yellow" id="openFollowUs" aria-haspopup="dialog" aria-controls="followUsDialog"><span aria-hidden="true">○</span><span data-nav-nl="Volg ons" data-nav-en="Follow us">{{ $locale==='en'?'Follow us':'Volg ons' }}</span></button>
 
 </div></div></section>
 <p class="mobile-daily-greeting"><span>{{ $locale==='en'?'A little light for today':'Een beetje licht voor vandaag' }}</span></p>
@@ -58,7 +58,7 @@ document.querySelector('.mobile-about-toggle')?.addEventListener('click',event=>
 const seoCatalog=@json($seoCatalog);
 const initialFeed=@json($feed);const detailRelated=@json($seoRelated ?? []);const detailStory=@json($seoStory ?? null);const isDetail=detailStory!==null;const detailBreadcrumb=isDetail?(document.querySelector('.story-breadcrumb')?.outerHTML||''):'';
 @php($initialSort = in_array(request('sort'), ['reads','likes'], true) ? request('sort') : 'newest')
-let sort=@json($initialSort),openedStory=detailStory,rankDirty=false,actionMessage=@json(session('article_heart_status')==='given' ? ($locale==='en'?'Heart given':'Hartje gegeven') : (session('article_heart_status')==='rules' ? ($locale==='en'?'Accept the community rules in your account to give a heart.':'Bevestig de huisregels in je profiel om een hartje te geven.') : ''));const pendingLikes=new Set();const mobileHomeMedia=matchMedia('(max-width:1023px)');let mobileHomeLimit=3;const compactHome=()=>!isDetail&&mobileHomeMedia.matches;mobileHomeMedia.addEventListener('change',()=>render());let data=initialFeed.articles;let feedState="ready";let currentPage=initialFeed.pagination.current_page;let pagination=initialFeed.pagination;let feedController=null;let feedVersion=0;let feedMinHeight=null;
+let sort=@json($initialSort),openedStory=detailStory,rankDirty=false,actionMessage=@json(session('article_heart_status')==='given' ? ($locale==='en'?'Bright point given':'Lichtpuntje gegeven') : (session('article_heart_status')==='rules' ? ($locale==='en'?'Accept the community rules in your account to give a bright point.':'Bevestig de huisregels in je profiel om een lichtpuntje te geven.') : ''));const pendingLikes=new Set();const mobileHomeMedia=matchMedia('(max-width:1023px)');let mobileHomeLimit=3;const compactHome=()=>!isDetail&&mobileHomeMedia.matches;mobileHomeMedia.addEventListener('change',()=>render());let data=initialFeed.articles;let feedState="ready";let currentPage=initialFeed.pagination.current_page;let pagination=initialFeed.pagination;let feedController=null;let feedVersion=0;let feedMinHeight=null;
 let lang=@json($locale),category=@json($category),opened=detailStory?detailStory.id:null;const $=id=>document.getElementById(id);const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function homePath(cat='all',page=1,language=lang){let path=language==='en'?'/en':'/';if(cat!=='all')path=language==='en'?'/en/topics/'+cat:'/nl/onderwerp/'+cat;const params=new URLSearchParams();if(page>1)params.set('page',String(page));if(sort!=='newest')params.set('sort',sort);if(signedIn)params.set('view',newsView);return path+(params.size?'?'+params:'')}
@@ -117,7 +117,7 @@ function categoryLineLink(c,t){
 }
 function keepSelectedCategoryVisible(){requestAnimationFrame(()=>{const list=$('filters'),selected=list?.querySelector('[aria-current="page"]');if(list&&selected&&list.scrollWidth>list.clientWidth){const delta=selected.getBoundingClientRect().left-list.getBoundingClientRect().left;if(delta<0||delta+selected.offsetWidth>list.clientWidth)list.scrollLeft+=delta-8;}});}
 function renderSortTabs(){
- const labels=lang==='nl'?{newest:'Nieuwste',reads:'Meest gelezen',likes:'Meeste likes'}:{newest:'Latest',reads:'Most read',likes:'Most liked'};
+ const labels=lang==='nl'?{newest:'Nieuwste',reads:'Meest gelezen',likes:'Meeste lichtpuntjes'}:{newest:'Latest',reads:'Most read',likes:'Most bright points'};
  const select=$('newsSort');select.innerHTML=Object.entries(labels).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');select.value=sort;
  $('filters').querySelectorAll('[data-cat]').forEach(a=>a.href=homePath(a.dataset.cat));if($('mobileTopic'))$('mobileTopic').value=category;
 }
@@ -162,8 +162,8 @@ window.addEventListener('popstate',()=>{
 });
 function engagementMarkup(d){
     const views=Number.isInteger(d.views_count)?d.views_count:0,likes=Number.isInteger(d.likes_count)?d.likes_count:0;
-    const text=lang==='nl'?'gelezen':'reads',label=!signedIn?(lang==='nl'?'Log in om een hartje te geven':'Log in to like'):d.liked?(lang==='nl'?'Like verwijderen':'Remove like'):(lang==='nl'?'Vind ik leuk':'Like this story');
-    return '<div class="engagement" data-engagement="'+esc(d.id)+'"><span data-read-count>'+views+' '+text+'</span><button type="button" class="like-button" data-like="'+esc(d.id)+'" aria-pressed="'+!!d.liked+'" aria-label="'+label+'"'+(pendingLikes.has(d.id)?' disabled':'')+'><span aria-hidden="true">'+(d.liked?'♥':'♡')+'</span> '+likes+'</button></div>';
+    const text=lang==='nl'?'gelezen':'reads',label=!signedIn?(lang==='nl'?'Log in om een lichtpuntje te geven':'Log in to give a bright point'):d.liked?(lang==='nl'?'Lichtpuntje intrekken':'Take back bright point'):(lang==='nl'?'Geef een lichtpuntje':'Give a bright point');
+    return '<div class="engagement" data-engagement="'+esc(d.id)+'"><span data-read-count>'+views+' '+text+'</span><button type="button" class="like-button" data-like="'+esc(d.id)+'" aria-pressed="'+!!d.liked+'" aria-label="'+label+'"'+(pendingLikes.has(d.id)?' disabled':'')+'><span aria-hidden="true">'+(d.liked?'●':'○')+'</span> '+likes+'</button></div>';
 }
 async function postEngagement(id,action,body={}){
     const response=await fetch('/news/'+encodeURIComponent(id)+'/'+action+'?lang='+lang,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(body)});
@@ -171,7 +171,7 @@ async function postEngagement(id,action,body={}){
 }
 function paintEngagement(id){
  const d=data.find(d=>d.id===id)||openedStory;if(!d||d.id!==id)return;
- document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.disabled=pendingLikes.has(id);b.setAttribute('aria-pressed',String(!!d.liked));b.setAttribute('aria-label',lang==='nl'?(d.liked?'Like verwijderen':'Vind ik leuk'):(d.liked?'Remove like':'Like this story'));b.innerHTML=b.hasAttribute('data-newspaper-like')?newspaperLikeContents(d):'<span aria-hidden="true">'+(d.liked?'♥':'♡')+'</span> '+d.likes_count;});
+ document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-disabled',String(pendingLikes.has(id)));b.setAttribute('aria-pressed',String(!!d.liked));b.setAttribute('aria-label',lang==='nl'?(d.liked?'Lichtpuntje intrekken':'Geef een lichtpuntje'):(d.liked?'Take back bright point':'Give a bright point'));b.innerHTML=b.hasAttribute('data-newspaper-like')?newspaperLikeContents(d):'<span aria-hidden="true">'+(d.liked?'●':'○')+'</span> '+d.likes_count;});
  document.querySelectorAll('[data-engagement]').forEach(w=>{if(w.dataset.engagement===id){const t=w.querySelector('[data-read-count]');if(t){if(w.classList.contains('newspaper-engagement'))t.innerHTML=newspaperReadContents(d);else t.textContent=d.views_count+' '+(lang==='nl'?'gelezen':'reads');}}});
 }
 function updateStats(id,stats){
@@ -209,10 +209,11 @@ async function setLike(id){
     }
     const d=data.find(d=>d.id===id)||openedStory;
     if(!d||d.id!==id||pendingLikes.has(id))return;
-    pendingLikes.add(id);actionMessage='';$('actionNotice').textContent='';const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent='';paintEngagement(id);
-    try{const result=await postEngagement(id,'like',{liked:!d.liked});updateStats(id,result);document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}));document.dispatchEvent(new CustomEvent('lichtpunt:heart-changed',{detail:{url:'/hartjes/artikel/'+id,count:result.likes_count}}))}
-    catch(e){actionMessage=lang==='nl'?(e.message==='Engagement unavailable'?'Je like kon niet worden opgeslagen. Probeer opnieuw.':e.message):'Your like could not be saved. Check your account and try again.';$('actionNotice').textContent=actionMessage;const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent=actionMessage}
-    finally{pendingLikes.delete(id);paintEngagement(id)}
+    pendingLikes.add(id);actionMessage='';const feedNotice=$('actionNotice');if(feedNotice)feedNotice.textContent='';const notice=$('article').querySelector('[data-article-notice]');if(notice)notice.textContent='';paintEngagement(id);
+    let litNow=false;
+    try{const result=await postEngagement(id,'like',{liked:!d.liked});updateStats(id,result);litNow=result.liked;document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}));document.dispatchEvent(new CustomEvent('lichtpunt:heart-changed',{detail:{url:'/hartjes/artikel/'+id,count:result.likes_count}}))}
+    catch(e){actionMessage=lang==='nl'?(e.message==='Engagement unavailable'?'Je lichtpuntje kon niet worden opgeslagen. Probeer opnieuw.':e.message):'Your bright point could not be saved. Check your account and try again.';if(feedNotice)feedNotice.textContent=actionMessage;if(notice)notice.textContent=actionMessage}
+    finally{pendingLikes.delete(id);paintEngagement(id);if(litNow)$('article').querySelector('[data-newspaper-like] .newspaper-heart')?.classList.add('lightpoint-burst')}
 }
 if($('mobileTopic')){
  document.body.classList.add('daily-light-enhanced');
@@ -223,7 +224,7 @@ $('newsSort').addEventListener('change',e=>{
  const value=e.target.value;if(!['newest','reads','likes'].includes(value)||value===sort)return;
  sort=value;currentPage=1;rankDirty=false;updateFeedNavigation();loadFeed();
 });
-$('article').addEventListener('click',e=>{const button=e.target.closest('[data-like]');if(button)setLike(button.dataset.like)});
+$('article').addEventListener('click',e=>{const button=e.target.closest('[data-like]');if(button){e.preventDefault();setLike(button.dataset.like)}});
 function renderPagination(){
     const nav=$('pagination');
     nav.setAttribute('aria-label',lang==='nl'?'Nieuwspagina’s':'News pages');
@@ -322,7 +323,7 @@ function threadCommentMarkup(id,c,seen=new Set()){
  const nl=lang==='nl',s=threadState[id]||{},branch=s.replies?.[c.id],count=Number.isInteger(c.replies_count)?c.replies_count:0,expanded=!!branch?.expanded;
  const avatar=typeof c.avatar==='string'&&/^\/profielfotos\/[1-9][0-9]*$/.test(c.avatar)?'<img class="comment-avatar" src="'+esc(c.avatar)+'" width="36" height="36" loading="lazy" alt="">':'';
  let out='<div class="comment-item" data-comment-id="'+esc(c.id)+'"><div class="comment-author">'+avatar+'<strong>'+esc(c.name)+'</strong></div><p>'+esc(c.body)+'</p><div class="comment-foot"><small>'+esc(new Intl.DateTimeFormat(nl?'nl-NL':'en-GB',{dateStyle:'medium'}).format(new Date(c.date)))+'</small>';
- if(c.can_heart)out+='<button type="button" class="reply-button" data-comment-heart="'+esc(c.id)+'" aria-pressed="'+!!c.hearted+'" aria-label="'+(nl?'Hartje voor deze reactie':'Heart this comment')+'">'+(c.hearted?'♥':'♡')+' '+Number(c.hearts_count||0)+'</button>';else out+='<span>♥ '+Number(c.hearts_count||0)+'</span>';
+ if(c.can_heart)out+='<button type="button" class="reply-button" data-comment-heart="'+esc(c.id)+'" aria-pressed="'+!!c.hearted+'" aria-label="'+(nl?'Lichtpuntje voor deze reactie':'Give this comment a bright point')+'">'+(c.hearted?'●':'○')+' '+Number(c.hearts_count||0)+'</button>';else out+='<span>● '+Number(c.hearts_count||0)+'</span>';
  if(signedIn&&s.can_comment)out+='<button type="button" class="reply-button" data-reply="'+esc(c.id)+'"'+(commentSending?' disabled':'')+'>'+(nl?'Reageren':'Reply')+'</button>';
  out+='<a href="/melden/comment/'+encodeURIComponent(c.id)+'?lang='+lang+'">'+(nl?'Melden':'Report')+'</a></div>';
  if(count>0){
@@ -357,7 +358,7 @@ function communityMarkup(id){
  let out='<section '+(isDetail?'id="comments" ':'')+'class="community-thread newspaper-community" aria-label="'+(nl?'Vriendelijke reacties':'Friendly comments')+'">'+((s.offerReplyMail || initialReplyMailOffer===String(id))?$('replyMailPrompt').innerHTML:'')+'<div class="community-layout"><div class="community-compose"><div class="community-heading"><h3>'+(nl?'Geef een glimlach door':'Pass on a smile')+'</h3></div><p class="community-intro">'+(nl?'Een compliment, een vriendelijke vraag of gewoon iets leuks: je bent welkom.':'A compliment, a friendly question or a little kindness: you are welcome.')+'</p>';
  if(signedIn&&s.can_comment&&replyTargets[id])out+='<div class="reply-target">'+(nl?'Je antwoordt op de reactie van ':'Replying to ')+esc(replyTargets[id].name)+' <button type="button" data-cancel-reply>'+ (nl?'Annuleren':'Cancel')+'</button></div>';
  if(signedIn&&s.can_comment)out+='<form id="commentForm" data-comment="'+esc(id)+'"><label for="commentBody">'+(replyTargets[id]?(nl?'Jouw vriendelijke antwoord':'Your friendly reply'):(nl?'Jouw positieve bijdrage':'Your positive contribution'))+'</label><textarea id="commentBody" name="body" minlength="3" maxlength="1000" required'+(commentSending?' disabled':'')+' placeholder="'+(nl?'Wat maakt jou blij aan dit verhaal?':'What makes you smile about this story?')+'">'+esc(commentDrafts[id]||'')+'</textarea>'+compactCommentConsent(id)+'<div class="community-honeypot" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div><button class="primary comment-submit"'+(commentSending?' disabled':'')+'>'+(commentSending?(nl?'Je glimlach wordt gekeurd…':'Reviewing your smile…'):(nl?'Verstuur je glimlach ☀':'Send your smile ☀'))+'</button></form>';
- else out+='<p class="community-login"><a href="'+(signedIn?'/profiel':'/inloggen')+'?lang='+lang+'">'+(signedIn?(nl?'Bevestig je e-mail en huisregels om te reageren.':'Confirm your email and community rules to comment.'):(nl?'Log in om een hartje of reactie achter te laten.':'Log in to leave a like or a comment.'))+'</a></p>';
+ else out+='<p class="community-login"><a href="'+(signedIn?'/profiel':'/inloggen')+'?lang='+lang+'">'+(signedIn?(nl?'Bevestig je e-mail en huisregels om te reageren.':'Confirm your email and community rules to comment.'):(nl?'Log in om een lichtpuntje of reactie achter te laten.':'Log in to give a bright point or leave a comment.'))+'</a></p>';
  out+='<p class="comment-message" role="status">'+esc(s.message||'')+'</p>';
  (s.own||[]).forEach(c=>{out+='<div class="comment-item"><small>'+(nl?'Alleen voor jou zichtbaar · ':'Visible only to you · ')+esc(statusLabels[c.status]||'')+'</small><p>'+esc(c.body)+'</p></div>'});
  out+='<details class="community-guidelines"><summary>'+(nl?'Zo houden we het gezellig':'Keeping it friendly')+'</summary><p class="community-rules">'+(nl?'Vier dit verhaal, geef een compliment of stel een vriendelijke vraag. Geen aanvallen, gemopper of meningsdiscussies. We keuren reacties vóór plaatsing.':'Celebrate this story, share appreciation or ask a friendly question. No personal attacks, rants or polarising debates. Comments are reviewed before publication.')+' <a href="/huisregels?lang='+lang+'">'+(nl?'Onze bedoeling':'Our purpose')+'</a></p></details></div><div class="community-conversation">';
@@ -417,7 +418,7 @@ async function copyStoryLink(url,inputId='shareUrl'){
 async function handleShareClick(e){
  const repliesToggle=e.target.closest('[data-toggle-replies]');if(repliesToggle&&opened){const id=opened,parentId=repliesToggle.dataset.toggleReplies,s=threadState[id]||(threadState[id]={});s.replies||={};const branch=s.replies[parentId];if(!branch){await loadReplies(id,parentId);return;}branch.expanded=!branch.expanded;renderArticle();return;}
  const repliesPage=e.target.closest('[data-replies-page]');if(repliesPage&&opened){await loadReplies(opened,repliesPage.dataset.repliesParent,Number(repliesPage.dataset.repliesPage));return;}
- const heart=e.target.closest('[data-comment-heart]');if(heart&&opened){const storyId=opened,c=findThreadComment(storyId,heart.dataset.commentHeart);if(!c||heart.disabled)return;heart.disabled=true;try{const r=await fetch('/comments/'+encodeURIComponent(c.id)+'/heart?lang='+lang,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({liked:!c.hearted})});const result=await r.json();if(!r.ok)throw Error(result.message||'');c.hearted=result.liked;c.hearts_count=result.hearts_count;}catch(error){threadState[storyId].message=error.message||(lang==='nl'?'Het hartje kon niet worden opgeslagen.':'Your heart could not be saved.');}finally{heart.disabled=false;if(opened===storyId)renderArticle();}return;}
+ const heart=e.target.closest('[data-comment-heart]');if(heart&&opened){const storyId=opened,c=findThreadComment(storyId,heart.dataset.commentHeart);if(!c||heart.disabled)return;heart.disabled=true;try{const r=await fetch('/comments/'+encodeURIComponent(c.id)+'/heart?lang='+lang,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({liked:!c.hearted})});const result=await r.json();if(!r.ok)throw Error(result.message||'');c.hearted=result.liked;c.hearts_count=result.hearts_count;}catch(error){threadState[storyId].message=error.message||(lang==='nl'?'Het lichtpuntje kon niet worden opgeslagen.':'Your bright point could not be saved.');}finally{heart.disabled=false;if(opened===storyId)renderArticle();}return;}
  const reply=e.target.closest('[data-reply]');if(reply&&opened){if(commentSending)return;const c=findThreadComment(opened,reply.dataset.reply);if(c){replyTargets[opened]={id:String(c.id),name:c.name};renderArticle();const input=$('commentBody');if(input){input.focus();input.scrollIntoView({block:'nearest',behavior:'auto'});}}return;}
  if(e.target.closest('[data-cancel-reply]')&&opened){if(commentSending)return;delete replyTargets[opened];renderArticle();return;}
 

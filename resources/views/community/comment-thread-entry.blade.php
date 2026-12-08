@@ -13,8 +13,8 @@
   </div>
   <div class="conversation-body"><p>{{ $comment->bodyFor() }}</p>
    @if($visible && $available && $rootVisible && $canParticipate && !$mine)
-   <form method="post" action="/comments/{{ $comment->id }}/heart?lang={{ $en?'en':'nl' }}" class="conversation-heart">@csrf<input type="hidden" name="liked" value="{{ $comment->hearted?0:1 }}"><button class="quiet" aria-pressed="{{ $comment->hearted?'true':'false' }}" aria-label="{{ $comment->hearted?($en?'Remove heart':'Hartje intrekken'):($en?'Give a heart':'Geef een hartje') }}"><span aria-hidden="true">{{ $comment->hearted?'♥':'♡' }}</span> {{ $comment->hearts_count }}</button></form>
-   @else<span class="conversation-heart-count" aria-label="{{ $en?'Hearts':'Hartjes' }}">♥ {{ $comment->hearts_count }}</span>@endif
+   <form method="post" action="/comments/{{ $comment->id }}/heart?lang={{ $en?'en':'nl' }}" class="conversation-heart">@csrf<input type="hidden" name="liked" value="{{ $comment->hearted?0:1 }}"><button class="quiet" aria-pressed="{{ $comment->hearted?'true':'false' }}" aria-label="{{ $comment->hearted?($en?'Take back bright point':'Lichtpuntje intrekken'):($en?'Give a bright point':'Geef een lichtpuntje') }}"><span aria-hidden="true">{{ $comment->hearted?'●':'○' }}</span> {{ $comment->hearts_count }}</button></form>
+   @else<span class="conversation-heart-count" aria-label="{{ $en?'Bright points':'Lichtpuntjes' }}">● {{ $comment->hearts_count }}</span>@endif
   </div>
   @if($mine)@include('community.comment-feedback')@endif
   @if(!$mine && $visible && $available && $rootVisible && $canParticipate)

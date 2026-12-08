@@ -9,7 +9,7 @@ class CommentConversationController extends Controller
  public function heart(Request $r,Comment $comment){
   abort_unless($r->user()->community_accepted_at,403);$v=$r->validate(['liked'=>'required|boolean']);
   $result=DB::transaction(function()use($r,$comment,$v){
-   User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$c=Comment::whereKey($comment->id)->visible()->lockForUpdate()->first();abort_unless($c&&Article::visible()->whereKey($c->article_id)->exists(),404);abort_if($c->user_id===$r->user()->id,422,'Je kunt geen hartje geven aan je eigen reactie.');
+   User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();$c=Comment::whereKey($comment->id)->visible()->lockForUpdate()->first();abort_unless($c&&Article::visible()->whereKey($c->article_id)->exists(),404);abort_if($c->user_id===$r->user()->id,422,'Je kunt geen lichtpuntje geven aan je eigen reactie.');
    $root=app(CommentConversations::class)->root($c);abort_unless(Comment::visible()->whereKey($root->id)->exists(),404);
    if($v['liked'])DB::table('comment_hearts')->insertOrIgnore(['comment_id'=>$c->id,'user_id'=>$r->user()->id,'created_at'=>now()]);else DB::table('comment_hearts')->where('comment_id',$c->id)->where('user_id',$r->user()->id)->delete();
    return ['comment_id'=>(string)$c->id,'liked'=>(bool)$v['liked'],'hearts_count'=>$c->hearts()->where('users.is_suspended',false)->count()];

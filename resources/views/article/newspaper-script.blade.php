@@ -1,7 +1,7 @@
 // Eén artikelopbouw voor de openbare pagina én de leespopup.
 function newspaperLikeContents(d){
  const likes=Number.isInteger(d.likes_count)?d.likes_count:0,nl=lang==='nl';
- return '<span class="newspaper-like-inner"><span class="newspaper-heart" aria-hidden="true">'+(d.liked?'♥':'♡')+'</span><span>'+(d.liked?(nl?'Hartje gegeven':'Heart given'):(nl?'Geef een hartje':'Give a heart'))+'</span><span class="newspaper-number">'+new Intl.NumberFormat(nl?'nl-NL':'en-GB').format(likes)+'</span></span>';
+ return '<span class="newspaper-like-inner"><span class="newspaper-heart'+(d.liked?' is-lit':'')+'" aria-hidden="true"></span><span>'+(d.liked?(nl?'Lichtpuntje gegeven':'Bright point given'):(nl?'Geef een lichtpuntje':'Give a bright point'))+'</span><span class="newspaper-number">'+new Intl.NumberFormat(nl?'nl-NL':'en-GB').format(likes)+'</span></span>';
 }
 function newspaperReadContents(d){
  const views=Number.isInteger(d.views_count)?d.views_count:0;
@@ -11,8 +11,8 @@ function newspaperReadContents(d){
  return '<span class="newspaper-number">'+new Intl.NumberFormat(nl?'nl-NL':'en-GB').format(views)+'</span><span>'+(nl?'keer gelezen':'reads')+'</span>'+note;
 }
 function newspaperEngagement(d){
- const nl=lang==='nl',label=!signedIn?(nl?'Log in om een hartje te geven':'Log in to give a heart'):d.liked?(nl?'Hartje verwijderen':'Remove heart'):(nl?'Geef een hartje':'Give a heart');
- const names=canSeeHeartNames?'<button type="button" class="heart-names-trigger" data-heart-names="/hartjes/artikel/'+esc(d.id)+'" aria-haspopup="dialog" aria-label="'+(nl?'Bekijk wie een hartje gaf':'See who gave a heart')+'"><span aria-hidden="true">♥</span> <span data-heart-total>'+Number(d.likes_count||0)+'</span></button>':'';
+ const nl=lang==='nl',label=!signedIn?(nl?'Log in om een lichtpuntje te geven':'Log in to give a bright point'):d.liked?(nl?'Lichtpuntje verwijderen':'Take back bright point'):(nl?'Geef een lichtpuntje':'Give a bright point');
+ const names=canSeeHeartNames?'<button type="button" class="heart-names-trigger" data-heart-names="/hartjes/artikel/'+esc(d.id)+'" aria-haspopup="dialog" aria-label="'+(nl?'Bekijk wie een lichtpuntje gaf':'See who gave a bright point')+'"><span class="article-lightpoint-count" aria-hidden="true"></span> <span data-heart-total>'+Number(d.likes_count||0)+'</span></button>':'';
  return '<div class="newspaper-engagement" data-engagement="'+esc(d.id)+'"><div class="heart-names-anchor"><button type="button" class="like-button newspaper-like" data-newspaper-like data-like="'+esc(d.id)+'" aria-pressed="'+!!d.liked+'" aria-label="'+label+'"'+(pendingLikes.has(d.id)?' disabled':'')+'>'+newspaperLikeContents(d)+'</button>'+names+'</div><span class="newspaper-views"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span data-read-count aria-live="polite">'+newspaperReadContents(d)+'</span></span></div>';
 }
 function newspaperRelatedMarkup(d){

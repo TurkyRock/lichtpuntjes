@@ -19,9 +19,14 @@ class LightpointNoticeController extends Controller {
    $summary=app(Lightpoints::class)->summary($user);$before=$summary['points']-$points;
    $earned=array_values(array_filter(BadgeCatalog::stages(),fn($b)=>$b['points']>$before&&$b['points']<=$summary['points']&&$b['points']>0));
    $en=app()->getLocale()==='en';
-   $labels=['return'=>$en?'Good to see you again!':'Fijn dat je er weer bent!','story'=>$en?'Your own story is published':'Een eigen verhaal gepubliceerd','heart'=>$en?'You shared a little love':'Je gaf wat liefde met een hartje','moment'=>$en?'A moment to keep':'Een fijn moment om te bewaren','read'=>$en?'Your daily dose of good news':'Je dagelijkse dosis goed nieuws','share'=>$en?'A bright spot ready to share':'Een lichtpuntje klaargezet om te delen','comment'=>$en?'A friendly comment':'Een vriendelijke reactie','invite'=>$en?'Your friend brought a first smile':'Een vriend bracht een eerste glimlach'];
+   $articlePoints=(int)(clone $active)->where('kind','article_light')->sum('points');
+   $momentPoints=(int)(clone $active)->where('kind','moment_light')->sum('points');
+   $contributionLabels=[];
+   if($articlePoints>0)$contributionLabels[]=$en?"Your articles earned +{$articlePoints}":"Verdiend met je eigen artikel(en) +{$articlePoints}";
+   if($momentPoints>0)$contributionLabels[]=$en?"Your moments earned +{$momentPoints}":"Verdiend met je eigen momentje(s) +{$momentPoints}";
+   $labels=['return'=>$en?'Good to see you again!':'Fijn dat je er weer bent!','story'=>$en?'Your own story is published':'Een eigen verhaal gepubliceerd','heart'=>$en?'You shared a little love':'Je gaf wat liefde met een lichtpuntje','moment'=>$en?'A moment to keep':'Een fijn moment om te bewaren','read'=>$en?'Your daily dose of good news':'Je dagelijkse dosis goed nieuws','share'=>$en?'A bright spot ready to share':'Een lichtpuntje klaargezet om te delen','comment'=>$en?'A friendly comment':'Een vriendelijke reactie','invite'=>$en?'Your friend brought a first smile':'Een vriend bracht een eerste glimlach'];
    $phrases=$en?['Small gestures add up.','Your next badge is getting closer.','A little kindness goes a long way.']:['Kleine gebaren tellen op.','Je volgende badge komt steeds dichterbij.','Nog even sparen. Je volgende badge komt eraan!'];
-   return ['points'=>$points,'total'=>$summary['points'],'next'=>$summary['next'],'motivation'=>$phrases[$last%count($phrases)],'label'=>$count===1?($labels[$event->kind]??($en?'A little more sunshine':'Een beetje meer zon')):($en?'Your latest bright moments':'Je nieuwste lichtpuntjes'),'badge'=>$earned?end($earned):null];
+   return ['points'=>$points,'total'=>$summary['points'],'next'=>$summary['next'],'motivation'=>$phrases[$last%count($phrases)],'label'=>$contributionLabels?implode(' · ',$contributionLabels):($count===1?($labels[$event->kind]??($en?'A little more sunshine':'Een beetje meer zon')):($en?'Your latest bright moments':'Je nieuwste lichtpuntjes')),'badge'=>$earned?end($earned):null];
   },3);
   return response()->json(['notice'=>$notice,'attention'=>app(\App\Services\ProgressAttention::class)->snapshot($request->user())])->header('Cache-Control','private, no-store');
  }
