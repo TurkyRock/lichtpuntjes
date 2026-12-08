@@ -38,6 +38,15 @@ return [
         'rijksoverheid'=>[
             'automatic'=>true,
             'name'=>'Rijksoverheid','landing'=>'https://www.rijksoverheid.nl/actueel',
+            'topic_landings'=>[
+                'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/herstel-gaswinning-groningen-en-noord-drenthe',
+                'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/natuur-en-biodiversiteit',
+                'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/energie-thuis',
+                'https://www.rijksoverheid.nl/themas/economie/staatsdeelnemingen',
+                'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/stikstof',
+            ],
+            'topic_landing_limit'=>3,
+            'regional_title_places'=>['Flevopolder'=>'Flevoland','Borssele'=>'Borsele','Rotterdamse haven'=>'Rotterdam','Ruimte voor de rivier om overstromingen te voorkomen'=>['Deventer','Hattem','Altena']],
             'hosts'=>['www.rijksoverheid.nl'],'paths'=>['/actueel/nieuws/'],
             'editorial_markup'=>'government','no_endorsement'=>true,
             'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',

@@ -34,6 +34,16 @@ unset($sources['cbs']['landing']);
 $sources['cbs']['feed']='https://www.cbs.nl/nl-nl/rss-feeds/alle-nieuwsberichten';
 $sources['cbs']=array_replace($sources['cbs'],[
     'editorial_markup'=>'cbs','license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'landing'=>'https://www.cbs.nl/nl-nl/zoeken?q=keyword%3Aprijsindex+bestaande+koopwoningen',
+    'topic_landings'=>[
+        'https://www.cbs.nl/nl-nl/zoeken?q=prijsstijging+bestaande+koopwoningen+Groningen',
+        'https://www.cbs.nl/nl-nl/zoeken?q=prijsstijging+bestaande+koopwoningen+Drenthe',
+        'https://www.cbs.nl/nl-nl/zoeken?q=bevolking+groeit+sterkst+Flevoland',
+        'https://www.cbs.nl/nl-nl/zoeken?q=prijzen+bestaande+koopwoningen+Oost+Gelre+Noord-Beveland',
+        'https://www.cbs.nl/nl-nl/zoeken?q=sterkste+toename+prijzen+bestaande+koopwoningen+Woudenberg+Asten',
+        'https://www.cbs.nl/nl-nl/zoeken?q=bevolkingsdichtheid+15+procent+Zuid-Holland',
+    ],
+    'regional_title_places'=>['Fryslân'=>'Friesland','Groningen','Drenthe','Flevoland', 'Bevolking groeit het sterkst in Flevoland en de Gelderse Vallei'=>['Noord-Holland','Gelderland','Overijssel'], 'In 6 gemeenten daalden prijzen bestaande koopwoningen'=>['Oost Gelre','Noord-Beveland'], 'Sterkste toename prijzen bestaande koopwoningen in Oost- en Noord-Nederland'=>['Woudenberg','Oldebroek','Asten'], 'Bevolkingsdichtheid 15 procent hoger dan in 2000'=>['Zuid-Holland','Drenthe','Flevoland']],
     'credit'=>'Bron: CBS',
     'no_endorsement'=>true,
 ]);
@@ -58,7 +68,12 @@ foreach (['onderzoek-amsterdam','owid'] as $key) {
         'no_endorsement'=>true,
     ]);
 }
+$sources['onderzoek-amsterdam']['regional_title_places']=['Amsterdam','Amsterdammers'=>'Amsterdam','Amsterdamse'=>'Amsterdam'];
 $sources['raad-voor-cultuur']=array_replace($sources['raad-voor-cultuur'],[
+    'landing'=>'https://www.raadvoorcultuur.nl/actueel','require_cc0_metadata'=>true,
+    'regional_news_sitemaps'=>['https://www.raadvoorcultuur.nl/sitemap/1.xml'],
+    'regional_sitemap_terms'=>['advies draag pride amsterdam voor bij unesco'],
+    'regional_title_places'=>['30 jaar Raad voor Cultuur'=>'Den Haag','Pride Amsterdam'=>'Amsterdam'],
     'editorial_markup'=>'government','license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'no_endorsement'=>true,
 ]);
@@ -68,6 +83,29 @@ foreach (['knmi','rijkswaterstaat'] as $key) {
         'no_endorsement'=>true,
     ]);
 }
+$sources['rijkswaterstaat']['regional_news_sitemaps']=['https://www.rijkswaterstaat.nl/sitemap.xml'];
+$sources['rijkswaterstaat']['regional_sitemap_terms']=['aanleg tijdelijke turborotonde bij bemmel'];
+$sources['rijkswaterstaat']['topic_landings']=[
+    'https://www.rijkswaterstaat.nl/water/projectenoverzicht/ijssel-groot-onderhoud-molenbrug-bij-kampen',
+    'https://www.rijkswaterstaat.nl/water/projectenoverzicht/ijmuiden-groot-onderhoud-op-en-om-het-sluizencomplex/nieuws',
+];
+$sources['rijkswaterstaat']['regional_title_places']=[
+    'Born','Dishoek','Schiermonnikoog','Haghorst','Markerwaarddijk'=>'Lelystad',
+    'Kampen','Galecopperbrug'=>'Utrecht',
+    'A15/N839: aanleg tijdelijke turborotonde'=>'Lingewaard',
+    'A28: groot onderhoud in Drenthe'=>'Hoogeveen','Noordersluis in IJmuiden'=>'Velsen',
+    'Gerrit Krolbrug'=>'Groningen',
+    'A15: afsluiting in de nacht richting Rotterdam; 14 - 15 december 2026'=>'Voorne aan Zee',
+];
+$sources['knmi']['topic_landings']=['https://www.knmi.nl/over-het-knmi/nieuws?page=3','https://www.knmi.nl/over-het-knmi/nieuws?page=4','https://www.knmi.nl/over-het-knmi/nieuws?page=6','https://www.knmi.nl/over-het-knmi/nieuws?page=7'];
+$sources['knmi']['topic_landing_limit']=12;
+$sources['knmi']['regional_title_places']=[
+    'Internationale erkenning voor KNMI-meetstations'=>['Den Helder','Tynaarlo','Beek','Vlissingen'],
+    'KNMI waarschuwt vanaf november gerichter voor gevaarlijk weer'=>['Flevoland','Friesland'],
+    'Open dag 2026: van weerballon tot seismoselfie'=>'De Bilt',
+    'Nieuwe stormnamen voor seizoen 2026-2027'=>'Groningen',
+    'Noordzee was niet eerder zo warm'=>'Zuid-Holland',
+];
 foreach (['plosone'=>'ONE','plosbiology'=>'Biology','climate'=>'Climate','sustainabilitytransformation'=>'Sustainability and Transformation','water'=>'Water','ploscompbiol'=>'Computational Biology','plosgenetics'=>'Genetics','plospathogens'=>'Pathogens','plosntds'=>'Neglected Tropical Diseases','plosmedicine'=>'Medicine','globalpublichealth'=>'Global Public Health','digitalhealth'=>'Digital Health','mentalhealth'=>'Mental Health'] as $slug=>$journal) {
     $sources['plos-'.$slug] = [
         'automatic'=>true, 'name'=>'PLOS '.$journal, 'hosts'=>['journals.plos.org'],
@@ -544,6 +582,16 @@ $sources['rijksdienst-cultureel-erfgoed']=[
     'landing'=>'https://www.cultureelerfgoed.nl/actueel',
     'hosts'=>['www.cultureelerfgoed.nl'],'paths'=>['/actueel/nieuws/'],
     'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'media',
+    'regional_news_sitemaps'=>['https://www.cultureelerfgoed.nl/sitemap/2.xml','https://www.cultureelerfgoed.nl/sitemap/5.xml','https://www.cultureelerfgoed.nl/sitemap/6.xml','https://www.cultureelerfgoed.nl/sitemap/7.xml','https://www.cultureelerfgoed.nl/sitemap/19.xml'],
+    'regional_sitemap_terms'=>['erfgoed duurzaamheidsprijs 2026','winnaar monumententalentprijs 2026','3 van 2026'],
+    'regional_title_places'=>[
+        'Reizende tentoonstelling loodisotopenproject van start'=>'Castricum',
+        'Internationale samenwerking toekomst Atlantikwall versterkt'=>'Vlissingen',
+        'Hengelo','Middeleeuwse IJsselkogge op transport naar Zwartsluis'=>['Zwartewaterland','Lelystad'],
+        'Genomineerden Erfgoed Duurzaamheidsprijs 2026 bekend'=>['Groningen','Leiden','Utrecht','Zeist'],
+        'Simone Nieuwenbroek is Monumententalent 2026'=>'Apeldoorn',
+        'Tijdschrift 3 in 2026: Hoe je een kasteelruïne in stand houdt'=>'Gennep',
+    ],
     'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'policy'=>'https://www.cultureelerfgoed.nl/service/copyright',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
@@ -983,7 +1031,10 @@ $sources['universidad-complutense-madrid']=[
 ];
 $sustainabilityPublishers = [
     'pbl' => [
-        'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/'],
+        'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/','/publicaties/'],
+        'landing'=>'https://www.pbl.nl/actueel',
+        'topic_landings'=>['https://www.pbl.nl/publicaties?page=5'],'topic_landing_limit'=>12,
+        'regional_title_places'=>['Strategische autonomie vraagt om regio- en bedrijfstakspecifiek beleid'=>['Noord-Holland','Zuid-Holland','Noord-Brabant'],'Stresstest kwetsbare gebieden'=>['Drenthe','Overijssel']],
         'feed'=>'https://www.pbl.nl/feed/topic/17/article/rss.xml',
         'topic_feeds'=>['https://www.pbl.nl/feed/topic/1/article/rss.xml','https://www.pbl.nl/feed/article/rss.xml'],
         'policy'=>'https://www.pbl.nl/over-het-pbl/copyright','language'=>'nl',
@@ -1095,10 +1146,92 @@ $sources['rijksvastgoedbedrijf']=[
     'automatic'=>true,'name'=>'Rijksvastgoedbedrijf','hosts'=>['www.rijksvastgoedbedrijf.nl'],
     'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.rijksvastgoedbedrijf.nl/actueel',
     'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
-    'regional_title_places'=>['Amsterdam','Utrecht','Leeuwarden','Zaandam','Maastricht'],
+    'regional_news_sitemaps'=>[
+        'https://www.rijksvastgoedbedrijf.nl/sitemap/1.xml',
+        'https://www.rijksvastgoedbedrijf.nl/sitemap/2.xml',
+    ],
+    'regional_title_places'=>[
+        'Amsterdam','Utrecht','Leeuwarden','Zaandam','Maastricht','Assen','Zwolle','Lelystad','Arnhem','Den Haag',
+        'Mandemaat 3'=>'Assen','Park Sorghvliet'=>'Den Haag','Karelspoort'=>'Eindhoven',
+        'Francesco Veenstra blikt terug op vijf jaar Rijksbouwmeesterschap'=>'Groningen',
+    ],
     'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'policy'=>'https://www.rijksvastgoedbedrijf.nl/service/copyright',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['nationaal-coordinator-groningen']=[
+    'automatic'=>true,'name'=>'Nationaal Coördinator Groningen','hosts'=>['www.nationaalcoordinatorgroningen.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.nationaalcoordinatorgroningen.nl/actueel',
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people','regions'=>['groningen'],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.nationaalcoordinatorgroningen.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['staatstoezicht-op-de-mijnen']=[
+    'automatic'=>true,'name'=>'Staatstoezicht op de Mijnen','hosts'=>['www.sodm.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.sodm.nl/actueel',
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'topic_landings'=>['https://www.sodm.nl/sectoren/zoutwinning/zoutwinning-bij-harlingen'],
+    'regional_title_places'=>['Groningen','Noord-Drenthe'=>'Drenthe','Utrecht','SodM adviseert over veiligheid zoutwinning onder Waddenzee'=>'Harlingen'],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.sodm.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['adviescollege-veiligheid-groningen']=[
+    'automatic'=>true,'name'=>'Adviescollege Veiligheid Groningen','hosts'=>['www.adviescollegeveiligheidgroningen.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.adviescollegeveiligheidgroningen.nl/actueel',
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people','regions'=>['groningen'],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.adviescollegeveiligheidgroningen.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['deltaprogramma']=[
+    'automatic'=>true,'name'=>'Deltaprogramma','hosts'=>['www.deltaprogramma.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.deltaprogramma.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.deltaprogramma.nl/sitemap/3.xml','https://www.deltaprogramma.nl/sitemap/4.xml'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
+    'regional_title_places'=>[
+        'Versterking Afsluitdijk officieel afgerond'=>['Hollands Kroon','Friesland'],
+        'Groningse kust'=>'Groningen','Apeldoorn','Zuid-Limburg'=>'Limburg',
+        'Eerste deelproject Meanderende Maas opgeleverd'=>['West Maas en Waal','Oss'],'Schiermonnikoog',
+        'Zwolle','Hansweert'=>'Reimerswaal',
+        'Het leven in de Nederlandse delta gaat ingrijpend veranderen'=>'Rotterdam',
+        'Watertekort door aanhoudende droogte'=>'Vijfheerenlanden',
+    ],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.deltaprogramma.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['hoogwaterbeschermingsprogramma']=[
+    'automatic'=>true,'name'=>'Hoogwaterbeschermingsprogramma','hosts'=>['www.hwbp.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.hwbp.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.hwbp.nl/sitemap/1.xml','https://www.hwbp.nl/sitemap/2.xml'],
+    'regional_sitemap_terms'=>['dijkwerkersdag','dijkwerkers on tour 2026'],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
+    'regional_title_places'=>['Belfeld'=>'Venlo','Hansweert'=>'Reimerswaal', 'Samen doorpakken'=>'Den Bosch','Dijkwerkers on Tour 2026: najaarsprogramma bekend'=>['Velsen','Neder-Betuwe','Olst-Wijhe','Wijk bij Duurstede','Krimpenerwaard'],'Nieuw Dijkwerkersmagazine: droge zomer, waterschapsbezoeken en afscheidscolumn Eric Withaar'=>'Flevoland'],
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.hwbp.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['volkshuisvesting-nederland']=[
+    'automatic'=>true,'name'=>'Rijksoverheid (Volkshuisvesting Nederland)',
+    'hosts'=>['www.volkshuisvestingnederland.nl'],'paths'=>['/actueel/nieuws/'],
+    'landing'=>'https://www.volkshuisvestingnederland.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.volkshuisvestingnederland.nl/sitemap/3.xml'],
+    'regional_sitemap_terms'=>['5 nieuwe locaties voor versnelde bouw'],
+    'regional_title_places'=>[
+        '5 nieuwe locaties voor versnelde bouw 30.000 huizen'=>['Deventer','Haarlem','Leeuwarden','Maastricht','Weert'],
+    ],
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.volkshuisvestingnederland.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-08',
     'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
 ];
 return $sources;

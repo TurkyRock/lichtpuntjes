@@ -23,11 +23,16 @@ class Pool
             try{
                 if(!$this->approved($source))throw new \RuntimeException('Rechtencontrole verlopen; bron gepauzeerd.');
                 $reader=app(FeedReader::class);
+                $entries=[];
                 if (isset($source['landing'])) {
-                    $entries=[];
                     $publisher=app(PublisherArticles::class);
                     $checked=0;
-                    foreach ($publisher->discover($source) as $url) {
+                    try {$urls=$publisher->discover($source);}
+                    catch (\Exception $e) {
+                        if (!isset($source['feed'])) throw $e;
+                        $urls=[];
+                    }
+                    foreach ($urls as $url) {
                         $hash=hash('sha256',$url);
                         $deferred='news-source-link-recheck:'.$key.':'.$hash;
                         if (Cache::has($deferred) || DB::table('news_feed_entries')->where('url_hash',$hash)->exists()) continue;
@@ -40,8 +45,10 @@ class Pool
                         }
                         $entries[]=array_intersect_key($item,array_flip(['url','title','body','author','published_at']));
                     }
-                } else {
-                    $entries=$reader->parse($reader->download($source['feed'],$source),$source);
+                }
+                if (isset($source['feed'])) {
+                    try {$entries=[...$entries,...$reader->parse($reader->download($source['feed'],$source),$source)];}
+                    catch (\Exception $e) {if (!$entries) throw $e;}
                     foreach ($source['topic_feeds']??[] as $feed) {
                         try {$entries=[...$entries,...$reader->parse($reader->download($feed,$source),$source)];}
                         catch (\Exception) {}
@@ -53,8 +60,11 @@ class Pool
                     $entry['body']=mb_substr($entry['body'],0,12000);
                     $regions=$source['regions']??[];
                     $titlePlaces=[];
-                    foreach ($source['regional_title_places']??[] as $place) {
-                        if (preg_match('/(?<![\pL\pN])'.preg_quote($place,'/').'(?![\pL\pN])/iu',$entry['title'])) $titlePlaces[]=$place;
+                    foreach ($source['regional_title_places']??[] as $label=>$place) {
+                        $label=is_string($label)?$label:$place;
+                        if (preg_match('/(?<![\pL\pN])'.preg_quote($label,'/').'(?![\pL\pN])/iu',$entry['title'])) {
+                            $titlePlaces=[...$titlePlaces,...(array)$place];
+                        }
                     }
                     $regions=[...$regions,...Regions::fromPlaces($titlePlaces)];
                     $places=[...($source['places']??[]),...$titlePlaces];

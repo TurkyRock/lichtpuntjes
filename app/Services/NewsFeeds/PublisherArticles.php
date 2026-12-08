@@ -87,10 +87,37 @@ class PublisherArticles
         }
         $links=[];
         foreach ($source['topic_landings']??[] as $topic) {
-            try {$links=[...$links,...array_slice($this->linksOn($topic,$source),0,2)];}
+            try {$links=[...$links,...array_slice($this->linksOn($topic,$source),0,$source['topic_landing_limit']??2)];}
             catch (\RuntimeException) {}
         }
-        return array_values(array_unique([...$links,...$this->linksOn($source['landing'],$source)]));
+        $links=[...$links,...$this->linksOn($source['landing'],$source)];
+        foreach ($source['regional_news_sitemaps']??[] as $sitemap) {
+            try {
+                $map=$this->document($this->reader->download($sitemap,$source),true);
+                $datedLinks=[];
+                foreach ($map->query('/*[local-name()="urlset"]/*[local-name()="url"]/*[local-name()="loc"]') as $location) {
+                    $url=trim($location->textContent);
+                    if (!$this->reader->allowed($url,$source)) continue;
+                    $path=parse_url($url,PHP_URL_PATH);
+                    if (!preg_match('~/(\d{4}/\d{2})(?:/(\d{2}))?/[^/]+/?$~D',$path,$date)) continue;
+                    $slug=basename($path);
+                    $discoveryTerms=$source['regional_sitemap_terms']??[];
+                    foreach ($source['regional_title_places']??[] as $label=>$place) {
+                        $discoveryTerms[]=is_string($label)?$label:$place;
+                    }
+                    foreach ($discoveryTerms as $label) {
+                        $label=\Illuminate\Support\Str::slug($label);
+                        if (str_contains('-'.$slug.'-','-'.$label.'-')) {
+                            $datedLinks[$url]=$date[1].'/'.($date[2]??'00');
+                            break;
+                        }
+                    }
+                }
+                arsort($datedLinks,SORT_STRING);
+                $links=[...$links,...array_keys($datedLinks)];
+            } catch (\RuntimeException) {}
+        }
+        return array_values(array_unique($links));
     }
 
     private function linksOn(string $url,array $source): array
@@ -603,7 +630,7 @@ class PublisherArticles
         $path=parse_url($url,PHP_URL_PATH);
         $scope=match($type){
             'nsw-office-of-sport'=>preg_match('~^/departments-and-agencies/office-of-sport/news-media/[a-z0-9-]+/?$~D',$path)?'//main[.//h1]':null,
-            'pbl'=>'//main[@id="main-content"][.//div[contains(@class,"node-article-full__published-date")]]',
+            'pbl'=>'//main[@id="main-content"][.//div[contains(@class,"node-article-full__published-date") or contains(@class,"node-publication-full__published-date")]]',
             'eea'=>'//main[.//h1[contains(@class,"documentFirstHeading")] and .//time[@datetime]]',
             'us-doe'=>preg_match('~^/(?:[a-z-]+/)*articles/[a-z0-9-]+$~D',$path)?'//main[@id="main-content"][.//article[@typeof="schema:Article" and @about="'.$path.'"]]':null,
             'gamesphere'=>preg_match('~^/20\d{2}/\d{2}/\d{2}/[a-z0-9-]+/$~D',$path)?'//article[contains(concat(" ",normalize-space(@class)," ")," type-post ") and .//h1 and .//time]':null,
@@ -683,7 +710,7 @@ class PublisherArticles
         $paragraphs=[];
         if ($type==='game-preservation-society' && !$xp->query('.//p[starts-with(normalize-space(.),"Article text")]/a[@href="https://creativecommons.org/licenses/by/4.0/"]',$article)->length) return null;
         $paragraphQuery=match($type){
-            'pbl'=>'.//div[contains(@class,"node-article-full__content")]//p[ancestor::div[contains(@class,"paragraph-text-partial__body-item") or contains(@class,"node-article-full__body-item text-basic-html")] and not(ancestor::blockquote or ancestor::figure or .//q)]',
+            'pbl'=>'.//div[contains(@class,"node-article-full__content") or contains(@class,"node-publication-full__content")]//p[ancestor::div[contains(@class,"paragraph-text-partial__body-item") or contains(@class,"node-article-full__body-item text-basic-html") or contains(@class,"node-publication-full__body-item text-basic-html")] and not(ancestor::blockquote or ancestor::figure or .//q)]',
             'eea'=>'.//p[(ancestor::div[contains(@class,"documentDescription") or contains(@class,"column-blocks-wrapper")]) and not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'us-doe'=>'.//article[@typeof="schema:Article"]//div[contains(@class,"field--name-field-text")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
             'gamesphere'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," entry-content ")]/p[not(.//q or .//cite)]',
