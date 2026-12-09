@@ -17,11 +17,11 @@ class ArticleReadCountTest extends TestCase {
   $this->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('views_count',1)->assertJsonPath('reason','already_counted_today');
   $this->assertSame(1,$a->fresh()->views_count);
  }
- public function test_refused_or_missing_consent_explains_why_read_does_not_count(): void {
+ public function test_refused_or_missing_consent_only_updates_the_public_total(): void {
   $a=$this->article();
-  $this->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('views_count',0)->assertJsonPath('reason','statistics_consent_required');
+  $this->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('views_count',1)->assertJsonPath('counted',true)->assertCookieMissing('lichtpunt_visitor');
   $this->withCredentials()->withCookie('lichtpunt_consent',CookieChoice::VERSION.'|no|'.now()->timestamp)
-   ->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('counted',false);
+   ->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('views_count',2)->assertJsonPath('counted',true)->assertCookieMissing('lichtpunt_visitor');
   $this->assertDatabaseCount('article_reads',0);
  }
 }

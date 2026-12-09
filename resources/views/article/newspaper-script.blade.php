@@ -6,8 +6,7 @@ function newspaperLikeContents(d){
 function newspaperReadContents(d){
  const views=Number.isInteger(d.views_count)?d.views_count:0;
  const nl=lang==='nl';
- const consent=d.read_status==='statistics_consent_required',failed=d.read_status==='failed';
- const note=consent?'<small class="newspaper-read-note">'+(nl?'Jouw leesbeurt telt niet mee: statistieken staan uit.':'Your visit is not counted: statistics are off.')+' <button type="button" class="lp-cookie-link" data-cookie-settings>'+(nl?'Cookie-instellingen':'Cookie settings')+'</button></small>':failed?'<small class="newspaper-read-note">'+(nl?'De leesteller kon niet worden bijgewerkt.':'The read count could not be updated.')+'</small>':'';
+ const note=d.read_status==='failed'?'<small class="newspaper-read-note">'+(nl?'De leesteller kon niet worden bijgewerkt.':'The read count could not be updated.')+'</small>':'';
  return '<span class="newspaper-number">'+new Intl.NumberFormat(nl?'nl-NL':'en-GB').format(views)+'</span><span>'+(nl?'keer gelezen':'reads')+'</span>'+note;
 }
 function newspaperEngagement(d){

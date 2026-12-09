@@ -14,7 +14,7 @@ class NewsEngagementTest extends TestCase {
         DB::purge('sqlite');
         $this->artisan('migrate',['--force'=>true])->assertExitCode(0);
         $this->visitor=(string)Str::uuid();
-        $this->withCredentials()->withCookie('lichtpunt_consent','v2|yes|'.now()->timestamp)->withCookie('lichtpunt_visitor',$this->visitor);
+        $this->withCredentials()->withCookie('lichtpunt_consent',\App\Support\CookieChoice::VERSION.'|yes|'.now()->timestamp)->withCookie('lichtpunt_visitor',$this->visitor);
     }
     private function story(array $extra=[]): Article {
         $id=(string)Str::uuid();
@@ -106,15 +106,15 @@ class NewsEngagementTest extends TestCase {
     }
     public function test_reading_points_do_not_require_statistics_consent_but_do_require_an_eligible_account(): void {
         $story=$this->story();
-        $this->withCookie('lichtpunt_consent','v2|no|'.now()->timestamp);
-        $this->postJson('/news/'.$story->id.'/read')->assertOk()->assertJsonPath('counted',false);
+        $this->withCookie('lichtpunt_consent',\App\Support\CookieChoice::VERSION.'|no|'.now()->timestamp);
+        $this->postJson('/news/'.$story->id.'/read')->assertOk()->assertJsonPath('counted',true);
         foreach([['email_verified_at'=>null],['is_suspended'=>true],['community_accepted_at'=>null]] as $attributes){
             $reader=$this->account();$reader->forceFill($attributes)->save();
-            $this->actingAs($reader)->postJson('/news/'.$story->id.'/read')->assertOk()->assertJsonPath('counted',false);
+            $this->actingAs($reader)->postJson('/news/'.$story->id.'/read')->assertOk()->assertJsonPath('counted',true);
         }
         $this->assertDatabaseCount('lightpoint_events',0);
         $reader=$this->account();$this->actingAs($reader);
-        for($index=0;$index<6;$index++)$this->postJson('/news/'.$this->story()->id.'/read')->assertOk()->assertJsonPath('counted',false);
+        for($index=0;$index<6;$index++)$this->postJson('/news/'.$this->story()->id.'/read')->assertOk()->assertJsonPath('counted',true);
         $this->assertDatabaseCount('lightpoint_events',5);
         $this->assertDatabaseCount('article_reads',0);
     }

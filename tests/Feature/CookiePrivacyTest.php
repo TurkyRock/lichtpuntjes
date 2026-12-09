@@ -12,10 +12,10 @@ class CookiePrivacyTest extends TestCase {
  public function test_no_read_tracking_without_valid_consent():void {
   $a=$this->article();
   $this->get('/news/feed')->assertOk()->assertCookieMissing('lichtpunt_visitor');
-  $this->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('counted',false)->assertCookieMissing('lichtpunt_visitor');
+  $this->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('counted',true)->assertCookieMissing('lichtpunt_visitor');
   $this->assertDatabaseCount('article_reads',0);
-  $this->withCredentials()->withCookie('lichtpunt_consent',CookieChoice::VERSION.'|yes|'.now()->subDays(181)->timestamp)->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',false);
-  $this->withCredentials()->withCookie('lichtpunt_consent','v0|yes|'.now()->timestamp)->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',false);
+  $this->withCredentials()->withCookie('lichtpunt_consent',CookieChoice::VERSION.'|yes|'.now()->subDays(181)->timestamp)->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',true);
+  $this->withCredentials()->withCookie('lichtpunt_consent','v0|yes|'.now()->timestamp)->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',true);
   $this->assertDatabaseCount('article_reads',0);
  }
  public function test_opt_in_and_withdrawal():void {
@@ -26,7 +26,7 @@ class CookiePrivacyTest extends TestCase {
   $this->withCookie('lichtpunt_visitor',$visitor)->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('views_count',1);
   $this->assertDatabaseCount('article_reads',1);
   $this->postJson('/cookies/keuze',['statistics'=>false])->assertOk()->assertCookieExpired('lichtpunt_visitor');
-  $this->withCredentials()->withCookie('lichtpunt_consent',CookieChoice::VERSION.'|no|'.now()->timestamp)->withCookie('lichtpunt_visitor',(string)Str::uuid())->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',false)->assertCookieExpired('lichtpunt_visitor');
+  $this->withCredentials()->withCookie('lichtpunt_consent',CookieChoice::VERSION.'|no|'.now()->timestamp)->withCookie('lichtpunt_visitor',(string)Str::uuid())->postJson('/news/'.$a->id.'/read')->assertJsonPath('counted',true)->assertCookieExpired('lichtpunt_visitor');
   $this->assertDatabaseCount('article_reads',1);
  }
  public function test_page_and_contact():void {
@@ -37,7 +37,7 @@ class CookiePrivacyTest extends TestCase {
  public function test_previous_permission_is_not_reused_for_google_analytics():void {
   $a=$this->article();
   $this->withCredentials()->withCookie('lichtpunt_consent','v1|yes|'.now()->timestamp)
-   ->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('counted',false);
+   ->postJson('/news/'.$a->id.'/read')->assertOk()->assertJsonPath('counted',true);
   $this->get('/')->assertOk()->assertDontSee('aria-labelledby="lpCookieTitle"  hidden',false);
   $this->assertDatabaseCount('article_reads',0);
   $this->postJson('/cookies/keuze',['statistics'=>true])->assertCookie('lichtpunt_consent',CookieChoice::VERSION.'|yes|'.now()->timestamp);

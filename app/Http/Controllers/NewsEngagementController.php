@@ -98,11 +98,11 @@ class NewsEngagementController extends Controller {
         abort_unless(Article::visible()->whereKey($article->id)->exists(),404);
         app(\App\Services\NewsReadingInterests::class)->record($request->user(),$article,'read');
         if($request->user()&&!$request->user()->is_suspended&&$request->user()->community_accepted_at)app(\App\Services\Lightpoints::class)->award($request->user(),'read:'.now('Europe/Amsterdam')->toDateString().':'.$article->id,'read',1,'Je dagelijkse dosis goed nieuws',5);
-        if(!\App\Support\CookieChoice::allowed($request))return response()->json(['views_count'=>(int)$article->views_count,'counted'=>false,'reason'=>'statistics_consent_required'])->header('Cache-Control','private, no-store');
-        $visitor=$this->visitor($request);
+        $visitor=\App\Support\CookieChoice::allowed($request)?$this->visitor($request):null;
         $stats=DB::transaction(function()use($article,$visitor){
             $a=Article::whereKey($article->id)->visible()->lockForUpdate()->firstOrFail();
-            $added=DB::table('article_reads')->insertOrIgnore([
+            // Without statistics consent, update only the aggregate on the article.
+            $added=$visitor===null || DB::table('article_reads')->insertOrIgnore([
                 'article_id'=>$a->id,'visitor_hash'=>$visitor,'read_date'=>now('Europe/Amsterdam')->toDateString(),
             ]);
             if ($added) $a->increment('views_count');

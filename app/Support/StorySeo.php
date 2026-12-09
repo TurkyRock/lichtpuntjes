@@ -41,7 +41,7 @@ class StorySeo
   $budget=match(true) {
    $wordCount>=240=>3,
    $wordCount>=170=>2,
-   $wordCount>=100=>1,
+   count($body)>=2=>1,
    default=>0,
   };
   $headings=$text['headings']??[];
@@ -60,6 +60,9 @@ class StorySeo
    }
   }
   if (!$budget || count($result)<=$budget) return $result;
+  if (isset($result[1]) && in_array(Str::slug($result[1]),['wat-betekent-dat','what-does-that-mean'],true)) {
+   return [1=>$result[1]]+array_slice(array_diff_key($result,[1=>true]),0,$budget-1,true);
+  }
   $indices=array_keys($result);
   $selected=[];
   for ($section=0;$section<$budget;$section++) {

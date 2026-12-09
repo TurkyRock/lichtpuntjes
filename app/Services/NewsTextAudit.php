@@ -7,7 +7,7 @@ use App\Models\Article;
 final class NewsTextAudit
 {
     public function fingerprint(Article $article, array $text): string {
-        return hash('sha256',json_encode(['version'=>1,'source_title'=>$article->source_title,
+        return hash('sha256',json_encode(['version'=>2,'source_title'=>$article->source_title,
             'source'=>$article->source_description,'nl'=>$text['nl']??null,'en'=>$text['en']??null],JSON_THROW_ON_ERROR));
     }
     public function current(Article $article): bool {
@@ -46,7 +46,10 @@ PROMPT;
         $quality=app(NewsEditorialQuality::class);
         $issues=[...$quality->issues($text,$article),...$quality->sourceOverlap($article->source_description??'',$text)];
         if(!$issues)$issues=$this->issues($article,$text);
-        if($issues){$article->update(['status'=>'draft','reason'=>implode('; ',$issues)]);return false;}
+        if($issues){
+            $article->update(['status'=>'error','reason'=>NewsImporter::TEXT_REPAIR_PREFIX.implode('; ',$issues)]);
+            return false;
+        }
         $article->update(['news_quality_hash'=>$this->fingerprint($article,$text)]);
         return true;
     }

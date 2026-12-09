@@ -64,9 +64,12 @@ class PrepareNewsReserve extends Command
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
                     ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
-                        ->whereIn('status',['pending','error'])->where('attempts','<',3)))
+                        ->whereIn('status',['pending','error'])->where('attempts','<',3))
+                        ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
+                        ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
+                        ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
-                    ->latest('published_at')->latest('id')->limit(10)->get()
+                    ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
                     if (!$article && $textAvailable && config('news-feeds.enabled')) $article = ($fullSources?$pool->select(null,$category,$fullSources):$pool->select(null,$category));
@@ -130,7 +133,9 @@ class PrepareNewsReserve extends Command
                         'location' => basename($error->getFile()).':'.$error->getLine(),
                     ]);
                     if ($article) {
-                        if ($article->status==='pending' && $article->attempts>=3) {
+                        if ($reason==='ai_response_validation' || $reason==='local_job_failed') {
+                            $article->update(['status'=>'error','reason'=>NewsImporter::TEXT_REPAIR_PREFIX.mb_substr($message,0,240)]);
+                        } elseif ($article->status==='pending' && $article->attempts>=3) {
                             $detail=$reason==='ai_response_validation' || $reason==='local_job_failed' ? $message : $reason;
                             $article->update(['reason'=>mb_substr($detail,0,300)]);
                         }

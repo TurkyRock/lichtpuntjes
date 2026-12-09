@@ -187,12 +187,6 @@ async function recordRead(id){
     if(story)document.dispatchEvent(new CustomEvent('lichtpunt:article-open',{detail:{id:String(id),category:story.origin==='community'?'community':story.cat}}));
     try{updateStats(id,await postEngagement(id,'read'));document.dispatchEvent(new CustomEvent('lichtpunt:points-check',{detail:{}}))}catch(e){if(story){story.read_status='failed';paintEngagement(String(id));}} // Lezen blijft mogelijk; een tellerfout wordt zichtbaar.
 }
-let readStatisticsAllowed=@json(\App\Support\CookieChoice::allowed(request()));
-document.addEventListener('lichtpunt:statistics-consent',event=>{
-    const newlyAllowed=event.detail.allowed && !readStatisticsAllowed;
-    readStatisticsAllowed=event.detail.allowed;
-    if(newlyAllowed && opened)recordRead(opened);
-});
 async function setLike(id){
     if(!signedIn){
         const form=document.createElement('form');

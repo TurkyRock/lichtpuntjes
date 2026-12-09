@@ -53,7 +53,7 @@ POLICY;
         foreach(['nl','en'] as $language){
             $text=$result[$language]??[];
             $body=$text['body']??[];
-            if ($article?->origin==='news' && \App\Support\StorySeo::summaryWordCount($body)>=100
+            if ($article?->origin==='news' && count($body)>=2
                 && !array_filter(array_keys(\App\Support\StorySeo::displayableSummaryHeadings($text)))) {
                 $issues[]="$language: geef een latere alinea een kort, inhoudelijk tussenkopje";
             }
