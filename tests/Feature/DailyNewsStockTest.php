@@ -32,6 +32,21 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
+    public function test_retry_stalled_gives_only_pending_articles_at_the_limit_one_more_attempt(): void {
+        $stalled = $this->article();
+        $stalled->update(['status'=>'pending','attempts'=>3]);
+        $rejected = $this->article();
+        $rejected->update(['status'=>'rejected','attempts'=>3]);
+        $waiting = $this->article();
+        $waiting->update(['status'=>'pending','attempts'=>1]);
+
+        $this->artisan('news:reserve',['--retry-stalled'=>true])->assertSuccessful();
+
+        $this->assertSame(2,$stalled->fresh()->attempts);
+        $this->assertSame(3,$rejected->fresh()->attempts);
+        $this->assertSame(1,$waiting->fresh()->attempts);
+    }
+
     public function test_publication_runs_at_any_hour_and_caps_each_category_at_ten_per_day(): void {
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk');
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));

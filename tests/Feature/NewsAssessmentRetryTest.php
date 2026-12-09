@@ -31,4 +31,16 @@ class NewsAssessmentRetryTest extends TestCase
   $a=$this->article();Http::fake(fn()=>throw new \Illuminate\Http\Client\ConnectionException('timeout'));
   try{app(NewsImporter::class)->assess($a,true);$this->fail('Expected temporary error');}catch(GeminiTemporaryException $e){$this->assertSame(0,$a->fresh()->attempts);$this->assertSame('pending',$a->fresh()->status);}
  }
+ public function test_empty_translation_placeholders_do_not_block_a_rejection():void {
+  config(['news.use_local_text_ai'=>false]);
+  $this->mock(\App\Services\NewsFeeds\Rights::class,fn($mock)=>$mock->shouldReceive('permitted')->andReturn(true));
+  $a=$this->article();
+  $blank=['title'=>'','teaser'=>'','body'=>['']];
+  $data=['decision'=>'rejected','reason'=>'Geen positieve ontwikkeling','category'=>'nature','nl'=>$blank,'en'=>$blank];
+  Http::fake(['generativelanguage.googleapis.com/*'=>Http::response(['candidates'=>[['finishReason'=>'STOP','content'=>['parts'=>[['text'=>json_encode($data)]]]]]])]);
+  app(NewsImporter::class)->assess($a,true,'news_ready');
+  $this->assertSame('rejected',$a->fresh()->status);
+  $this->assertSame('Geen positieve ontwikkeling',$a->fresh()->reason);
+  $this->assertNull($a->fresh()->nl);
+ }
 }

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -34,6 +34,7 @@ class PrepareNewsReserve extends Command
             }
             return self::SUCCESS;
         }
+        if ($this->option('retry-stalled')) return $this->retryStalled($category);
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -111,7 +112,23 @@ class PrepareNewsReserve extends Command
                 } catch (ArticleImageRejected) {
                     $article->update(['status'=>'draft','reason'=>'Beeldcontrole afgekeurd bij voorbereiding voor de nieuwsvoorraad.']);
                 } catch (\Exception $error) {
-                    Log::warning('News reserve preparation deferred',['article_id'=>$article?->id,'exception'=>get_class($error)]);
+                    $message = $error->getMessage();
+                    $reason = match (true) {
+                        str_starts_with($message, 'AI-formaatfout:') => 'ai_response_validation',
+                        $message === 'Vertaling ontbreekt.' => 'missing_translation',
+                        $message === 'Lokaal antwoord heeft een ongeldig formaat.' => 'local_response_schema',
+                        str_starts_with($message, 'Lokale AI-opdracht mislukt') => 'local_job_failed',
+                        (bool) preg_match('/^Gemini HTTP \d{3}\.$/D', $message) => $message,
+                        in_array($message, ['GEMINI_API_KEY ontbreekt.', 'Ongeldige modelnaam.', 'Gemini gaf geen complete samenvatting.', 'Gemini gaf ongeldige JSON.', 'Gemini gaf geen object.'], true) => $message,
+                        default => 'unexpected',
+                    };
+                    Log::warning('News reserve preparation deferred', [
+                        'article_id' => $article?->id,
+                        'attempts' => $article?->attempts,
+                        'exception' => get_class($error),
+                        'reason' => $reason,
+                        'location' => basename($error->getFile()).':'.$error->getLine(),
+                    ]);
                     if ($article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(15));
                 }
             }
@@ -119,6 +136,25 @@ class PrepareNewsReserve extends Command
             $lock->release();
         }
         return self::SUCCESS;
+    }
+
+    private function retryStalled(?string $category): int
+    {
+        $lock = new \App\Services\NewsImportLock(900, $category);
+        if (!$lock->get()) {
+            $this->warn('De nieuwsvoorraad wordt nu voorbereid. Probeer het opnieuw nadat die ronde klaar is.');
+            return self::FAILURE;
+        }
+
+        try {
+            $restored = $this->candidates()->where('status','pending')->where('attempts',3)
+                ->when($category !== null, fn ($query) => $query->where('category',$category))
+                ->update(['attempts'=>2]);
+            $this->info($restored.' wachtende artikelen krijgen bij de volgende serverronde nog één poging.');
+            return self::SUCCESS;
+        } finally {
+            $lock->release();
+        }
     }
 
     private function candidates()

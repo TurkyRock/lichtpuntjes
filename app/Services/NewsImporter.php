@@ -218,17 +218,18 @@ PROMPT;
         if (!is_array($result)) throw new RuntimeException('Gemini gaf geen object.');
         }
         $rules=['decision'=>'required|in:suitable,rejected,insufficient','reason'=>'nullable|string|max:2000','category'=>'required|in:'.implode(',',NewsCategoryBalance::CATEGORIES)];
-        foreach (['nl','en'] as $language) {
-            $rules[$language]='required|array';
-            $rules[$language.'.title']='present|nullable|string|max:250';
-            $rules[$language.'.teaser']='present|nullable|string|max:700';
-            $rules[$language.'.body']='present|array|max:3';
-            $rules[$language.'.body.*']='required|string|max:1800';
+        if (($result['decision']??null)==='suitable') {
+            foreach (['nl','en'] as $language) {
+                $rules[$language]='required|array';
+                $rules[$language.'.title']='required|string|max:250';
+                $rules[$language.'.teaser']='required|string|max:700';
+                $rules[$language.'.body']='required|array|min:1|max:3';
+                $rules[$language.'.body.*']='required|string|max:1800';
+            }
         }
         $validator=Validator::make($result,$rules);
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         if ($result['decision']==='suitable') {
-            foreach (['nl','en'] as $l) if (empty($result[$l]['title'])||empty($result[$l]['teaser'])||empty($result[$l]['body'])) throw new RuntimeException('Vertaling ontbreekt.');
             $issues=[];
             if (config('news.use_local_text_ai')) {
                 try {
