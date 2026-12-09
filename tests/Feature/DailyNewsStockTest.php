@@ -47,6 +47,21 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(1,$waiting->fresh()->attempts);
     }
 
+    public function test_retry_negative_since_reopens_only_recent_negative_news_decisions(): void {
+        config(['news.use_local_text_ai'=>true,'news.gemini_key'=>'test']);
+        $older = $this->article();
+        $older->update(['status'=>'rejected','attempts'=>1]);
+        $this->travel(20)->minutes();
+        $recent = $this->article();
+        $recent->update(['status'=>'insufficient','attempts'=>1,'reason'=>'Eerste beoordeling']);
+
+        $this->artisan('news:reserve',['--retry-negative-since'=>'2026-12-05 09:10'])->assertSuccessful();
+
+        $this->assertSame('rejected',$older->fresh()->status);
+        $this->assertSame('pending',$recent->fresh()->status);
+        $this->assertSame(2,$recent->fresh()->attempts);
+    }
+
     public function test_publication_runs_at_any_hour_and_caps_each_category_at_ten_per_day(): void {
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk');
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));

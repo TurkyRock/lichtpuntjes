@@ -185,6 +185,14 @@ PROMPT;
                     throw $pending;
                 }
             }
+            if ($a->origin==='news' && config('news.gemini_key') && in_array($result['decision']??null,['insufficient','rejected'],true)) {
+                try {
+                    $result=$this->geminiSecondOpinion($a,$system,$schema)??$result;
+                } catch (LocalAiPending $e) {
+                    $a->decrement('attempts');
+                    throw $e;
+                }
+            }
         } else {
         try {
             $response=Http::withOptions(['allow_redirects'=>false])->connectTimeout(10)->timeout(75)
@@ -313,6 +321,31 @@ PROMPT;
         ]);
         // AI-generated Dutch/English titles can reveal a duplicate from another language.
         if($result['decision']==='suitable'&&app(NewsDuplicates::class)->hideIfDuplicate($a))$a->save();
+    }
+
+    private function geminiSecondOpinion(Article $article,string $system,array $schema): ?array
+    {
+        $source=(string)$article->source_description;
+        $title=(string)$article->source_title;
+        $prompt=$system."\nGive an independent editorial assessment. If the source cannot support a reliable summary, keep the insufficient decision.";
+        $key='gemini-news-second-opinion:'.hash('sha256',json_encode([
+            $article->id,$title,$source,$prompt,$schema,config('news.gemini_model'),
+        ],JSON_THROW_ON_ERROR));
+        if ($cached=Cache::get($key)) return $cached;
+        if (Cache::has('gemini-news-rewrite-pause')) throw new LocalAiPending();
+
+        try {
+            $result=app(GeminiJson::class)->rewritePublicNews($prompt,$title,$source,$schema);
+        } catch (AiWaitException $e) {
+            Cache::put('gemini-news-rewrite-pause',true,$e->retryAt);
+            throw new LocalAiPending();
+        } catch (NewsServiceException $e) {
+            return null;
+        }
+
+        if (!LocalAiSchema::valid($result,$schema)) return null;
+        Cache::put($key,$result,now()->addDays(2));
+        return $result;
     }
 
     private function geminiNewsRewrite(Article $article,array $translationSchema): ?array

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -34,7 +34,7 @@ class PrepareNewsReserve extends Command
             }
             return self::SUCCESS;
         }
-        if ($this->option('retry-stalled')) return $this->retryStalled($category);
+        if ($this->option('retry-stalled') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -140,6 +140,20 @@ class PrepareNewsReserve extends Command
 
     private function retryStalled(?string $category): int
     {
+        $since = $this->option('retry-negative-since');
+        if ($since !== null) {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $since, new \DateTimeZone('Europe/Amsterdam'));
+            if (!$date || $date->format('Y-m-d H:i') !== $since || $date > now()) {
+                $this->error('Geef een geldig verstreken tijdstip in Nederlandse tijd op als JJJJ-MM-DD UU:MM.');
+                return self::INVALID;
+            }
+            if (!config('news.use_local_text_ai') || !config('news.gemini_key')) {
+                $this->error('Voor een tweede beoordeling moeten Ollama en Gemini voor nieuws zijn ingesteld.');
+                return self::FAILURE;
+            }
+            $since = $date->setTimezone(new \DateTimeZone(config('app.timezone')))->format('Y-m-d H:i:s');
+        }
+
         $lock = new \App\Services\NewsImportLock(900, $category);
         if (!$lock->get()) {
             $this->warn('De nieuwsvoorraad wordt nu voorbereid. Probeer het opnieuw nadat die ronde klaar is.');
@@ -147,10 +161,16 @@ class PrepareNewsReserve extends Command
         }
 
         try {
-            $restored = $this->candidates()->where('status','pending')->where('attempts',3)
-                ->when($category !== null, fn ($query) => $query->where('category',$category))
-                ->update(['attempts'=>2]);
-            $this->info($restored.' wachtende artikelen krijgen bij de volgende serverronde nog één poging.');
+            $candidates = $this->candidates()->when($category !== null, fn ($query) => $query->where('category',$category));
+            if ($this->option('retry-stalled')) {
+                $restored = (clone $candidates)->where('status','pending')->where('attempts',3)->update(['attempts'=>2]);
+                $this->info($restored.' wachtende artikelen krijgen bij de volgende serverronde nog één poging.');
+            }
+            if ($since !== null) {
+                $restored = $candidates->whereIn('status',['rejected','insufficient'])->where('attempts','>',0)
+                    ->where('updated_at','>=',$since)->update(['status'=>'pending','attempts'=>2,'reason'=>null]);
+                $this->info($restored.' afgevallen nieuwsartikelen zijn opnieuw aangeboden voor beoordeling.');
+            }
             return self::SUCCESS;
         } finally {
             $lock->release();

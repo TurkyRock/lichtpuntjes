@@ -43,4 +43,25 @@ class NewsAssessmentRetryTest extends TestCase
   $this->assertSame('Geen positieve ontwikkeling',$a->fresh()->reason);
   $this->assertNull($a->fresh()->nl);
  }
+ public function test_gemini_gives_an_independent_second_opinion_after_a_negative_ollama_decision():void {
+  config(['news.use_local_text_ai'=>true]);
+  $this->mock(\App\Services\NewsFeeds\Rights::class,fn($mock)=>$mock->shouldReceive('permitted')->andReturn(true));
+  $this->mock(\App\Services\LocalAi::class,fn($mock)=>$mock->shouldReceive('ask')->twice()
+   ->andReturn(['decision'=>'insufficient'],['decision'=>'rejected']));
+  $blank=['title'=>'','teaser'=>'','body'=>[],'headings'=>[]];
+  $secondOpinion=[
+   'decision'=>'rejected','reason'=>'Gemini: de bron beschrijft alleen een plan','category'=>'nature',
+   'nl'=>$blank,'en'=>$blank,'daily_focus'=>'other','daily_score'=>0,'daily_reason_nl'=>'','daily_reason_en'=>'',
+   'interest_topics'=>[],'story_country'=>'','story_places'=>[],'audience_groups'=>[],
+  ];
+  $this->mock(\App\Services\GeminiJson::class,fn($mock)=>$mock->shouldReceive('rewritePublicNews')->twice()->andReturn($secondOpinion));
+
+  for($i=0;$i<2;$i++){
+   $a=$this->article();
+   $a->update(['origin'=>'news']);
+   app(NewsImporter::class)->assess($a,true,'news_ready');
+   $this->assertSame('rejected',$a->fresh()->status);
+   $this->assertSame($secondOpinion['reason'],$a->fresh()->reason);
+  }
+ }
 }
