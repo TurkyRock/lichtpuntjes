@@ -16,7 +16,7 @@ Route::prefix('local-ai')->middleware([\App\Http\Middleware\LocalAiWorkerToken::
   'vision_model'=>config('local-ai.vision_model'),
   'news_text_provider'=>config('news.use_local_text_ai')?'ollama':'gemini',
   'news_gemini_configured'=>(bool)config('news.gemini_key'),
-  'pipeline'=>app(\App\Services\PipelineStatus::class)->snapshot(),
+  'pipeline'=>app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true),
  ]));
  Route::post('/claim',[\App\Http\Controllers\LocalAiWorkerController::class,'claim']);
  Route::post('/{id}/heartbeat',[\App\Http\Controllers\LocalAiWorkerController::class,'heartbeat'])->whereNumber('id');

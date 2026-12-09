@@ -48,7 +48,7 @@ final class PipelineStatus
         return $result;
     }
 
-    public function snapshot(): array
+    public function snapshot(bool $includeNewsArticles=false): array
     {
         $text=$this->queue(LocalAiJob::class,true);$images=$this->queue(LaptopImageJob::class,false);$alerts=[];
         $last=Cache::get('lichtpunt-pipeline-scheduler-seen');
@@ -86,6 +86,34 @@ final class PipelineStatus
             catch(\Throwable $e){$alerts[]='ACTIE: batchvoortgang kon niet worden gelezen. Bewaar het bestand en controleer het serverlogboek.';}
         }
         return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null,'hourly'=>$this->hourly(),'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
-            'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts];
+            'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts]
+            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles()]:[]);
+    }
+
+    private function recentNewsArticles(): array
+    {
+        $articles=Article::where('origin','news')->where('updated_at','>=',now()->subMinutes(30))
+            ->whereIn('status',['pending','news_ready','rejected','insufficient','draft','error','published'])
+            ->latest('updated_at')->latest('id')->limit(30)
+            ->get(['id','status','reason','attempts','hidden_at','updated_at']);
+        if ($articles->isEmpty()) return [];
+
+        $images=LaptopImageJob::where('target_type','article')->whereIn('target_id',$articles->modelKeys());
+        $latestImages=(clone $images)->selectRaw('MAX(id)')->groupBy('target_id');
+        $jobs=$images->whereIn('id',$latestImages)->get(['target_id','status','failure_code','result'])->keyBy('target_id');
+        $secondOpinions=Cache::many($articles->map(fn($article)=>'news-pipeline-gemini:'.$article->id)->all());
+
+        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions) {
+            $job=$jobs->get($article->id);
+            $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)?$article->reason:null;
+            $visualReason=$job && in_array($job->status,['rejected','failed'],true)
+                ? ($job->result['visual_review']['reason']??$job->failure_code):null;
+            $clean=fn($value)=>is_string($value)?\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($value)),300):null;
+            return [
+                'id'=>$article->id,'status'=>$article->hidden_at?'hidden':$article->status,'attempts'=>$article->attempts,
+                'reason'=>$clean($reason),'gemini'=>$secondOpinions['news-pipeline-gemini:'.$article->id]??null,
+                'image_status'=>$job?->status,'image_reason'=>$clean($visualReason),
+            ];
+        })->values()->all();
     }
 }

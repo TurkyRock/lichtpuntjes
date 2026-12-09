@@ -345,6 +345,7 @@ PROMPT;
 
         if (!LocalAiSchema::valid($result,$schema)) return null;
         Cache::put($key,$result,now()->addDays(2));
+        Cache::put('news-pipeline-gemini:'.$article->id,$result['decision'],now()->addDays(2));
         return $result;
     }
 

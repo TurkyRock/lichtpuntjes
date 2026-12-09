@@ -32,6 +32,21 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
+    public function test_worker_progress_shows_news_rejection_reason_without_community_content(): void {
+        $news = $this->article();
+        $news->update(['status'=>'rejected','reason'=>'Geen bevestigde positieve ontwikkeling']);
+        $private = $this->article();
+        $private->update(['origin'=>'community','status'=>'rejected','reason'=>'Privébeoordeling']);
+        \Illuminate\Support\Facades\Cache::put('news-pipeline-gemini:'.$news->id,'suitable',600);
+
+        $rows = app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];
+
+        $this->assertSame([$news->id],array_column($rows,'id'));
+        $this->assertSame('rejected',$rows[0]['status']);
+        $this->assertSame('suitable',$rows[0]['gemini']);
+        $this->assertSame('Geen bevestigde positieve ontwikkeling',$rows[0]['reason']);
+    }
+
     public function test_retry_stalled_gives_only_pending_articles_at_the_limit_one_more_attempt(): void {
         $stalled = $this->article();
         $stalled->update(['status'=>'pending','attempts'=>3]);
