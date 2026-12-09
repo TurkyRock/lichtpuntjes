@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -34,7 +34,7 @@ class PrepareNewsReserve extends Command
             }
             return self::SUCCESS;
         }
-        if ($this->option('retry-stalled') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
+        if ($this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -174,6 +174,15 @@ class PrepareNewsReserve extends Command
         try {
             $candidates = $this->candidates()->when($category !== null, fn ($query) => $query->where('category',$category))
                 ->when($articleId!==null, fn ($query) => $query->whereKey((int)$articleId));
+            if ($this->option('retry-layout')) {
+                $restored=(clone $candidates)->where(function ($query) {
+                    $query->where(fn ($pending) => $pending->where('status','pending')->where('attempts','>=',3)
+                        ->where('reason','like','AI-formaatfout:%must not have more than 3 items.%'))
+                        ->orWhere(fn ($rejected) => $rejected->where('status','rejected')
+                            ->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%kort, inhoudelijk tussenkopje%'));
+                })->update(['status'=>'pending','attempts'=>2,'reason'=>null]);
+                $this->info($restored.' artikelen met een opmaakfout zijn opnieuw aangeboden voor beoordeling.');
+            }
             if ($this->option('retry-stalled')) {
                 $restored = (clone $candidates)->where('status','pending')->where('attempts',3)->update(['attempts'=>2]);
                 $this->info($restored.' wachtende artikelen krijgen bij de volgende serverronde nog één poging.');
