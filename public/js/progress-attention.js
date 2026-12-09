@@ -23,6 +23,7 @@
    else if(link.closest('.site-header')||link.hasAttribute('data-lightpoint-account'))marker(link,Math.max(0,next.account_new_points||0),'+'+(next.account_new_points||0));
   });
   document.querySelectorAll('#siteMenuToggle, .site-account > summary').forEach(button=>marker(button,Math.max(0,next.account_new_points||0),'+'+(next.account_new_points||0)));
+  document.querySelectorAll('.account-menu-toggle').forEach(button=>marker(button,Math.max(0,next.account_new_points||0,next.badge_new_points||0),'●'));
   observePage();
  }
  async function acknowledge(section,id){

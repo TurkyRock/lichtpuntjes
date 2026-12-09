@@ -162,6 +162,10 @@ dialog.heart-names-dialog{width:min(28rem,calc(100% - 24px));max-height:80vh;pad
 .newspaper-story .newspaper-engagement .newspaper-like[aria-pressed=false]{--newspaper-button:#eee4ca}
 .newspaper-story .newspaper-like{cursor:pointer;user-select:none;caret-color:transparent}
 .newspaper-ribbon [data-article-notice]:empty{display:none}
+.moment-lightpoint,
+.moment-heart button.moment-lightpoint{display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
+.moment-heart button.moment-lightpoint{cursor:pointer;caret-color:transparent}
+.moment-lightpoint-bulb,
 .newspaper-story .newspaper-heart,
 .newspaper-story .article-lightpoint-count{
  display:inline-block;
@@ -170,6 +174,8 @@ dialog.heart-names-dialog{width:min(28rem,calc(100% - 24px));max-height:80vh;pad
  flex:none;
  background:url('/images/article-bulb-off.svg') center/contain no-repeat;
 }
+.moment-lightpoint-bulb{width:1.35rem;height:1.35rem}
+.moment-lightpoint-bulb.is-lit,
 .newspaper-story .newspaper-heart.is-lit{
  background-image:url('/images/article-bulb-on.svg');
  filter:drop-shadow(0 0 4px #fffd);
@@ -180,7 +186,8 @@ dialog.heart-names-dialog{width:min(28rem,calc(100% - 24px));max-height:80vh;pad
  background-image:url('/images/paper-light-bulb.svg');
 }
 @media (prefers-reduced-motion:no-preference){
- .newspaper-story .newspaper-heart.is-lit{animation:paper-bulb-glow 2.4s ease-in-out infinite}
+ .newspaper-story .newspaper-heart.is-lit,.moment-lightpoint-bulb.is-lit{animation:paper-bulb-glow 2.4s ease-in-out infinite}
+ .moment-lightpoint-bulb.is-lit.lightpoint-burst,
  .newspaper-story .newspaper-heart.is-lit.lightpoint-burst{
   animation:paper-bulb-hop .58s cubic-bezier(.2,.8,.25,1),paper-bulb-glow 2.4s ease-in-out .58s infinite;
  }

@@ -16,10 +16,13 @@
    if (String(result.moment_id) !== id || typeof result.liked !== 'boolean' || !Number.isInteger(result.hearts_count) || result.hearts_count < 0) throw new Error('Invalid response');
    sameForms(id).forEach(f => {
     const b = f.querySelector('button'), en = document.documentElement.lang === 'en';
-    b.textContent = f.hasAttribute('data-heart-list-separated') ? (result.liked ? '−' : '+')
-      : (result.liked ? '●' : '○') + ' ' + result.hearts_count;
-    const counter = f.parentElement.querySelector('[data-heart-total]');
+    const bulb = b.querySelector('.moment-lightpoint-bulb');
+    bulb.classList.toggle('is-lit', result.hearts_count > 0);
+    bulb.classList.toggle('lightpoint-burst', f === form && result.liked);
+    const counter = b.querySelector('[data-moment-lightpoint-count]');
     if (counter) counter.textContent = result.hearts_count;
+    const adminCount = f.parentElement.querySelector('[data-heart-total]');
+    if (adminCount) adminCount.textContent = result.hearts_count;
     b.setAttribute('aria-pressed', String(result.liked));
     b.setAttribute('aria-label', en ? (result.liked ? 'Take back bright point' : 'Give a bright point') : (result.liked ? 'Lichtpuntje intrekken' : 'Geef een lichtpuntje'));
     f.querySelector('[name="liked"]').value = result.liked ? '0' : '1';
@@ -112,7 +115,10 @@
  document.addEventListener('lichtpunt:heart-changed', event => {
   const {url,count} = event.detail;
   document.querySelectorAll('button[data-heart-names]').forEach(button => {
-   if (button.dataset.heartNames === url) button.querySelector('[data-heart-total]').textContent = count;
+   if (button.dataset.heartNames === url) {
+    button.querySelector('[data-heart-total]').textContent = count;
+    button.querySelector('.moment-lightpoint-bulb')?.classList.toggle('is-lit', count > 0);
+   }
   });
   if (dialog.open && opener?.dataset.heartNames === url) load();
  });

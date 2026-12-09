@@ -56,7 +56,7 @@
   <header class="conversation-heading">
    <div class="conversation-title">
     <h3>{{ \Illuminate\Support\Str::limit($moment->bodyFor(),100) }}</h3>
-    <p>● {{ $moment->hearts_count }} {{ $en?'bright points received':'lichtpuntjes gekregen' }}</p>
+    <p class="moment-lightpoint"><span @class(['moment-lightpoint-bulb','is-lit'=>$moment->hearts_count>0]) aria-hidden="true"></span>{{ $moment->hearts_count }} {{ $en?'bright points received':'lichtpuntjes gekregen' }}</p>
    </div>
    <a class="button" href="/momentjes/{{ $moment->id }}/reacties?lang={{ app()->getLocale() }}#reacties">{{ $en?'View moment':'Naar momentje' }}</a>
   </header>

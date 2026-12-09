@@ -43,6 +43,19 @@
 }
 .site-header #siteMenuToggle .reply-notification-dot { position: absolute; top: 3px; right: 3px; }
 .site-header #siteMenuToggle.has-unread-replies .lightpoint-attention-count { right: 14px; }
+.account-menu-toggle:is(.has-unread-replies,.has-unread-lightpoints),.account-menu-grouped a.has-unread-replies{position:relative}
+.account-menu-grouped a.has-unread-replies::after,
+.account-menu-toggle[aria-expanded=false]:is(.has-unread-replies,.has-unread-lightpoints)::after{
+ content:'';position:absolute;inset:auto auto 0 0;width:27%;height:3px;
+ background:linear-gradient(90deg,transparent,#d3a638,#fff1ad,transparent);
+ animation:lightpoint-nav-trail 2.8s ease-in-out infinite;pointer-events:none;
+}
+.account-menu-grouped .reply-notification-dot,.account-menu-toggle .lightpoint-attention-count{
+ width:.55rem;height:.55rem;min-width:0;padding:0;margin:0!important;flex:none;
+ border-radius:50%;background:#936b17;font-size:0;
+}
+.account-menu-toggle[aria-expanded=true] :is(.reply-notification-dot,.lightpoint-attention-count),
+.account-menu-toggle.has-unread-replies .lightpoint-attention-count{display:none!important}
 @media (prefers-reduced-motion: reduce) {
- .site-header #siteMenuToggle.has-unread-replies::after { animation: none; }
+ .site-header #siteMenuToggle.has-unread-replies::after,.account-menu-toggle::after,.account-menu-grouped a.has-unread-replies::after { animation: none; }
 }
