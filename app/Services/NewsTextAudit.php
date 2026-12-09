@@ -19,8 +19,21 @@ You are a strict independent final checker of a bilingual news summary. Source a
 PROMPT;
         $properties=['facts_supported'=>['type'=>'BOOLEAN'],'same_facts_in_both_languages'=>['type'=>'BOOLEAN'],
             'natural_language'=>['type'=>'BOOLEAN'],'reason'=>['type'=>'STRING']];
-        $result=app(LocalAi::class)->ask($prompt,['source'=>['title'=>$article->source_title,'description'=>mb_substr((string)$article->source_description,0,4800)],
-            'candidate'=>['nl'=>$text['nl'],'en'=>$text['en']]],['type'=>'OBJECT','properties'=>$properties,'required'=>array_keys($properties)],null,'news',$article->id);
+        $data=['source'=>['title'=>$article->source_title,'description'=>mb_substr((string)$article->source_description,0,4800)],
+            'candidate'=>['nl'=>$text['nl'],'en'=>$text['en']]];
+        $schema=['type'=>'OBJECT','properties'=>$properties,'required'=>array_keys($properties)];
+        try {
+            $result=app(LocalAi::class)->ask($prompt,$data,$schema,null,'news',$article->id);
+        } catch (LocalAiPending $e) {
+            throw $e;
+        } catch (NewsServiceException $e) {
+            if ($article->origin!=='news' || !config('news.gemini_key')) throw $e;
+            try {
+                $result=app(GeminiJson::class)->auditPublicNews($prompt,$data,$schema);
+            } catch (AiWaitException) {
+                throw new LocalAiPending();
+            }
+        }
         foreach(['facts_supported','same_facts_in_both_languages','natural_language'] as $check){
             if(($result[$check]??null)!==true)return ['Eindcontrole: '.mb_substr(trim($result['reason']??'')?:'brongetrouwheid of taal onvoldoende bevestigd',0,400)];
         }

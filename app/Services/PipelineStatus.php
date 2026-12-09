@@ -105,7 +105,8 @@ final class PipelineStatus
 
         return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions) {
             $job=$jobs->get($article->id);
-            $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)?$article->reason:null;
+            $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)
+                || ($article->status==='pending' && $article->attempts>=3) ? $article->reason : null;
             $visualReason=$job && in_array($job->status,['rejected','failed'],true)
                 ? ($job->result['visual_review']['reason']??$job->failure_code):null;
             $clean=fn($value)=>is_string($value)?\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($value)),300):null;

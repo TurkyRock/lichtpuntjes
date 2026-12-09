@@ -183,9 +183,12 @@ PROMPT;
                 } catch (LocalAiPending $pending) {
                     $a->decrement('attempts');
                     throw $pending;
+                } catch (NewsServiceException $failure) {
+                    if ($a->origin!=='news' || !config('news.gemini_key')) throw $failure;
+                    $result=null;
                 }
             }
-            if ($a->origin==='news' && config('news.gemini_key') && in_array($result['decision']??null,['insufficient','rejected'],true)) {
+            if ($a->origin==='news' && config('news.gemini_key') && ($result===null || in_array($result['decision']??null,['insufficient','rejected'],true))) {
                 try {
                     $result=$this->geminiSecondOpinion($a,$system,$schema)??$result;
                 } catch (LocalAiPending $e) {
@@ -193,6 +196,7 @@ PROMPT;
                     throw $e;
                 }
             }
+            if ($result===null) throw $failure;
         } else {
         try {
             $response=Http::withOptions(['allow_redirects'=>false])->connectTimeout(10)->timeout(75)
@@ -225,17 +229,28 @@ PROMPT;
         catch (\Throwable $e) { throw new RuntimeException('Gemini gaf ongeldige JSON.'); }
         if (!is_array($result)) throw new RuntimeException('Gemini gaf geen object.');
         }
-        $rules=['decision'=>'required|in:suitable,rejected,insufficient','reason'=>'nullable|string|max:2000','category'=>'required|in:'.implode(',',NewsCategoryBalance::CATEGORIES)];
-        if (($result['decision']??null)==='suitable') {
-            foreach (['nl','en'] as $language) {
-                $rules[$language]='required|array';
-                $rules[$language.'.title']='required|string|max:250';
-                $rules[$language.'.teaser']='required|string|max:700';
-                $rules[$language.'.body']='required|array|min:1|max:3';
-                $rules[$language.'.body.*']='required|string|max:1800';
+        $decisionRules=['decision'=>'required|in:suitable,rejected,insufficient','reason'=>'nullable|string|max:2000','category'=>'required|in:'.implode(',',NewsCategoryBalance::CATEGORIES)];
+        $rules=$decisionRules;
+        foreach (['nl','en'] as $language) {
+            $rules[$language]='required|array';
+            $rules[$language.'.title']='required|string|max:250';
+            $rules[$language.'.teaser']='required|string|max:700';
+            $rules[$language.'.body']='required|array|min:1|max:3';
+            $rules[$language.'.body.*']='required|string|max:1800';
+        }
+        $validator=Validator::make($result,($result['decision']??null)==='suitable'?$rules:$decisionRules);
+        if ($validator->fails() && config('news.use_local_text_ai') && config('news.gemini_key') && $a->origin==='news') {
+            try {
+                $replacement=$this->geminiSecondOpinion($a,$system,$schema);
+            } catch (LocalAiPending $e) {
+                $a->decrement('attempts');
+                throw $e;
+            }
+            if ($replacement!==null) {
+                $result=$replacement;
+                $validator=Validator::make($result,$result['decision']==='suitable'?$rules:$decisionRules);
             }
         }
-        $validator=Validator::make($result,$rules);
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         if ($result['decision']==='suitable') {
             $issues=[];
@@ -270,8 +285,8 @@ PROMPT;
                     $a->decrement('attempts');
                     throw $e;
                 } catch (NewsServiceException $e) {
-                    $a->update(['status'=>'error','attempts'=>3,'reason'=>self::FINAL_EDIT_ERROR,'nl'=>null,'en'=>null]);
-                    return;
+                    $issues[]=$e->getMessage();
+                    $textRules=array_diff_key($rules,array_flip(['decision','reason','category']));
                 }
             }
             $quality=app(NewsEditorialQuality::class);
@@ -279,7 +294,7 @@ PROMPT;
             if(!$issues && config('news.use_local_text_ai')) {
                 try {$issues=app(NewsTextAudit::class)->issues($a,$result);}
                 catch(LocalAiPending $e){$a->decrement('attempts');throw $e;}
-                catch(NewsServiceException $e){$a->update(['status'=>'error','attempts'=>3,'reason'=>self::FINAL_EDIT_ERROR,'nl'=>null,'en'=>null]);return;}
+                catch(NewsServiceException $e){$issues[]=$e->getMessage();}
             }
             if ($issues && config('news.use_local_text_ai') && config('news.gemini_key') && $a->origin==='news') {
                 try {

@@ -12,6 +12,10 @@ class GeminiJson {
  public function rewritePublicNews(string $system,string $title,string $description,array $schema):array {
   return $this->request($system,['title'=>$title,'description'=>$description],$schema,null);
  }
+ public function auditPublicNews(string $system,array $data,array $schema):array {
+  app(AiAvailability::class)->check();
+  return $this->request($system,$data,$schema,null);
+ }
  private function request(string $system,array $data,array $schema,?array $image):array {
   $key=config('news.gemini_key');$model=config('news.gemini_model');
   if(!$key||!preg_match('~^[a-zA-Z0-9._-]+$~',(string)$model))throw new NewsServiceException('AI-configuratie ontbreekt: controleer GEMINI_API_KEY en GEMINI_MODEL.');

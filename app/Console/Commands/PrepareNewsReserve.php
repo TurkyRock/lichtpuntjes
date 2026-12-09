@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -129,7 +129,13 @@ class PrepareNewsReserve extends Command
                         'reason' => $reason,
                         'location' => basename($error->getFile()).':'.$error->getLine(),
                     ]);
-                    if ($article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(15));
+                    if ($article) {
+                        if ($article->status==='pending' && $article->attempts>=3) {
+                            $detail=$reason==='ai_response_validation' || $reason==='local_job_failed' ? $message : $reason;
+                            $article->update(['reason'=>mb_substr($detail,0,300)]);
+                        }
+                        Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(15));
+                    }
                 }
             }
         } finally {
@@ -140,6 +146,11 @@ class PrepareNewsReserve extends Command
 
     private function retryStalled(?string $category): int
     {
+        $articleId=$this->option('article');
+        if ($articleId!==null && (!ctype_digit($articleId) || (int)$articleId<1)) {
+            $this->error('Gebruik een geldig artikelnummer.');
+            return self::INVALID;
+        }
         $since = $this->option('retry-negative-since');
         if ($since !== null) {
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $since, new \DateTimeZone('Europe/Amsterdam'));
@@ -161,7 +172,8 @@ class PrepareNewsReserve extends Command
         }
 
         try {
-            $candidates = $this->candidates()->when($category !== null, fn ($query) => $query->where('category',$category));
+            $candidates = $this->candidates()->when($category !== null, fn ($query) => $query->where('category',$category))
+                ->when($articleId!==null, fn ($query) => $query->whereKey((int)$articleId));
             if ($this->option('retry-stalled')) {
                 $restored = (clone $candidates)->where('status','pending')->where('attempts',3)->update(['attempts'=>2]);
                 $this->info($restored.' wachtende artikelen krijgen bij de volgende serverronde nog één poging.');
