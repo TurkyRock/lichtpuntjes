@@ -582,8 +582,8 @@ $sources['rijksdienst-cultureel-erfgoed']=[
     'landing'=>'https://www.cultureelerfgoed.nl/actueel',
     'hosts'=>['www.cultureelerfgoed.nl'],'paths'=>['/actueel/nieuws/'],
     'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'media',
-    'regional_news_sitemaps'=>['https://www.cultureelerfgoed.nl/sitemap/2.xml','https://www.cultureelerfgoed.nl/sitemap/5.xml','https://www.cultureelerfgoed.nl/sitemap/6.xml','https://www.cultureelerfgoed.nl/sitemap/7.xml','https://www.cultureelerfgoed.nl/sitemap/19.xml'],
-    'regional_sitemap_terms'=>['erfgoed duurzaamheidsprijs 2026','winnaar monumententalentprijs 2026','3 van 2026'],
+    'regional_news_sitemaps'=>['https://www.cultureelerfgoed.nl/sitemap/2.xml','https://www.cultureelerfgoed.nl/sitemap/5.xml','https://www.cultureelerfgoed.nl/sitemap/6.xml','https://www.cultureelerfgoed.nl/sitemap/7.xml','https://www.cultureelerfgoed.nl/sitemap/9.xml','https://www.cultureelerfgoed.nl/sitemap/19.xml'],
+    'regional_sitemap_terms'=>['erfgoed duurzaamheidsprijs 2026','winnaar monumententalentprijs 2026','3 van 2026','2 van 2026'],
     'regional_title_places'=>[
         'Reizende tentoonstelling loodisotopenproject van start'=>'Castricum',
         'Internationale samenwerking toekomst Atlantikwall versterkt'=>'Vlissingen',
@@ -591,6 +591,7 @@ $sources['rijksdienst-cultureel-erfgoed']=[
         'Genomineerden Erfgoed Duurzaamheidsprijs 2026 bekend'=>['Groningen','Leiden','Utrecht','Zeist'],
         'Simone Nieuwenbroek is Monumententalent 2026'=>'Apeldoorn',
         'Tijdschrift 3 in 2026: Hoe je een kasteelruïne in stand houdt'=>'Gennep',
+        'Een klassieke illusie in Friesland'=>'Friesland',
     ],
     'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'policy'=>'https://www.cultureelerfgoed.nl/service/copyright',
@@ -613,6 +614,10 @@ $sources['inspectie-leefomgeving-transport']=[
     'automatic'=>true,'name'=>'Inspectie Leefomgeving en Transport',
     'landing'=>'https://www.ilent.nl/actueel',
     'hosts'=>['www.ilent.nl'],'paths'=>['/actueel/nieuws/'],
+    'regional_news_sitemaps'=>['https://www.ilent.nl/sitemap/16.xml'],
+    'regional_title_places'=>[
+        'Regionale luchthavens bleven binnen geluidsnormen in 2025'=>['Lelystad','Beek (L.)','Rotterdam'],
+    ],
     'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
     'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'policy'=>'https://www.ilent.nl/service/copyright',
@@ -1034,7 +1039,7 @@ $sustainabilityPublishers = [
         'name'=>'Planbureau voor de Leefomgeving','hosts'=>['www.pbl.nl'],'paths'=>['/actueel/nieuws/','/publicaties/'],
         'landing'=>'https://www.pbl.nl/actueel',
         'topic_landings'=>['https://www.pbl.nl/publicaties?page=5'],'topic_landing_limit'=>12,
-        'regional_title_places'=>['Strategische autonomie vraagt om regio- en bedrijfstakspecifiek beleid'=>['Noord-Holland','Zuid-Holland','Noord-Brabant'],'Stresstest kwetsbare gebieden'=>['Drenthe','Overijssel']],
+        'regional_title_places'=>['Strategische autonomie vraagt om regio- en bedrijfstakspecifiek beleid'=>['Noord-Holland','Zuid-Holland','Noord-Brabant','Flevoland','Gelderland'],'Stresstest kwetsbare gebieden'=>['Drenthe','Overijssel']],
         'feed'=>'https://www.pbl.nl/feed/topic/17/article/rss.xml',
         'topic_feeds'=>['https://www.pbl.nl/feed/topic/1/article/rss.xml','https://www.pbl.nl/feed/article/rss.xml'],
         'policy'=>'https://www.pbl.nl/over-het-pbl/copyright','language'=>'nl',
@@ -1232,6 +1237,55 @@ $sources['volkshuisvesting-nederland']=[
     'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
     'policy'=>'https://www.volkshuisvestingnederland.nl/service/copyright',
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-08',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['nvwa']=[
+    'automatic'=>true,'name'=>'NVWA','hosts'=>['www.nvwa.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.nvwa.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.nvwa.nl/sitemap/5.xml','https://www.nvwa.nl/sitemap/20.xml','https://www.nvwa.nl/sitemap/31.xml','https://www.nvwa.nl/sitemap/32.xml'],
+    'regional_sitemap_terms'=>['runderen weg bij houder in noord brabant','tijgermuggen aan in emmen','illegale slachterij in friesland'],
+    'regional_title_places'=>[
+        'NVWA-IOD verdenkt handelaar van verkoop gestroopte tapijtschelpen'=>'Zeeland',
+        'Tijgermuggen aan in Emmen'=>'Emmen',
+        'Vernieuwde Benelux-afspraken voor verplaatsen van paarden zonder diergezondheidscertificaat'=>['Zeeland','Noord-Brabant','Limburg'],
+    ],
+    'province_in_title'=>true,'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'nature',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.nvwa.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-09',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['rijksinspectie-digitale-infrastructuur']=[
+    'automatic'=>true,'name'=>'Rijksinspectie Digitale Infrastructuur','hosts'=>['www.rdi.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.rdi.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.rdi.nl/sitemap/3.xml'],
+    'regional_title_places'=>[
+        'Mobiel bereik op orde: alle providers slagen voor RDI-metingen begin 2026'=>[
+            'Hilvarenbeek','Goirle','Aalten','Oost Gelre','Emmen','Hardenberg','Tubbergen','Dinkelland',
+            'Assen','Ooststellingwerf','Roerdalen','Venlo','Vaals','Maasgouw','Berg en Dal','Apeldoorn','Veere','Hulst',
+        ],
+    ],
+    'province_in_title'=>true,'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.rdi.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-09',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['inspectie-gezondheidszorg-jeugd']=[
+    'automatic'=>true,'name'=>'Inspectie Gezondheidszorg en Jeugd','hosts'=>['www.igj.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.igj.nl/actueel',
+    'regional_news_sitemaps'=>['https://www.igj.nl/sitemap/3.xml','https://www.igj.nl/sitemap/7.xml','https://www.igj.nl/sitemap/8.xml','https://www.igj.nl/sitemap/12.xml','https://www.igj.nl/sitemap/13.xml'],
+    'regional_sitemap_terms'=>['noaberhuus emmen','zorggroep exact nijmegen','woonzorgzeeland in vlissingen','kwaliteit zorg in almere is gestopt','stichting latouche kampen','zorg vleugel locatie zwaluw tilburg'],
+    'regional_title_places'=>[
+        'Noaberhuus in Emmen'=>'Emmen','Zorggroep Exact in Nijmegen'=>'Nijmegen',
+        'WoonZorgZeeland in Vlissingen'=>'Vlissingen',
+        'Kwaliteit Zorg in Almere'=>'Almere','Stichting Latouche in Kampen'=>'Kampen',
+        'locatie Zwaluw in Tilburg'=>'Tilburg',
+    ],
+    'province_in_title'=>true,'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'people',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.igj.nl/service/copyright',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-09',
     'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
 ];
 return $sources;
