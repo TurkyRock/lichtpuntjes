@@ -1,6 +1,6 @@
 <?php
 return [
- 'enabled'=>env('NEWS_TEXT_PROVIDER','ollama')!=='openai' && (bool)env('LOCAL_AI_ENABLED',false),
+ 'enabled'=>env('NEWS_TEXT_PROVIDER','ollama')==='ollama' && (bool)env('LOCAL_AI_ENABLED',false),
  'vision_model'=>env('LOCAL_AI_VISION_MODEL','gemma3:4b'),
  'model'=>env('LOCAL_AI_MODEL','qwen3:8b'),
  'token_hash'=>env('LOCAL_AI_TOKEN_HASH',''),

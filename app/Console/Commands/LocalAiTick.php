@@ -7,7 +7,7 @@ class LocalAiTick extends Command {
  protected $signature='local-ai:tick';protected $description='Hervat lokale tekstcontroles en verwijder verlopen lokale AI-opdrachten';
  public function handle():int {
   LocalAiJob::where('expires_at','<=',now())->delete();
-  if(!config('local-ai.enabled') && !(config('openai.enabled') && config('openai.community_enabled')))return self::SUCCESS;
+  if(!config('local-ai.enabled') && !\App\Services\ContributionConsent::cloudProvider())return self::SUCCESS;
   $lock=Cache::lock('local-ai-consume',55);if(!$lock->get())return self::SUCCESS;
   try{
    $eligible=fn($q)=>$q->where('is_suspended',false)->whereNotNull('community_accepted_at')->whereNotNull('email_verified_at');

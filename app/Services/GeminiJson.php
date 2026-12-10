@@ -4,13 +4,20 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 class GeminiJson {
  public function ask(string $system,array $data,array $schema,?array $image=null,array $jobContext=[]):array {
-  if(config('openai.enabled')){
+  if(config('openai.enabled') || config('news.gemini_enabled')){
    if(($jobContext['kind']??null)==='story' && isset($jobContext['article_id'])){
     $story=\App\Models\LightspotSubmission::where('article_id',$jobContext['article_id'])->first(['id','user_id','revision']);
     $data['__privacy_owner_id']=$story?->user_id;
     $data['__privacy_subjects']=$story?[['kind'=>'story','id'=>$story->id,'revision'=>$story->revision]]:[];
    }
-   return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
+   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
+   if(array_key_exists('__privacy_owner_id',$data)){
+    if(!config('news.gemini_community_enabled') || !ContributionConsent::permitsGemini((int)$data['__privacy_owner_id'],$data['__privacy_subjects']??[]))
+     throw new AiWaitException(now()->toImmutable()->addDay(),'community_gemini_consent_required');
+    unset($data['__privacy_owner_id'],$data['__privacy_related_user_ids'],$data['__privacy_subjects']);
+   }
+   app(AiAvailability::class)->check();
+   return $this->request($system,$data,$schema,$image);
   }
   if(config('local-ai.enabled'))return app(LocalAi::class)->ask($system,$data,$schema,$image,$jobContext['kind']??null,$jobContext['article_id']??null);
   if(config('privacy.local_ai_only')&&!app()->environment('testing'))throw new NewsServiceException('Alleen lokale AI is toegestaan. Zet LOCAL_AI_ENABLED aan; er wordt niets naar Gemini gestuurd.');

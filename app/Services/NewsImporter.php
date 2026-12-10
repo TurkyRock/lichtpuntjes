@@ -191,7 +191,7 @@ PROMPT;
                     $a->decrement('attempts');
                     throw $e;
                 }
-                if (!config('openai.enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt')) throw $e;
+                if (!config('openai.enabled') && !config('news.gemini_enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt')) throw $e;
                 try {
                     $result=app(LocalAi::class)->ask($system."\nFallback: return one short paragraph per language, a short reason and brief teasers. Use only facts in this shorter excerpt.",['title'=>$a->source_title,'description'=>$this->localSourceExcerpt($a,2800)],$schema,null,'news',$a->id);
                 } catch (LocalAiPending $pending) {
@@ -288,7 +288,7 @@ PROMPT;
                     } catch (LocalAiPending $pending) {
                         throw $pending;
                     } catch (NewsServiceException $e) {
-                        if ($e instanceof AiWaitException || (!config('openai.enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt'))) throw $e;
+                        if ($e instanceof AiWaitException || (!config('openai.enabled') && !config('news.gemini_enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt'))) throw $e;
                         $edit=$this->editLocalTranslations($a,$result,$translation,true);
                     }
                     if ($edit['verdict']==='ready' && (Validator::make($edit,$textRules)->fails() || $quality->issues($edit,$a) || $quality->sourceOverlap($a->source_description??'',$edit))) {
