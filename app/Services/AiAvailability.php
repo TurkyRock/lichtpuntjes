@@ -4,9 +4,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 class AiAvailability {
- private function key():string{return 'gemini:'.config('news.gemini_model');}
+ private function key():string{return config('openai.enabled')?'openai:'.config('openai.model'):'gemini:'.config('news.gemini_model');}
  public function newsTextRetryAt():?CarbonImmutable {
-  if(config('news.use_local_text_ai'))return null;
+  if(config('news.use_local_text_ai')&&!config('openai.enabled'))return null;
   $retry=Cache::get('news-text-retry:'.$this->key());
   return is_string($retry)&&CarbonImmutable::parse($retry)->isFuture()?CarbonImmutable::parse($retry):null;
  }

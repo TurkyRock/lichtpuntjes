@@ -345,6 +345,7 @@ function compactCommentConsent(id){
  el.innerHTML=lang==='nl'?@json(view('community.comment-consent',['en'=>false])->render()):@json(view('community.comment-consent',['en'=>true])->render());
  el.querySelectorAll('[name="sensitive_content"]').forEach(input=>{if(input.value===state.content)input.setAttribute('checked','');});
  const permission=el.querySelector('[name="sensitive_consent"]');if(state.content==='self')permission.required=true;if(state.content==='self'&&state.consent)permission.setAttribute('checked','');
+ if(state.openai)el.querySelector('[name="openai_consent"]')?.setAttribute('checked','');
  return el.innerHTML;
 }
 function communityMarkup(id){
@@ -369,15 +370,17 @@ async function loadComments(id,page=1){
 }
 $('article').addEventListener('input',e=>{if(e.target.id==='commentBody'&&opened)commentDrafts[opened]=e.target.value;});
 $('article').addEventListener('change',e=>{
- const form=e.target.closest('[data-comment]');if(!form||!e.target.name.startsWith('sensitive_'))return;
+ const form=e.target.closest('[data-comment]');if(!form||(!e.target.name.startsWith('sensitive_')&&e.target.name!=='openai_consent'))return;
  const yes=form.elements.sensitive_content.value==='self',consent=form.elements.sensitive_consent;
  consent.required=yes;if(!yes)consent.checked=false;
- commentConsentDrafts[form.dataset.comment]={content:form.elements.sensitive_content.value,consent:consent.checked};
+ commentConsentDrafts[form.dataset.comment]={content:form.elements.sensitive_content.value,consent:consent.checked,openai:form.elements.openai_consent?.checked};
 });
 $('article').addEventListener('submit',async e=>{
  const form=e.target.closest('[data-comment]');if(!form)return;e.preventDefault();if(commentSending)return;
  const id=form.dataset.comment,body=commentDrafts[id]||form.querySelector('textarea').value;
  const consentFields={sensitive_content:form.elements.sensitive_content.value,sensitive_consent:form.elements.sensitive_consent.checked?'1':'0'};
+ const cloudConsent=form.elements.openai_consent;
+ if(cloudConsent?.checked)consentFields.openai_consent=cloudConsent.value;
  commentSending=true;renderArticle();const state=threadState[id]||(threadState[id]={});
  try{const result=await postEngagement(id,'comments',{body,parent_id:replyTargets[id]?.id||null,...consentFields});state.message=lang==='nl'?result.message:({approved:'Your smile has been published! Approved comments earn one bright point, up to five per day.',rejected:'This comment does not fit our friendly community rules and was not published.',doubt:'Your comment is waiting for a human review.',pending:'Your comment is awaiting review.'}[result.status]||'Your comment has been received.');state.offerReplyMail=result.status!=='rejected';commentDrafts[id]='';delete commentConsentDrafts[id];delete replyTargets[id];await loadComments(id);}catch(e){state.message=lang==='nl'?e.message:'Your comment could not be sent. Check your account and try again.';}finally{commentSending=false;if(opened===id)renderArticle();}
 });

@@ -4,6 +4,7 @@ use App\Models\LocalAiJob;
 use Illuminate\Support\Facades\DB;
 class LocalAi {
  public function ask(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
+  if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
   if(isset($data['__privacy_owner_id'])){
    $owners=array_unique(array_merge([(int)$data['__privacy_owner_id']],$data['__privacy_related_user_ids']??[]));sort($owners);
    $subjects=$data['__privacy_subjects']??[];
@@ -47,6 +48,7 @@ class LocalAi {
   throw new LocalAiPending;
  }
  public function claim():?array {
+  if(config('openai.enabled'))return null;
   return DB::transaction(function(){
    $job=LocalAiJob::where('expires_at','>',now())->where('available_at','<=',now())->where(fn($q)=>$q->where('status','queued')->orWhere(fn($q)=>$q->where('status','processing')->where('lease_until','<=',now())))->orderBy('id')->lockForUpdate()->first();
    if(!$job)return null;

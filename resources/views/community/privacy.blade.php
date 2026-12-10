@@ -2,7 +2,18 @@
 @section('content')
 @php($locale=app()->getLocale()==='en'?'en':'nl')
 <h1>{{ $locale==='en'?'Privacy at Jouw Lichtpuntjes':'Privacy bij Jouw Lichtpuntjes' }}</h1><p>{{ $locale==='en'?'Your stories deserve care, and so do your data.':'Je verhalen verdienen zorg, en je gegevens ook.' }}</p>
-@foreach(config('privacy-content') as $section)<section class="panel"><h2>{{ $section[$locale][0] }}</h2>@foreach(explode("\n",$section[$locale][1]) as $paragraph)<p>{{ $paragraph }}</p>@endforeach</section>@endforeach
+@foreach(config('privacy-content') as $section)
+@if(\App\Services\ContributionConsent::usesOpenAi() && $section['nl'][0]==='Lokale AI en afbeeldingen')
+<section class="panel">
+    <h2>{{ $locale==='en'?'OpenAI and illustrations':'OpenAI en illustraties' }}</h2>
+    <p>{{ $locale==='en'?'If you agree when submitting a contribution, we send the text to OpenAI for review and translation. For an illustration, OpenAI may extract a general subject from your text or review the generated image. ComfyUI creates the images. Profile photo review stays separate.':'Als je bij het indienen toestemming geeft, sturen we de tekst naar OpenAI voor controle en vertaling. Voor een illustratie kan OpenAI een algemeen onderwerp uit je tekst halen of het gegenereerde beeld controleren. ComfyUI maakt de beelden. De controle van profielfoto’s staat hier los van.' }}</p>
+    <p>{{ $locale==='en'?'We do not send your account email, password or payment details as separate fields. Anything you include in your text can be processed. Consent previously given for local AI does not apply to OpenAI. To withdraw permission for future processing, permanently delete the contribution or submit a privacy request.':'We sturen je e-mailadres, wachtwoord en betaalgegevens niet als aparte velden mee. Wat je zelf in je tekst zet, kan wel worden verwerkt. Eerdere toestemming voor lokale AI geldt niet voor OpenAI. Wil je dat we je bijdrage niet meer verwerken? Verwijder haar definitief of dien een privacyverzoek in.' }}</p>
+    <p><a href="https://developers.openai.com/api/docs/guides/your-data">{{ $locale==='en'?'How OpenAI handles API data':'Hoe OpenAI met API-gegevens omgaat' }}</a></p>
+</section>
+@else
+<section class="panel"><h2>{{ $section[$locale][0] }}</h2>@foreach(explode("\n",$section[$locale][1]) as $paragraph)<p>{{ \App\Services\ContributionConsent::usesOpenAi() ? str_replace(['lokale AI-controle','local AI review'], ['controle door OpenAI','OpenAI review'], $paragraph) : $paragraph }}</p>@endforeach</section>
+@endif
+@endforeach
 <section class="panel">
 <h2>{{ $locale==='en'?'Optional emails':'Vrijwillige e-mails' }}</h2>
 <p>{{ $locale==='en'?'We use your verified email address to send only the types of optional email you choose. We record your choices and when you gave consent. Change your choices in your account or unsubscribe from a category through the link in each email. Account and security emails remain separate.':'We gebruiken je bevestigde e-mailadres voor de soorten vrijwillige mail die je kiest. We leggen je keuzes vast en wanneer je toestemming gaf. Je kunt je keuzes aanpassen in je account of je via een link in elke mail afmelden voor dat soort mail. Account- en beveiligingsmails staan hier los van.' }}</p>

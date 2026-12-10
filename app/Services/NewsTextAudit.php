@@ -24,7 +24,7 @@ PROMPT;
         $schema=['type'=>'OBJECT','properties'=>$properties,'required'=>array_keys($properties)];
         try {
             $result=app(LocalAi::class)->ask($prompt,$data,$schema,null,'news',$article->id);
-        } catch (LocalAiPending $e) {
+        } catch (LocalAiPending|AiWaitException $e) {
             throw $e;
         } catch (NewsServiceException $e) {
             if ($article->origin!=='news' || !config('news.gemini_key')) throw $e;

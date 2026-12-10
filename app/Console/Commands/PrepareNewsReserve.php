@@ -107,7 +107,7 @@ class PrepareNewsReserve extends Command
                     continue;
                 } catch (GeminiTemporaryException $error) {
                     $retry = $availability->deferNewsText($error);
-                    $this->warn('Gemini tijdelijk niet beschikbaar voor de voorraad. Nieuwe tekstpoging vanaf '.$retry->timezone('Europe/Amsterdam')->format('d-m H:i').'.');
+                    $this->warn((config('openai.enabled')?'OpenAI':'Gemini').' tijdelijk niet beschikbaar voor de voorraad. Nieuwe tekstpoging vanaf '.$retry->timezone('Europe/Amsterdam')->format('d-m H:i').'.');
                     $textAvailable = false;
                 } catch (ImageBudgetException $error) {
                     $this->warn($error->getMessage());
@@ -120,7 +120,7 @@ class PrepareNewsReserve extends Command
                         str_starts_with($message, 'AI-formaatfout:') => 'ai_response_validation',
                         $message === 'Vertaling ontbreekt.' => 'missing_translation',
                         $message === 'Lokaal antwoord heeft een ongeldig formaat.' => 'local_response_schema',
-                        str_starts_with($message, 'Lokale AI-opdracht mislukt') => 'local_job_failed',
+                        str_starts_with($message, 'Lokale AI-opdracht mislukt'), str_starts_with($message, 'OpenAI gaf geen bruikbaar'), $message==='OpenAI leverde geen volledig antwoord.' => 'local_job_failed',
                         (bool) preg_match('/^Gemini HTTP \d{3}\.$/D', $message) => $message,
                         in_array($message, ['GEMINI_API_KEY ontbreekt.', 'Ongeldige modelnaam.', 'Gemini gaf geen complete samenvatting.', 'Gemini gaf ongeldige JSON.', 'Gemini gaf geen object.'], true) => $message,
                         default => 'unexpected',
@@ -163,7 +163,7 @@ class PrepareNewsReserve extends Command
                 $this->error('Geef een geldig verstreken tijdstip in Nederlandse tijd op als JJJJ-MM-DD UU:MM.');
                 return self::INVALID;
             }
-            if (!config('news.use_local_text_ai') || !config('news.gemini_key')) {
+            if (!config('news.use_local_text_ai') || !(config('openai.enabled') ? config('openai.key') : config('news.gemini_key'))) {
                 $this->error('Voor een tweede beoordeling moeten Ollama en Gemini voor nieuws zijn ingesteld.');
                 return self::FAILURE;
             }

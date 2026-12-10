@@ -4,6 +4,14 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 class GeminiJson {
  public function ask(string $system,array $data,array $schema,?array $image=null,array $jobContext=[]):array {
+  if(config('openai.enabled')){
+   if(($jobContext['kind']??null)==='story' && isset($jobContext['article_id'])){
+    $story=\App\Models\LightspotSubmission::where('article_id',$jobContext['article_id'])->first(['id','user_id','revision']);
+    $data['__privacy_owner_id']=$story?->user_id;
+    $data['__privacy_subjects']=$story?[['kind'=>'story','id'=>$story->id,'revision'=>$story->revision]]:[];
+   }
+   return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
+  }
   if(config('local-ai.enabled'))return app(LocalAi::class)->ask($system,$data,$schema,$image,$jobContext['kind']??null,$jobContext['article_id']??null);
   if(config('privacy.local_ai_only')&&!app()->environment('testing'))throw new NewsServiceException('Alleen lokale AI is toegestaan. Zet LOCAL_AI_ENABLED aan; er wordt niets naar Gemini gestuurd.');
   app(AiAvailability::class)->check();
@@ -17,6 +25,7 @@ class GeminiJson {
   return $this->request($system,$data,$schema,null);
  }
  private function request(string $system,array $data,array $schema,?array $image):array {
+  if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
   $key=config('news.gemini_key');$model=config('news.gemini_model');
   if(!$key||!preg_match('~^[a-zA-Z0-9._-]+$~',(string)$model))throw new NewsServiceException('AI-configuratie ontbreekt: controleer GEMINI_API_KEY en GEMINI_MODEL.');
   $parts=[['text'=>json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]];
