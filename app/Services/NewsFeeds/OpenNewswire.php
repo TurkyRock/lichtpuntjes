@@ -2,7 +2,7 @@
 namespace App\Services\NewsFeeds;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\{DB, Http};
+use Illuminate\Support\Facades\{Cache, DB, Http};
 
 final class OpenNewswire
 {
@@ -18,6 +18,7 @@ final class OpenNewswire
         $closed=app(\App\Services\DailyNewsStock::class)->closedCategories();
         foreach (self::SEARCHES as $category=>$term) {
             if (in_array($category,$closed,true)) continue;
+            Cache::put('news-source-wire:'.$category,['at'=>now()->toIso8601String(),'term'=>$term],now()->addDay());
             try {
                 $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(7)
                     ->get(self::ENDPOINT,['search'=>$term,'languages'=>'en,nl','page'=>1,'pageSize'=>25]);

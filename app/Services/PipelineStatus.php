@@ -2,7 +2,7 @@
 namespace App\Services;
 
 use App\Models\{Article,LocalAiJob,LaptopImageJob};
-use Illuminate\Support\Facades\{Cache,File};
+use Illuminate\Support\Facades\{Cache,DB,File};
 
 final class PipelineStatus
 {
@@ -90,6 +90,61 @@ final class PipelineStatus
             + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles()]:[]);
     }
 
+    public function imageWorkerProgress(): array
+    {
+        $stock=app(DailyNewsStock::class);
+        $target=(int)config('news_stock.per_category',10);
+        $at=now(config('news_stock.timezone'));
+        $categories=[];
+        foreach (NewsCategoryBalance::CATEGORIES as $category) {
+            $categories[]=['label'=>\App\Support\StorySeo::CATEGORIES[$category][0],
+                'published'=>$stock->published($category),'target'=>$target,
+                'remaining'=>$stock->remainingByGeography($category)];
+        }
+        return ['provider'=>config('openai.enabled')?'OpenAI':(config('news.use_local_text_ai')?'Ollama':'Gemini'),
+            'hour'=>$at->format('Y-m-d H:00 P'),'stock_enabled'=>(bool)config('news_stock.enabled'),
+            'categories'=>$categories,'articles'=>$this->recentNewsArticles()];
+    }
+
+    public function sourceProgress(): array
+    {
+        $timezone=config('news_stock.timezone');
+        $today=now($timezone);
+        $sources=config('news-feeds.sources',[]);
+        $checks=DB::table('news_feed_checks')->where('checked_at','>=',$today->copy()->startOfDay()->timezone(config('app.timezone')))
+            ->orderBy('checked_at')->get(['source_key','checked_at','message'])->map(fn($row)=>[
+                'source'=>$sources[$row->source_key]['name']??$row->source_key,
+                'time'=>\Carbon\CarbonImmutable::parse($row->checked_at)->timezone($timezone)->format('H:i:s'),
+                'message'=>$row->message,
+            ])->all();
+        $active=Cache::get('news-source-active');
+        if ($active) $checks[]=['source'=>$sources[$active['key']]['name']??$active['key'],
+            'time'=>\Carbon\CarbonImmutable::parse($active['started_at'])->timezone($timezone)->format('H:i:s'),'message'=>'Wordt nu gecontroleerd'];
+        foreach([...NewsCategoryBalance::CATEGORIES,'all'] as $category) foreach(['national','world'] as $scope) {
+            $check=Cache::get('news-source-newsdata:'.$category.':'.$scope);
+            if (!$check) continue;
+            $at=\Carbon\CarbonImmutable::parse($check['at'])->timezone($timezone);
+            if (!$at->isSameDay($today)) continue;
+            $checks[]=['source'=>'NewsData · '.($category==='all'?'Alle categorieën':\App\Support\StorySeo::CATEGORIES[$category][0]).' · '.$check['scope'],
+                'time'=>$at->format('H:i:s'),'message'=>$check['message']];
+        }
+        foreach(NewsCategoryBalance::CATEGORIES as $category) {
+            $search=Cache::get('news-source-wire:'.$category);
+            if (!$search) continue;
+            $at=\Carbon\CarbonImmutable::parse($search['at'])->timezone($timezone);
+            if ($at->isSameDay($today)) $checks[]=['source'=>'Open Newswire · '.\App\Support\StorySeo::CATEGORIES[$category][0],
+                'time'=>$at->format('H:i:s'),'message'=>'Zoekterm: '.$search['term']];
+        }
+        $wire=Cache::get('news-opennewswire:last');
+        if (isset($wire['checked_at'])) {
+            $at=\Carbon\CarbonImmutable::parse($wire['checked_at'])->timezone($timezone);
+            if ($at->isSameDay($today)) $checks[]=['source'=>'Open Newswire','time'=>$at->format('H:i:s'),
+                'message'=>sprintf('%d gevonden, %d toegevoegd, %d zoekfouten.', $wire['found'],$wire['queued'],$wire['errors'])];
+        }
+        usort($checks,fn($a,$b)=>strcmp($a['time'],$b['time']));
+        return ['date'=>$today->toDateString(),'checks'=>$checks];
+    }
+
     private function recentNewsArticles(): array
     {
         $articles=Article::where('origin','news')->where('updated_at','>=',now()->subMinutes(30))
@@ -102,18 +157,36 @@ final class PipelineStatus
         $latestImages=(clone $images)->selectRaw('MAX(id)')->groupBy('target_id');
         $jobs=$images->whereIn('id',$latestImages)->get(['target_id','status','failure_code','result'])->keyBy('target_id');
         $secondOpinions=Cache::many($articles->map(fn($article)=>'news-pipeline-gemini:'.$article->id)->all());
+        $stages=Cache::many($articles->map(fn($article)=>'news-pipeline-stage:'.$article->id)->all());
 
-        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions) {
+        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions,$stages) {
             $job=$jobs->get($article->id);
             $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)
                 || ($article->status==='pending' && $article->attempts>=3) ? $article->reason : null;
             $visualReason=$job && in_array($job->status,['rejected','failed'],true)
                 ? ($job->result['visual_review']['reason']??$job->failure_code):null;
             $clean=fn($value)=>is_string($value)?\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($value)),300):null;
+            [$step,$label]=match (true) {
+                (bool)$article->hidden_at => [0,'Verborgen'],
+                $article->status==='published' => [6,'Gepubliceerd'],
+                $article->status==='news_ready' && $job?->status==='applied' => [5,'Klaar voor publicatie'],
+                $article->status==='news_ready' => [4,match($job?->status){
+                    'queued'=>'Beeld wacht op ComfyUI', 'processing'=>'ComfyUI maakt het beeld',
+                    'generated','completed'=>'Beeld wordt gecontroleerd of gekoppeld',
+                    'rejected'=>'Beeld afgekeurd, wacht op herkansing', 'failed'=>'Beeldopdracht mislukt',
+                    default=>'Tekst goedgekeurd, beeld wordt voorbereid',
+                }],
+                $article->status==='error' && str_starts_with((string)$reason,NewsImporter::TEXT_REPAIR_PREFIX) => [2,'Automatisch tekstherstel gepland'],
+                $article->status==='rejected' || $article->status==='insufficient' => [0,'Afgekeurd'],
+                $article->status==='draft' || $article->status==='error' => [0,'Verwerking onderbroken'],
+                $article->attempts>=3 => [0,'Poginglimiet bereikt'],
+                default => $stages['news-pipeline-stage:'.$article->id]??[1,'Wacht op bron- en nieuwsbeoordeling'],
+            };
             return [
                 'id'=>$article->id,'status'=>$article->hidden_at?'hidden':$article->status,'attempts'=>$article->attempts,
                 'reason'=>$clean($reason),'gemini'=>$secondOpinions['news-pipeline-gemini:'.$article->id]??null,
                 'image_status'=>$job?->status,'image_reason'=>$clean($visualReason),
+                'step'=>$step,'step_label'=>$label,
             ];
         })->values()->all();
     }

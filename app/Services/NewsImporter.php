@@ -71,7 +71,14 @@ class NewsImporter {
             if($category==='energy')$query['q']='duurzaamheid OR zonneenergie OR windenergie OR hergebruik OR circulair OR renewable OR recycling';
         }
         if($cursor)$query['page']=$cursor;
-        try{$r=Http::withOptions(['allow_redirects'=>false])->connectTimeout(10)->timeout(45)->get('https://newsdata.io/api/1/latest',$query);}catch(\Throwable $e){throw new RuntimeException('NewsData verbinding mislukt.');}
+        $checkKey='news-source-newsdata:'.($category??'all').':'.($dutch?'national':'world');
+        $check=['source'=>'NewsData','category'=>$category,'scope'=>$dutch?'Nederland':'Wereldwijd','at'=>now()->toIso8601String()];
+        Cache::put($checkKey,$check+['message'=>'Zoekt naar nieuws'],now()->addDay());
+        try{$r=Http::withOptions(['allow_redirects'=>false])->connectTimeout(10)->timeout(45)->get('https://newsdata.io/api/1/latest',$query);}catch(\Throwable $e){
+            Cache::put($checkKey,$check+['message'=>'Verbinding mislukt'],now()->addDay());
+            throw new RuntimeException('NewsData verbinding mislukt.');
+        }
+        Cache::put($checkKey,$check+['message'=>$r->successful()?count((array)$r->json('results',[])).' resultaten ontvangen':'HTTP '.$r->status()],now()->addDay());
         if($r->status()===429){
             // A 429 is a provider cooldown, not a reason to retry on every scheduler tick.
             $retryAt=Carbon::now('UTC')->addMinutes(15)->toImmutable();
@@ -145,6 +152,8 @@ class NewsImporter {
         if (!config('news.use_local_text_ai') && !preg_match('/^[a-zA-Z0-9._-]+$/',$model)) throw new RuntimeException('Ongeldige modelnaam.');
         if(!config('news.use_local_text_ai')&&app(LaptopImages::class)->enabled())app(AiAvailability::class)->check();
         $a->increment('attempts');
+        $progressKey='news-pipeline-stage:'.$a->id;
+        Cache::put($progressKey,[1,'Bron en geschiktheid beoordelen'],90);
         $translation=['type'=>'OBJECT','properties'=>[
             'title'=>['type'=>'STRING'], 'teaser'=>['type'=>'STRING'],
             'body'=>['type'=>'ARRAY','items'=>['type'=>'STRING']],
@@ -269,6 +278,7 @@ PROMPT;
         }
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         if ($result['decision']==='suitable') {
+            Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
             $issues=[];
             if (config('news.use_local_text_ai')) {
                 try {
@@ -304,11 +314,13 @@ PROMPT;
             $quality=app(NewsEditorialQuality::class);
             $issues=[...$issues,...$quality->issues($result,$a),...$quality->sourceOverlap($a->source_description??'',$result)];
             if(!$issues && config('news.use_local_text_ai')) {
+                Cache::put($progressKey,[3,'Taal en brongetrouwheid controleren'],90);
                 try {$issues=app(NewsTextAudit::class)->issues($a,$result);}
                 catch(LocalAiPending|AiWaitException $e){$a->decrement('attempts');throw $e;}
                 catch(NewsServiceException $e){$issues[]=$e->getMessage();}
             }
             if ($issues && config('news.use_local_text_ai') && (config('openai.enabled') || config('news.gemini_key')) && $a->origin==='news') {
+                Cache::put($progressKey,[2,'Tekst herstellen en opnieuw controleren'],90);
                 try {
                     $replacement=$this->geminiNewsRewrite($a,$translation);
                     if ($replacement && !Validator::make($replacement,$textRules)->fails()

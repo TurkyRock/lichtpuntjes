@@ -22,6 +22,7 @@ class Pool
             $check=['checked_at'=>now(),'new_entries'=>0];
             try{
                 if(!$this->approved($source))throw new \RuntimeException('Rechtencontrole verlopen; bron gepauzeerd.');
+                Cache::put('news-source-active',['key'=>$key,'started_at'=>now()->toIso8601String()],now()->addMinutes(3));
                 $reader=app(FeedReader::class);
                 $entries=[];
                 if (isset($source['landing'])) {
@@ -90,6 +91,7 @@ class Pool
                 $check+=['status'=>'error','message'=>mb_substr($message,0,250)];
             }
             DB::table('news_feed_checks')->updateOrInsert(['source_key'=>$key],$check);
+            if((Cache::get('news-source-active')['key']??null)===$key)Cache::forget('news-source-active');
         }
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
