@@ -21,12 +21,12 @@ class DailyNewsStockTest extends TestCase
         $this->mock(\App\Services\NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
     }
     protected function tearDown(): void {File::deleteDirectory($this->folder);$this->travelBack();parent::tearDown();}
-    private function article(string $category='games',string $source='gamesphere',bool $image=true,bool $checked=true): Article {
+    private function article(string $category='games',string $source='gamesphere',bool $image=true,bool $checked=true,string $country='NL'): Article {
         $id=bin2hex(random_bytes(8));
         $a=Article::create(['origin'=>'news','status'=>'news_ready','fingerprint'=>hash('sha256',$id),
             'source_title'=>'Volunteers open a game club '.$id,'source_description'=>'A group of volunteers opened a free game club. Neighbours can meet and play together in the local library. The club welcomes new players.',
             'source_name'=>$source,'source_url'=>'https://example.test/'.$id,'source_attribution'=>['source_key'=>$source],
-            'category'=>$category,'published_at'=>now()->subDay(),'photo'=>['test_ready'=>$image],
+            'category'=>$category,'story_country'=>$country,'published_at'=>now()->subDay(),'photo'=>['test_ready'=>$image],
             'nl'=>['title'=>'Vrijwilligers openen een spelclub '.$id,'teaser'=>'Samen spelen in de bibliotheek.','body'=>['In de bibliotheek is een gratis spelclub begonnen. Vrijwilligers brengen er buurtbewoners samen.']],
             'en'=>['title'=>'A new club brings neighbours together '.$id,'teaser'=>'Games at the library.','body'=>['Volunteers have opened a free club at the library where neighbours can play together.']]]);
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
@@ -78,13 +78,15 @@ class DailyNewsStockTest extends TestCase
     }
 
     public function test_publication_runs_at_any_hour_and_caps_each_category_at_ten_per_day(): void {
-        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk');
+        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk',country:$i<6?'NL':'GB');
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));
         for($i=0;$i<11;$i++){
             $this->artisan('news:publish-stock')->assertSuccessful();
         }
         $this->assertSame(70,DB::table('news_publication_slots')->count());
         $this->assertSame(70,Article::where('status','published')->count());
+        $this->assertSame(35,Article::where('status','published')->where('story_country','NL')->count());
+        $this->assertSame(35,Article::where('status','published')->where('story_country','GB')->count());
         $this->assertSame(7,Article::where('status','news_ready')->count());
         $this->assertCount(7,app(DailyNewsStock::class)->closedCategories());
         app(\App\Services\NewsFeeds\Pool::class)->collect();
@@ -155,9 +157,9 @@ class DailyNewsStockTest extends TestCase
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->twice()->andReturn(true));
         Http::fake(['newsdata.io/*'=>Http::response([],429,['Retry-After'=>'600'])]);
         $pool=$this->mock(\App\Services\NewsFeeds\Pool::class);
-        $pool->shouldReceive('select')->with(null,'games')->once()->andReturnNull();
+        $pool->shouldReceive('select')->with(null,'games',[],'national')->once()->andReturnNull();
         $pool->shouldReceive('select')->with(false,'games')->once()->andReturnNull();
-        $pool->shouldReceive('select')->with(null,'sport')->once()->andReturnNull();
+        $pool->shouldReceive('select')->with(null,'sport',[],'national')->once()->andReturnNull();
 
         $this->artisan('news:reserve',['--category'=>'games'])->assertSuccessful();
         $this->assertNotNull(\App\Services\NewsImporter::newsDataRetryAt());

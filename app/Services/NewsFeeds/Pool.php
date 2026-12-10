@@ -121,10 +121,10 @@ class Pool
         return $s['images']['queued']+$s['images']['processing']+$s['images']['generated'] >= config('news-feeds.queue_pause_at',10)
             || $s['text']['queued']+$s['text']['processing']>=config('news-feeds.queue_pause_at',10);
     }
-    public function select(?bool $regional,?string $category=null,array $excludedSources=[]):?Article {
+    public function select(?bool $regional,?string $category=null,array $excludedSources=[],?string $preferredGeography=null):?Article {
         // Category tasks already stop when their own article waits for processing.
         if(($regional!==null && $this->paused()) || (!($regional===null && config('news_stock.enabled')) && !\App\Support\NewsImportWindow::isOpen()))return null;
-        return Cache::lock('lichtpunt-feed-selection:'.($category??'all'),1800)->block(2,function()use($regional,$category,$excludedSources){
+        return Cache::lock('lichtpunt-feed-selection:'.($category??'all'),1800)->block(2,function()use($regional,$category,$excludedSources,$preferredGeography){
             $now=now('UTC');$start=$now->copy()->startOfHour();
             // Hourly publication targets bound output; rejected candidates must not consume that target.
             if ($regional!==null) {
@@ -135,7 +135,9 @@ class Pool
             }
             $rows=DB::table('news_feed_entries')->where('status','queued')->where('published_at','>=',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))
                 ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0)->where('published_at','>=',now()->subDays(30)))
-                ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources)->latest('published_at')->limit(100)->get();
+                ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources);
+            if($preferredGeography!==null)$rows->orderByRaw('CASE WHEN regions <> ? THEN '.($preferredGeography==='national'?'0 ELSE 1':'1 ELSE 0').' END',['[]']);
+            $rows=$rows->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
                 $rows=$rows->sortBy(fn($r)=>min(array_map(fn($region)=>(int)($counts[$region]??0),json_decode($r->regions,true))));
@@ -144,7 +146,7 @@ class Pool
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
                 $rows=$rows->sortBy(fn($r)=>(
                     \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
-                )+($r->source_key===$last?1:0));
+                )+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?4:0));
             }
             $deadline=microtime(true)+30;
             foreach($rows as $row){

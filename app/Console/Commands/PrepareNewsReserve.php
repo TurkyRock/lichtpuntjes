@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -29,12 +29,13 @@ class PrepareNewsReserve extends Command
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
                 $articles=$stock->get($category,collect());
                 $count=$daily?$dailyStock->mixedCount($articles):$articles->count();
+                $remaining=$daily?$dailyStock->remainingByGeography($category):null;
                 $this->line(StorySeo::CATEGORIES[$category][0].': '.$count.'/'.$target.' publicatieklaar.'
-                    .($daily?' '.count($dailyStock->sourceCounts($articles)).' bronnen.':''));
+                    .($daily?' '.count($dailyStock->sourceCounts($articles)).' bronnen. Vandaag nog nodig: '.$remaining['national'].' nationaal, '.$remaining['international'].' internationaal.':''));
             }
             return self::SUCCESS;
         }
-        if ($this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
+        if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -56,14 +57,26 @@ class PrepareNewsReserve extends Command
                 if($daily)$dailyStock->importLegacy($category);
                 $categoryTarget=$daily?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
-                $preparedCount=$daily?$dailyStock->mixedCount($prepared??collect()):($prepared?->count()??0);
-                if ($preparedCount>=$categoryTarget) continue;
+                $preferredGeography=null;
+                $missing=[];
+                if ($daily) {
+                    if ($categoryTarget===0) continue;
+                    $missing=$dailyStock->remainingByGeography($category);
+                    foreach($missing as $geography=>$amount) {
+                        $missing[$geography]=$amount-$dailyStock->mixedCount(($prepared??collect())->filter(fn(Article $a)=>$dailyStock->geography($a)===$geography));
+                    }
+                    arsort($missing);
+                    if (reset($missing)<=0) continue;
+                    $preferredGeography=array_key_first($missing);
+                } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
                 $fullSources=$daily?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=6)):[];
 
                 $article = $this->candidates()->where('category',$category)
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
-                    ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
+                    ->where(fn($query)=>$query->where(fn($ready)=>$ready->where('status','news_ready')
+                        ->when($daily,fn($q)=>$q->whereNotNull('story_country')->where('story_country','!=','')
+                            ->when(min($missing)<=0,fn($q)=>$q->where('story_country',$preferredGeography==='national'?'=':'!=','NL'))))->orWhere(fn($pending)=>$pending
                         ->whereIn('status',['pending','error'])->where('attempts','<',3))
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
@@ -72,7 +85,8 @@ class PrepareNewsReserve extends Command
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
-                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = ($fullSources?$pool->select(null,$category,$fullSources):$pool->select(null,$category));
+                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
+                        ? $pool->select(null,$category,$fullSources,$preferredGeography) : $pool->select(null,$category);
                     if (!$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
                         $key='news-stock-source:'.$category;
                         $article=Cache::lock('news-stock-newsdata-request',90)->get(function () use ($key,$category,$importer) {
@@ -179,6 +193,18 @@ class PrepareNewsReserve extends Command
         try {
             $candidates = $this->candidates()->when($category !== null, fn ($query) => $query->where('category',$category))
                 ->when($articleId!==null, fn ($query) => $query->whereKey((int)$articleId));
+            if ($this->option('retry-open')) {
+                $restored=0;
+                (clone $candidates)->where(function ($query) {
+                    $query->whereIn('status',['pending','error'])
+                        ->orWhere(fn($ready)=>$ready->where('status','news_ready')->where(fn($country)=>$country->whereNull('story_country')->orWhere('story_country','')))
+                        ->orWhere(fn($rejected)=>$rejected->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'));
+                })->select('id')->chunkById(100,function($articles) use (&$restored){
+                    $restored+=Article::whereKey($articles->modelKeys())->update(['status'=>'pending','attempts'=>0,'reason'=>null]);
+                    foreach($articles as $article) Cache::forget('news-reserve-deferred:'.$article->id);
+                });
+                $this->info($restored.' openstaande nieuwsartikelen zijn opnieuw aangeboden.');
+            }
             if ($this->option('retry-layout')) {
                 $restored=(clone $candidates)->where(function ($query) {
                     $query->where(fn ($pending) => $pending->where('status','pending')->where('attempts','>=',3)

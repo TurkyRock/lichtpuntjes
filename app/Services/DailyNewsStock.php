@@ -28,6 +28,25 @@ final class DailyNewsStock
     }
     public function remaining(string $category): int {return max(0,(int)config('news_stock.per_category',10)-$this->published($category));}
 
+    public function geography(Article $article): ?string
+    {
+        return match (true) {
+            $article->story_country==='NL' => 'national',
+            filled($article->story_country) => 'international',
+            default => null,
+        };
+    }
+
+    public function remainingByGeography(string $category): array
+    {
+        $published=Article::whereIn('id',DB::table('news_publication_slots')->where('publication_date',$this->day())
+            ->where('category',$category)->select('article_id'))->get(['story_country']);
+        $counts=$published->countBy(fn(Article $article)=>$this->geography($article)??'unknown');
+        $national=intdiv((int)config('news_stock.per_category'),2);
+        return ['national'=>max(0,$national-$counts->get('national',0)),
+            'international'=>max(0,(int)config('news_stock.per_category')-$national-$counts->get('international',0))];
+    }
+
     public function closedCategories(): array
     {
         return DB::table('news_publication_slots')->where('publication_date',$this->day())
@@ -71,7 +90,9 @@ final class DailyNewsStock
         $counts=DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
             ->where('publication_date',$this->day())->get(['articles.source_attribution','articles.source_name'])
             ->countBy(fn($row)=>(json_decode($row->source_attribution??'{}',true)['source_key']??$row->source_name));
-        return $this->ready($category)->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'))->first();
+        $remaining=$this->remainingByGeography($category);
+        return $this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0)
+            ->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'))->first();
     }
     public function snapshot(): array {
         $ready=$this->ready()->groupBy('category');$categories=[];
@@ -80,6 +101,7 @@ final class DailyNewsStock
             $published=$this->published($category);$count=$ready->get($category)?->count()??0;
             $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>$target,
+                'remaining_by_geography'=>$this->remainingByGeography($category),
                 'background_ready'=>($ready->get($category,collect()))->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
                 'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
                 'needed'=>max(0,$target-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
