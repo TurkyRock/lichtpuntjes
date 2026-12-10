@@ -5,7 +5,10 @@ use Illuminate\Support\Facades\DB;
 class LocalAi {
  public function ask(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
-  if(config('news.gemini_enabled'))return app(GeminiJson::class)->ask($system,$data,$schema,$image);
+  if(config('news.gemini_enabled'))return app(GeminiJson::class)->ask($system,$data,$schema,$image,['kind'=>$kind,'article_id'=>$articleId]);
+  return $this->askOnLaptop($system,$data,$schema,$image,$kind,$articleId);
+ }
+ public function askOnLaptop(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
   if(isset($data['__privacy_owner_id'])){
    $owners=array_unique(array_merge([(int)$data['__privacy_owner_id']],$data['__privacy_related_user_ids']??[]));sort($owners);
    $subjects=$data['__privacy_subjects']??[];
@@ -14,7 +17,7 @@ class LocalAi {
    $answer=DB::transaction(function()use($owners,$subjects,$system,$data,$schema,$image,$kind,$articleId){
     foreach($owners as $owner)if(!\App\Models\User::whereKey($owner)->lockForUpdate()->first(['id']))throw new NewsServiceException('Account bestaat niet meer; geen AI-opdracht opgeslagen.');
     foreach($subjects as $subject){$class=match($subject['kind']){'comment'=>\App\Models\Comment::class,'moment'=>\App\Models\PositiveMoment::class,'story'=>\App\Models\LightspotSubmission::class,default=>throw new NewsServiceException('Onbekende bijdrage.')};if(!$class::whereKey($subject['id'])->lockForUpdate()->first(['id']))throw new NewsServiceException('Bijdrage is verwijderd; geen AI-opdracht opgeslagen.');}
-    try{return $this->ask($system,$data,$schema,$image,$kind,$articleId);}catch(LocalAiPending $pending){return $pending;}
+    try{return $this->askOnLaptop($system,$data,$schema,$image,$kind,$articleId);}catch(LocalAiPending $pending){return $pending;}
    });
    if($answer instanceof LocalAiPending)throw $answer;
    return $answer;
@@ -49,7 +52,7 @@ class LocalAi {
   throw new LocalAiPending;
  }
  public function claim():?array {
-  if(config('openai.enabled') || config('news.gemini_enabled'))return null;
+  if(config('openai.enabled') || (config('news.gemini_enabled') && !app(AiAvailability::class)->usingGeminiFallback()))return null;
   return DB::transaction(function(){
    $job=LocalAiJob::where('expires_at','>',now())->where('available_at','<=',now())->where(fn($q)=>$q->where('status','queued')->orWhere(fn($q)=>$q->where('status','processing')->where('lease_until','<=',now())))->orderBy('id')->lockForUpdate()->first();
    if(!$job)return null;

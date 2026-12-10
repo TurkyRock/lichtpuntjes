@@ -7,6 +7,7 @@ class AiAvailability {
  private function key():string{return config('openai.enabled')?'openai:'.config('openai.model'):'gemini:'.config('news.gemini_model');}
  public function newsTextRetryAt():?CarbonImmutable {
   if(config('news.use_local_text_ai')&&!config('openai.enabled')&&!config('news.gemini_enabled'))return null;
+  if($this->usingGeminiFallback())return null;
   $retry=Cache::get('news-text-retry:'.$this->key());
   return is_string($retry)&&CarbonImmutable::parse($retry)->isFuture()?CarbonImmutable::parse($retry):null;
  }
@@ -15,9 +16,18 @@ class AiAvailability {
   Cache::put('news-text-retry:'.$this->key(),$retry->toIso8601String(),$retry);
   return $retry;
  }
- public function check():void {
-  if(config('local-ai.enabled'))return;
-  if($pause=$this->activePause())throw $pause;
+ public function check(bool $allowGeminiFallback=true):void {
+  if(config('local-ai.enabled')&&!config('news.gemini_enabled'))return;
+  if($pause=$this->activePause()){
+   if($allowGeminiFallback && $this->canUseGeminiFallback($pause))return;
+   throw $pause;
+  }
+ }
+ public function usingGeminiFallback():bool {
+  return $this->canUseGeminiFallback($this->activePause());
+ }
+ public function canUseGeminiFallback(?AiWaitException $pause):bool {
+  return $pause?->reason==='daily_quota' && !config('openai.enabled') && config('news.gemini_enabled') && config('local-ai.enabled');
  }
  public function activePause():?AiWaitException {
   $row=DB::table('ai_service_pauses')->where('service',$this->key())->first();

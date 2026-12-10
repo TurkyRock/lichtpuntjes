@@ -77,13 +77,24 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(2,$recent->fresh()->attempts);
     }
 
-    public function test_publication_runs_at_any_hour_and_caps_each_category_at_ten_per_day(): void {
+    public function test_publication_uses_ten_hourly_slots_per_category(): void {
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk',country:$i<6?'NL':'GB');
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));
-        for($i=0;$i<11;$i++){
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->assertDatabaseCount('news_publication_slots',0);
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(7,0));
+        for($i=0;$i<10;$i++){
             $this->artisan('news:publish-stock')->assertSuccessful();
+            $this->artisan('news:publish-stock')->assertSuccessful();
+            $this->travel(1)->hours();
         }
         $this->assertSame(70,DB::table('news_publication_slots')->count());
+        $existingSlot=DB::table('news_publication_slots')->where('scheduled_hour',true)->first();
+        $this->assertNotNull($existingSlot);
+        $this->assertSame(0,DB::table('news_publication_slots')->insertOrIgnore([
+            'publication_date'=>$existingSlot->publication_date,'publication_hour'=>$existingSlot->publication_hour,
+            'category'=>$existingSlot->category,'scheduled_hour'=>true,'created_at'=>now(),
+        ]));
         $this->assertSame(70,Article::where('status','published')->count());
         $this->assertSame(35,Article::where('status','published')->where('story_country','NL')->count());
         $this->assertSame(35,Article::where('status','published')->where('story_country','GB')->count());
@@ -93,6 +104,7 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(0,app(\App\Services\NewsFeeds\OpenNewswire::class)->collect()['found']);
         Http::assertNothingSent();
         $this->travel(1)->days();
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(7,0));
         foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<10;$i++)$this->article($category,$i<5?'gamesphere':'govuk');
         $this->assertSame([],app(DailyNewsStock::class)->closedCategories());
         $this->artisan('news:publish-stock')->assertSuccessful();
@@ -146,13 +158,15 @@ class DailyNewsStockTest extends TestCase
             $answer=['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'Controle niet geslaagd.'];$answer[$failed]=false;
             $this->mock(LocalAi::class,fn($m)=>$m->shouldReceive('ask')->once()->andReturn($answer));
             $this->assertFalse(app(NewsTextAudit::class)->checkStored($a));
-            $this->assertSame('draft',$a->fresh()->status);
+            $this->assertSame('error',$a->fresh()->status);
+            $this->assertFalse(app(DailyNewsStock::class)->ready('games')->contains('id',$a->id));
         }
         Http::assertNothingSent();
     }
 
     public function test_newsdata_rate_limit_does_not_stop_direct_source_searches(): void
     {
+        $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(6,0));
         config(['news-feeds.enabled'=>true,'news_hourly.enabled'=>false,'news.newsdata_key'=>'test-key','news.use_local_text_ai'=>true]);
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->twice()->andReturn(true));
         Http::fake(['newsdata.io/*'=>Http::response([],429,['Retry-After'=>'600'])]);
@@ -191,8 +205,19 @@ class DailyNewsStockTest extends TestCase
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());
-        $this->assertCount(7,$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock')));
-        $this->assertCount(7,$events->filter(fn($e)=>str_contains($e->command??'','news:reserve')));
+        $publish=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock'));
+        $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve'));
+        $this->assertCount(7,$publish);
+        $this->assertCount(7,$prepare);
+        foreach (range(0,23) as $hour) {
+            $at=now('Europe/Amsterdam')->setTime($hour,0);
+            foreach ($publish as $event) {
+                $this->assertSame($hour>=7 && $hour<=16,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
+            }
+            foreach ($prepare as $event) {
+                $this->assertSame($hour>=22 || $hour<7,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
+            }
+        }
         $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:hourly')));
     }
 }

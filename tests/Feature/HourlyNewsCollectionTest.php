@@ -508,7 +508,7 @@ class HourlyNewsCollectionTest extends TestCase
             'published_at'=>$date,'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
         ]);
         $this->mock(\App\Services\NewsFeeds\Rights::class,function($m)use($url,$date){
-            $m->shouldReceive('original')->once()->with($url)->andReturn(['title'=>'Een sportpark voor iedereen',
+            $m->shouldReceive('original')->once()->with($url,'utrecht')->andReturn(['title'=>'Een sportpark voor iedereen',
                 'body'=>'Een geschikt achtergrondverhaal.','published_at'=>$date,'attribution'=>['source_key'=>'utrecht']]);
         });
         app(NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
@@ -516,6 +516,32 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame('pending',$article->status);
         $this->assertSame('background',$article->source_attribution['editorial_format']);
         $this->assertSame($date->toDateString(),$article->published_at->toDateString());
+    }
+
+    public function test_shared_govuk_host_keeps_the_discovering_publisher(): void
+    {
+        config(['news_stock.enabled'=>true]);
+        $path='/government/news/local-school-streets-open';
+        $url='https://www.gov.uk'.$path;
+        $published=now()->subDay();
+        $body='Volunteers and families opened new school streets, allowing pupils to walk and cycle safely. Local schools recorded more pupils arriving on foot in the first month of the scheme.';
+        Http::fake(['https://www.gov.uk/api/content'.$path=>Http::response([
+            'base_path'=>$path,'document_type'=>'press_release','title'=>'Local school streets open',
+            'first_published_at'=>$published->toIso8601String(),'details'=>['body'=>'<p>'.$body.'</p>'],
+            'links'=>['organisations'=>[['base_path'=>'/government/organisations/active-travel-england','title'=>'Active Travel England']]],
+        ])]);
+        \Illuminate\Support\Facades\DB::table('news_feed_entries')->insert([
+            'source_key'=>'active-travel-england','url_hash'=>hash('sha256',$url),'url'=>$url,
+            'title'=>'Local school streets open','body'=>$body,'category'=>'energy','regions'=>'[]','places'=>'[]',
+            'published_at'=>$published,'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        app(NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
+
+        $article=app(\App\Services\NewsFeeds\Pool::class)->select(null,'energy');
+
+        $this->assertNotNull($article);
+        $this->assertSame('active-travel-england',$article->source_attribution['source_key']);
+        $this->assertSame('Active Travel England',$article->source_attribution['author']);
     }
 
     public function test_live_status_reports_actual_category_publications_and_waiting_reason(): void {

@@ -155,7 +155,7 @@ class Pool
                 if(microtime(true)>=$deadline)break;
                 $source=config('news-feeds.sources.'.$row->source_key);
                 if(!$source || !$this->approved($source))continue;
-                try {$original=app(Rights::class)->original($row->url);} catch (\Exception) {continue;}
+                try {$original=app(Rights::class)->original($row->url,$row->source_key);} catch (\Exception) {continue;}
                 if (!$original) {
                     DB::table('news_feed_entries')->where('id',$row->id)->update(['status'=>'excluded','updated_at'=>now()]);
                     continue;

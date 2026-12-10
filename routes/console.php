@@ -18,9 +18,11 @@ if(config('news_hourly.enabled') && !config('news_stock.enabled')) {
  }
 }
 if(config('news_stock.enabled')) {
+ $publicationHours=implode(',',config('news_stock.publication_hours'));
+ $preparationHours=implode(',',config('news_stock.preparation_hours'));
  foreach (\App\Services\NewsCategoryBalance::CATEGORIES as $category) {
-  Schedule::command('news:publish-stock --category='.$category)->everyMinute()->timezone('Europe/Amsterdam')->withoutOverlapping(3)->runInBackground()->appendOutputTo(storage_path('logs/news-publish-'.$category.'.log'));
-  Schedule::command('news:reserve --category='.$category)->everyMinute()->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
+  Schedule::command('news:publish-stock --category='.$category)->cron('* '.$publicationHours.' * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(3)->runInBackground()->appendOutputTo(storage_path('logs/news-publish-'.$category.'.log'));
+  Schedule::command('news:reserve --category='.$category)->cron('* '.$preparationHours.' * * *')->timezone('Europe/Amsterdam')->withoutOverlapping(15)->runInBackground()->appendOutputTo(storage_path('logs/news-reserve-'.$category.'.log'));
  }
 }
 if(config('news_cycle.enabled')) {

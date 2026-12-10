@@ -381,7 +381,7 @@ PROMPT;
             $article->id,$title,$source,$prompt,$schema,config($provider==='openai'?'openai.model':'news.gemini_model'),
         ],JSON_THROW_ON_ERROR));
         if ($cached=Cache::get($key)) return $cached;
-        if (Cache::has('gemini-news-rewrite-pause')) throw new LocalAiPending();
+        if (Cache::has('gemini-news-rewrite-pause') && !app(AiAvailability::class)->usingGeminiFallback()) throw new LocalAiPending();
 
         try {
             $result=app(GeminiJson::class)->rewritePublicNews($prompt,$title,$source,$schema);
@@ -407,7 +407,7 @@ PROMPT;
         $provider=config('openai.enabled')?'openai':'gemini';
         $key=$provider.'-news-rewrite:'.hash('sha256',json_encode([$article->id,$article->source_title,$source,$prompt,$translationSchema,config($provider==='openai'?'openai.model':'news.gemini_model'),$keyAttempt],JSON_THROW_ON_ERROR));
         if ($cached=Cache::get($key)) return $cached;
-        if (Cache::has('gemini-news-rewrite-pause')) throw new LocalAiPending();
+        if (Cache::has('gemini-news-rewrite-pause') && !app(AiAvailability::class)->usingGeminiFallback()) throw new LocalAiPending();
         try {
             $result=app(GeminiJson::class)->rewritePublicNews($prompt,(string)$article->source_title,$source,
                 ['type'=>'OBJECT','properties'=>['nl'=>$translationSchema,'en'=>$translationSchema],'required'=>['nl','en']]);

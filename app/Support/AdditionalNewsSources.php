@@ -141,6 +141,29 @@ foreach ([
         'name'=>$name,'organisations'=>[$organisation],'gaming_organisation'=>null,'reviewed'=>'2026-12-05',
     ]);
 }
+foreach ([
+    'active-travel-england'=>'Active Travel England',
+    'great-british-energy'=>'Great British Energy',
+    'ofgem'=>'Ofgem',
+    'mining-remediation-authority'=>'Mining Remediation Authority',
+    'national-energy-system-operator'=>'National Energy System Operator',
+    'office-for-zero-emission-vehicles'=>'Office for Zero Emission Vehicles',
+    'nuclear-decommissioning-authority'=>'Nuclear Decommissioning Authority',
+    'marine-management-organisation'=>'Marine Management Organisation',
+] as $organisation=>$name) {
+    $sources[$organisation]=array_replace($sources['govuk'],[
+        'name'=>$name,'organisations'=>[$organisation],'gaming_organisation'=>null,
+        'category'=>'energy','reviewed'=>'2026-12-10',
+    ]);
+}
+$sources['department-for-transport-clean-transport']=array_replace($sources['govuk'],[
+    'name'=>'Department for Transport','organisations'=>['department-for-transport'],'gaming_organisation'=>null,
+    'search_term'=>'zero emission transport','category'=>'energy','reviewed'=>'2026-12-10',
+]);
+$sources['ukri-renewable-energy']=array_replace($sources['govuk'],[
+    'name'=>'UK Research and Innovation','organisations'=>['uk-research-and-innovation'],'gaming_organisation'=>null,
+    'search_term'=>'renewable energy','category'=>'energy','reviewed'=>'2026-12-10',
+]);
 $sources['frontiers-computer-science']=[
     'automatic'=>true,'name'=>'Frontiers in Computer Science','hosts'=>['www.frontiersin.org'],
     'paths'=>['/journals/computer-science/articles/10.3389/fcomp.','/articles/10.3389/fcomp.'],
@@ -635,6 +658,72 @@ $sources['digitale-overheid']=[
     'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
 ];
 
+foreach ([
+    'journal-circular-economy'=>['circulareconomyjournal.org','/ojs/JoCE','Journal of Circular Economy'],
+    'sustainability-civil-engineering'=>['journalcendekia.com','/SICEJ','Sustainability in Civil Engineering Journal'],
+    'sciencerise-clean-energy'=>['journal.eu-jr.eu','/sciencerise','ScienceRise'],
+    'eureka-circular-construction'=>['eurekaoa.com','/index.php/8','Eureka Journal of Civil, Architecture and Urban Studies'],
+    'tikrit-circular-engineering'=>['em.tj-es.com','/ojs/index.php/tjes','Tikrit Journal of Engineering Sciences'],
+] as $key=>[$host,$path,$title]) {
+    $sources[$key]=[
+        'automatic'=>true,'name'=>$title,'hosts'=>[$host],'paths'=>[$path.'/article/view/'],
+        'landing'=>'https://'.$host.$path.'/issue/archive','journal_issue_prefix'=>$path.'/issue/view/',
+        'editorial_markup'=>'open-journal-systems','journal_title'=>$title,
+        'journal_title_filter'=>'/\b(?:circular\w*|recycl\w+|waste|solar|photovoltaic\w*|renewable\w*|sustainable|green building|energy efficiency|rainwater)\b/iu',
+        'category'=>'energy','policy'=>'https://'.$host.$path.'/about/submissions',
+        'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+        'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+        'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+    ];
+}
+$sources['nsw-climate-energy']=[
+    'automatic'=>true,'name'=>'NSW Climate and Energy Action','hosts'=>['www.energy.nsw.gov.au'],
+    'paths'=>['/news/'],'landing'=>'https://www.energy.nsw.gov.au/media-centre',
+    'editorial_markup'=>'nsw-climate-energy','category'=>'energy',
+    'policy'=>'https://www.energy.nsw.gov.au/copyright',
+    'credit'=>'© State of New South Wales and NSW Department of Climate Change, Energy, the Environment and Water',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['arena-renewable-energy']=[
+    'automatic'=>true,'name'=>'Australian Renewable Energy Agency (ARENA)','hosts'=>['arena.gov.au'],
+    'paths'=>['/news/'],'landing'=>'https://arena.gov.au/','editorial_markup'=>'arena','category'=>'energy',
+    'license'=>'CC BY 2.5 Australia','license_url'=>'https://creativecommons.org/licenses/by/2.5/au/',
+    'policy'=>'https://arena.gov.au/terms-of-use/','credit'=>'Australian Renewable Energy Agency (ARENA), Commonwealth of Australia',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+$sources['nederland-circulair-2050']=[
+    'automatic'=>true,'name'=>'Nederland circulair in 2050','hosts'=>['www.nederlandcirculairin2050.nl'],
+    'paths'=>['/actueel/nieuws/'],'landing'=>'https://www.nederlandcirculairin2050.nl/actueel',
+    'editorial_markup'=>'government','require_cc0_metadata'=>true,'category'=>'energy',
+    'license'=>'CC0 1.0','license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'policy'=>'https://www.nederlandcirculairin2050.nl/service/copyright',
+    'credit'=>'Nederland circulair in 2050, ministerie van Infrastructuur en Waterstaat',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['ienw-contact-duurzaamheid']=[
+    'automatic'=>true,'name'=>'Ministerie van Infrastructuur en Waterstaat','hosts'=>['magazines-ienw.rijksoverheid.nl'],
+    'paths'=>['/actueel/magazines/ienw-contact/'],'landing'=>'https://magazines-ienw.rijksoverheid.nl/actueel/magazines/ienw-contact',
+    'journal_issue_prefix'=>'/actueel/magazines/ienw-contact/','editorial_markup'=>'ienw-magazine',
+    'category'=>'energy','require_cc0_metadata'=>true,'license'=>'CC0 1.0',
+    'license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/','policy'=>'https://magazines-ienw.rijksoverheid.nl/service/copyright',
+    'credit'=>'Magazines ministerie van Infrastructuur en Waterstaat, IenW CONTACT',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
+$sources['iplo-energiebesparing']=[
+    'automatic'=>true,'name'=>'Informatiepunt Leefomgeving (IPLO)','hosts'=>['iplo.nl'],
+    'paths'=>['/thema/energiebesparing/nieuws-energiebesparing/'],
+    'landing'=>'https://iplo.nl/thema/energiebesparing/nieuws-energiebesparing/',
+    'editorial_markup'=>'iplo','category'=>'energy',
+    'license'=>'Hergebruikvoorwaarden IPLO','license_url'=>'https://iplo.nl/verantwoording/',
+    'policy'=>'https://iplo.nl/verantwoording/','credit'=>'Bron: Informatiepunt Leefomgeving (IPLO)',
+    'credit_retrieval_date'=>true,'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
+];
 $sources['nederlandse-emissieautoriteit']=[
     'automatic'=>true,'name'=>'Nederlandse Emissieautoriteit',
     'landing'=>'https://www.emissieautoriteit.nl/actueel',
@@ -855,6 +944,39 @@ $sources['pens-cultural-media']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-07',
     'author_required'=>true,'language'=>'en','journal_require_language'=>true,'no_endorsement'=>true,
 ];
+
+$sources['binus-game-art']=[
+    'automatic'=>true,'name'=>'Journal of Games, Game Art, and Gamification','hosts'=>['journal.binus.ac.id'],
+    'paths'=>['/index.php/jggag/article/view/'],'landing'=>'https://journal.binus.ac.id/index.php/jggag/issue/archive',
+    'journal_issue_prefix'=>'/index.php/jggag/issue/view/',
+    'editorial_markup'=>'open-journal-systems','journal_title'=>'Journal of Games, Game Art, and Gamification',
+    'journal_dual_cc_by'=>true,'category'=>'games','policy'=>'https://journal.binus.ac.id/index.php/jggag/about/submissions',
+    'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+    'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+    'author_required'=>true,'language'=>'en','no_endorsement'=>true,
+];
+foreach ([
+    'jupiter-games'=>['jurnal.polsri.ac.id','/index.php/jupiter','JUPITER: Jurnal Penelitian Ilmu dan Teknologi Komputer','id'],
+    'tin-games'=>['ejurnal.seminar-id.com','/index.php/tin','TIN: Terapan Informatika Nusantara','id'],
+    'jkpm-games'=>['newjournal.lppmunindra.ac.id','/index.php/jkpm','JKPM (Jurnal Kajian Pendidikan Matematika)','id'],
+    'hydrogen-games'=>['e-journal.undikma.ac.id','/index.php/hydrogen','Hydrogen: Jurnal Kependidikan Kimia','id'],
+    'sosialita-games'=>['journal.upy.ac.id','/index.php/sosialita','Jurnal Sosialita','id'],
+    'jukanti-games'=>['ojs.cbn.ac.id','/index.php/jukanti','JUKANTI (Journal of Information Technology Education)','id'],
+    'at-talim-games'=>['ejournal.uniib.ac.id','/index.php/attaklim',"AT TA'LIM : Jurnal Madrasah Ibtidaiyah",'id'],
+    'uis-filosofia-games'=>['revistas.uis.edu.co','/index.php/revistafilosofiauis','Revista Filosofía UIS','es'],
+    'estudios-perspectivas-games'=>['estudiosyperspectivas.org','/index.php/EstudiosyPerspectivas','Estudios y Perspectivas  Revista Científica y Académica ','es'],
+] as $key=>[$host,$path,$title,$language]) {
+    $sources[$key]=[
+        'automatic'=>true,'name'=>$title,'hosts'=>[$host],'paths'=>[$path.'/article/view/'],
+        'landing'=>'https://'.$host.$path.'/issue/archive','journal_issue_prefix'=>$path.'/issue/view/',
+        'editorial_markup'=>'open-journal-systems','journal_title'=>$title,
+        'journal_title_filter'=>'/\b(?:games?|gaming|gim|permainan|gamifi\w+|exergam\w+|videojuegos?|minecraft)\b/iu',
+        'category'=>'games','policy'=>'https://'.$host.$path.'/about/submissions',
+        'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
+        'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
+        'author_required'=>true,'language'=>$language,'no_endorsement'=>true,
+    ];
+}
 
 $sources['makassar-state-university-sport']=[
     'automatic'=>true,'name'=>'Universitas Negeri Makassar','hosts'=>['competitor.ojsunm.ac.id'],

@@ -14,10 +14,8 @@ class GeminiJson {
    if(array_key_exists('__privacy_owner_id',$data)){
     if(!config('news.gemini_community_enabled') || !ContributionConsent::permitsGemini((int)$data['__privacy_owner_id'],$data['__privacy_subjects']??[]))
      throw new AiWaitException(now()->toImmutable()->addDay(),'community_gemini_consent_required');
-    unset($data['__privacy_owner_id'],$data['__privacy_related_user_ids'],$data['__privacy_subjects']);
    }
-   app(AiAvailability::class)->check();
-   return $this->request($system,$data,$schema,$image);
+   return $this->geminiWithFallback($system,$data,$schema,$image,$jobContext);
   }
   if(config('local-ai.enabled'))return app(LocalAi::class)->ask($system,$data,$schema,$image,$jobContext['kind']??null,$jobContext['article_id']??null);
   if(config('privacy.local_ai_only')&&!app()->environment('testing'))throw new NewsServiceException('Alleen lokale AI is toegestaan. Zet LOCAL_AI_ENABLED aan; er wordt niets naar Gemini gestuurd.');
@@ -25,11 +23,24 @@ class GeminiJson {
   return $this->request($system,$data,$schema,$image);
  }
  public function rewritePublicNews(string $system,string $title,string $description,array $schema):array {
+  if(config('news.gemini_enabled'))return $this->geminiWithFallback($system,['title'=>$title,'description'=>$description],$schema);
   return $this->request($system,['title'=>$title,'description'=>$description],$schema,null);
  }
  public function auditPublicNews(string $system,array $data,array $schema):array {
+  if(config('news.gemini_enabled'))return $this->geminiWithFallback($system,$data,$schema);
   app(AiAvailability::class)->check();
   return $this->request($system,$data,$schema,null);
+ }
+ private function geminiWithFallback(string $system,array $data,array $schema,?array $image=null,array $jobContext=[]):array {
+  $availability=app(AiAvailability::class);
+  try {
+   $availability->check(allowGeminiFallback:false);
+   $cloudData=array_diff_key($data,array_flip(['__privacy_owner_id','__privacy_related_user_ids','__privacy_subjects']));
+   return $this->request($system,$cloudData,$schema,$image);
+  } catch(AiWaitException $e) {
+   if(!$availability->canUseGeminiFallback($e))throw $e;
+   return app(LocalAi::class)->askOnLaptop($system,$data,$schema,$image,$jobContext['kind']??null,$jobContext['article_id']??null);
+  }
  }
  private function request(string $system,array $data,array $schema,?array $image):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);

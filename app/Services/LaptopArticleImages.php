@@ -37,7 +37,8 @@ class LaptopArticleImages
   if($job&&in_array($job->status,['completed','applied']))return $job->result;
   if($job&&$job->status==='generated'){
    $review=$this->review($a,$job);
-   $model=config('openai.enabled')?config('openai.model'):(config('local-ai.enabled')?config('local-ai.vision_model'):config('news.gemini_model'));
+   $local=config('news.gemini_enabled')?app(AiAvailability::class)->usingGeminiFallback():config('local-ai.enabled');
+   $model=config('openai.enabled')?config('openai.model'):($local?config('local-ai.vision_model'):config('news.gemini_model'));
    $photo=array_merge($job->result,['visual_review'=>$review+['model'=>$model,'checked_at'=>now()->toIso8601String()]]);
    if($review['match']&&$review['confidence']>=.8&&($style===LichtpuntIllustrationPrompt::PHOTO_STYLE?($review['photorealistic']??false):($review['cheerful']&&$review['paper']))){
     $photo['visual_brief']=$job->payload['brief'];

@@ -36,6 +36,7 @@ class PrepareNewsReserve extends Command
             return self::SUCCESS;
         }
         if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
+        if($daily && !in_array(now(config('news_stock.timezone'))->hour,config('news_stock.preparation_hours'),true))return self::SUCCESS;
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -55,13 +56,13 @@ class PrepareNewsReserve extends Command
             foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || (!$daily && !NewsImportWindow::isOpen())) break;
                 if($daily)$dailyStock->importLegacy($category);
-                $categoryTarget=$daily?$dailyStock->remaining($category):$target;
+                $categoryTarget=$daily && $dailyStock->preparationDay()===$dailyStock->day()?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
                 $preferredGeography=null;
                 $missing=[];
                 if ($daily) {
                     if ($categoryTarget===0) continue;
-                    $missing=$dailyStock->remainingByGeography($category);
+                    $missing=$dailyStock->remainingByGeography($category,$dailyStock->preparationDay());
                     foreach($missing as $geography=>$amount) {
                         $missing[$geography]=$amount-$dailyStock->mixedCount(($prepared??collect())->filter(fn(Article $a)=>$dailyStock->geography($a)===$geography));
                     }

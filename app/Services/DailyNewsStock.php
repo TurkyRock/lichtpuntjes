@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\{DB,File};
 final class DailyNewsStock
 {
     public function day(): string {return now(config('news_stock.timezone'))->toDateString();}
+    public function preparationDay(): string
+    {
+        $at=now(config('news_stock.timezone'));
+        return ($at->hour>=22?$at->addDay():$at)->toDateString();
+    }
     public function published(string $category): int {
         return DB::table('news_publication_slots')->where('publication_date',$this->day())->where('category',$category)->count();
     }
@@ -47,9 +52,9 @@ final class DailyNewsStock
         };
     }
 
-    public function remainingByGeography(string $category): array
+    public function remainingByGeography(string $category, ?string $date=null): array
     {
-        $published=Article::whereIn('id',DB::table('news_publication_slots')->where('publication_date',$this->day())
+        $published=Article::whereIn('id',DB::table('news_publication_slots')->where('publication_date',$date??$this->day())
             ->where('category',$category)->select('article_id'))->get(['story_country']);
         $counts=$published->countBy(fn(Article $article)=>$this->geography($article)??'unknown');
         $national=intdiv((int)config('news_stock.per_category'),2);
@@ -59,6 +64,7 @@ final class DailyNewsStock
 
     public function closedCategories(): array
     {
+        if($this->preparationDay()!==$this->day())return [];
         return DB::table('news_publication_slots')->where('publication_date',$this->day())
             ->groupBy('category')->havingRaw('COUNT(*) >= ?',[(int)config('news_stock.per_category',10)])
             ->pluck('category')->all();
@@ -120,7 +126,7 @@ final class DailyNewsStock
                 'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
                 'needed'=>max(0,$target-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
         }
-        return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'when_ready',
+        return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
             'target'=>$target*count(NewsCategoryBalance::CATEGORIES),'categories'=>$categories];
     }
 }

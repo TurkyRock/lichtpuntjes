@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class PublishNewsStock extends Command
 {
     protected $signature='news:publish-stock {--category= : Publiceer alleen deze categorie}';
-    protected $description='Publiceer gecontroleerde artikelen zodra ze klaar zijn, tot de daglimiet per categorie';
+    protected $description='Publiceer maximaal één gecontroleerd artikel per categorie per publicatie-uur';
     public function handle(DailyNewsStock $stock): int {
         if(!config('news_stock.enabled'))return self::SUCCESS;
         $category=$this->option('category');
@@ -18,8 +18,10 @@ class PublishNewsStock extends Command
             $lock=new NewsImportLock(120,$category);if(!$lock->get())continue;
             try {
                 $at=now(config('news_stock.timezone'));
+                if(!in_array($at->hour,config('news_stock.publication_hours'),true))continue;
                 $stock->importLegacy($category);
                 $slot=['publication_date'=>$at->toDateString(),'publication_hour'=>$at->hour,'category'=>$category];
+                if(DB::table('news_publication_slots')->where($slot)->exists())continue;
                 if($stock->remaining($category)===0)continue;
                 $article=$stock->next($category);
                 if(!$article){$this->line($category.': wacht op een volledig goedgekeurd voorraadartikel.');continue;}
@@ -27,8 +29,10 @@ class PublishNewsStock extends Command
                 DB::transaction(function()use($article,$slot,$stock,$category){
                     $locked=Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
                     if($locked->status!=='news_ready' || $locked->hidden_at)return;
-                    if($stock->day()!==$slot['publication_date'] || $stock->remaining($category)===0)return;
-                    if(!DB::table('news_publication_slots')->insertOrIgnore($slot+['article_id'=>$locked->id,'created_at'=>now()]))return;
+                    $at=now(config('news_stock.timezone'));
+                    if($at->toDateString()!==$slot['publication_date'] || $at->hour!==$slot['publication_hour'] || $stock->remaining($category)===0)return;
+                    if(DB::table('news_publication_slots')->where($slot)->exists())return;
+                    if(!DB::table('news_publication_slots')->insertOrIgnore($slot+['scheduled_hour'=>true,'article_id'=>$locked->id,'created_at'=>now()]))return;
                     $changes=['status'=>'published'];
                     if (($locked->source_attribution['editorial_format']??null)==='background') $changes['published_at']=now();
                     $locked->update($changes);

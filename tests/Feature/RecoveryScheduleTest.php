@@ -5,12 +5,15 @@ use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Console\Scheduling\Schedule;
 use App\Models\Article;
-use App\Services\{AiAvailability,AiWaitException,DailyStoryScore,GeminiJson};
+use App\Services\{AiAvailability,AiWaitException,DailyStoryScore,GeminiJson,LocalAiPending};
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
 
 class RecoveryScheduleTest extends TestCase {
  use RefreshDatabase;
  private function article():Article {
+  config(['news-feeds.strict_publisher_rights'=>false,'local-ai.enabled'=>false]);
+  $this->mock(\App\Services\NewsFeeds\Rights::class)->shouldReceive('permitted')->andReturn(true);
   return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Goed nieuws','source_name'=>'Testbron','source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Goed nieuws','body'=>['Een positief verhaal.']],'en'=>['body'=>['Good news.']]]);
  }
  public function test_known_ai_pause_does_not_spend_a_score_attempt():void {
@@ -25,6 +28,37 @@ class RecoveryScheduleTest extends TestCase {
   try {app(DailyStoryScore::class)->assess($a);$this->fail('Expected pause');}catch(AiWaitException $e){}
   $this->assertSame(0,(int)$a->fresh()->daily_score_attempts);
   $this->assertNull($a->fresh()->daily_scored_at);
+ }
+ public function test_gemini_daily_quota_uses_ollama_only_until_the_pause_expires():void {
+  $token=str_repeat('t',40);
+  config(['openai.enabled'=>false,'news.gemini_enabled'=>true,'news.gemini_model'=>'gemini-test',
+   'news.gemini_key'=>'test-key','local-ai.enabled'=>true,'local-ai.token_hash'=>hash('sha256',$token),
+   'local-ai.model'=>'qwen3:8b']);
+  $availability=app(AiAvailability::class);
+  Http::preventStrayRequests();
+  Http::fake(['https://generativelanguage.googleapis.com/*'=>Http::sequence()
+   ->push(['error'=>['details'=>[['violations'=>[['quotaId'=>'RequestsPerDay']]]]]],429)
+   ->push(['candidates'=>[['finishReason'=>'STOP','content'=>['parts'=>[['text'=>'{"provider":"gemini"}']]]]]])]);
+
+  $gemini=app(GeminiJson::class);
+  $schema=['type'=>'OBJECT','properties'=>['provider'=>['type'=>'STRING']]];
+  $this->withToken($token)->postJson('/api/local-ai/claim')->assertOk()->assertJsonPath('job',null);
+  try {
+   $gemini->ask('Review',['title'=>'News'],$schema,null,['kind'=>'news','article_id'=>42]);
+   $this->fail('Expected a pending Ollama job.');
+  } catch (LocalAiPending) {}
+  $this->assertSame('daily_quota',$availability->activePause()?->reason);
+  $availability->check();
+  $job=$this->postJson('/api/local-ai/claim')->assertOk()
+   ->assertJsonPath('job.model','qwen3:8b')->assertJsonPath('job.article_id',42)->json('job');
+  $this->postJson('/api/local-ai/'.$job['id'].'/complete',['lease'=>$job['lease'],'result'=>['provider'=>'ollama']])
+   ->assertOk()->assertJsonPath('saved',true);
+  $this->assertSame(['provider'=>'ollama'],$gemini->ask('Review',['title'=>'News'],$schema,null,['kind'=>'news','article_id'=>42]));
+  Http::assertSentCount(1);
+  $this->travelTo($availability->activePause()->retryAt->addSecond());
+  $this->assertSame(['provider'=>'gemini'],$gemini->ask('Review',['title'=>'News'],$schema));
+  $this->postJson('/api/local-ai/claim')->assertOk()->assertJsonPath('job',null);
+  Http::assertSentCount(2);
  }
  public function test_successful_score_is_saved():void {
   $a=$this->article();

@@ -16,7 +16,7 @@ Route::prefix('local-ai')->middleware([\App\Http\Middleware\LocalAiWorkerToken::
   'ready'=>true,
   'model'=>config('local-ai.model'),
   'vision_model'=>config('local-ai.vision_model'),
-  'news_text_provider'=>config('openai.enabled')?'openai':(config('news.gemini_enabled')||!config('news.use_local_text_ai')?'gemini':'ollama'),
+  'news_text_provider'=>config('openai.enabled')?'openai':((config('news.gemini_enabled')||!config('news.use_local_text_ai')) && !app(\App\Services\AiAvailability::class)->usingGeminiFallback()?'gemini':'ollama'),
   'news_gemini_configured'=>(bool)config('news.gemini_key'),
   'pipeline'=>app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true),
  ]));
