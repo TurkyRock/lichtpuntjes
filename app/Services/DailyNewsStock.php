@@ -91,7 +91,11 @@ final class DailyNewsStock
             ->where('publication_date',$this->day())->get(['articles.source_attribution','articles.source_name'])
             ->countBy(fn($row)=>(json_decode($row->source_attribution??'{}',true)['source_key']??$row->source_name));
         $remaining=$this->remainingByGeography($category);
-        return $this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0)
+        $retroLimitReached=$category==='games' && DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
+            ->where('publication_date',$this->day())->where('news_publication_slots.category','games')
+            ->where('articles.source_attribution->retro_game_feature',true)->count()>=2;
+        return $this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0
+            && (!$retroLimitReached || empty($a->source_attribution['retro_game_feature'])))
             ->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'))->first();
     }
     public function snapshot(): array {
