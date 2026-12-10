@@ -150,7 +150,7 @@ final class PipelineStatus
         $articles=Article::where('origin','news')->where('updated_at','>=',now()->subMinutes(30))
             ->whereIn('status',['pending','news_ready','rejected','insufficient','draft','error','published'])
             ->latest('updated_at')->latest('id')->limit(30)
-            ->get(['id','status','reason','attempts','hidden_at','updated_at']);
+            ->get();
         if ($articles->isEmpty()) return [];
 
         $images=LaptopImageJob::where('target_type','article')->whereIn('target_id',$articles->modelKeys());
@@ -158,18 +158,25 @@ final class PipelineStatus
         $jobs=$images->whereIn('id',$latestImages)->get(['target_id','status','failure_code','result'])->keyBy('target_id');
         $secondOpinions=Cache::many($articles->map(fn($article)=>'news-pipeline-gemini:'.$article->id)->all());
         $stages=Cache::many($articles->map(fn($article)=>'news-pipeline-stage:'.$article->id)->all());
+        $stock=app(DailyNewsStock::class);
+        $inStockWindow=$stock->candidates()->whereIn('id',$articles->modelKeys())->pluck('id')->flip();
 
-        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions,$stages) {
+        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions,$stages,$stock,$inStockWindow) {
             $job=$jobs->get($article->id);
             $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)
                 || ($article->status==='pending' && $article->attempts>=3) ? $article->reason : null;
             $visualReason=$job && in_array($job->status,['rejected','failed'],true)
                 ? ($job->result['visual_review']['reason']??$job->failure_code):null;
             $clean=fn($value)=>is_string($value)?\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($value)),300):null;
+            $blocker=null;
+            if ($article->status==='news_ready' && $job?->status==='applied' && !$article->hidden_at) {
+                $blocker=$inStockWindow->has($article->id)?$stock->readinessBlocker($article):'Buiten het publicatievenster van de nieuwsvoorraad';
+                $reason=$blocker??$reason;
+            }
             [$step,$label]=match (true) {
                 (bool)$article->hidden_at => [0,'Verborgen'],
                 $article->status==='published' => [6,'Gepubliceerd'],
-                $article->status==='news_ready' && $job?->status==='applied' => [5,'Klaar voor publicatie'],
+                $article->status==='news_ready' && $job?->status==='applied' => $blocker===null?[5,'Klaar voor publicatie']:[4,'Wacht op publicatiecontrole'],
                 $article->status==='news_ready' => [4,match($job?->status){
                     'queued'=>'Beeld wacht op ComfyUI', 'processing'=>'ComfyUI maakt het beeld',
                     'generated','completed'=>'Beeld wordt gecontroleerd of gekoppeld',

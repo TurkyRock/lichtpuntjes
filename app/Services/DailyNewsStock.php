@@ -22,9 +22,19 @@ final class DailyNewsStock
         return $this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('status','news_ready'))->when($category,fn($q)=>$q->where('category',$category));
     }
     public function ready(?string $category=null) {
-        $photos=app(ArticlePhotoFinder::class);$rights=app(Rights::class);$audit=app(NewsTextAudit::class);
         return $this->candidates($category)->orderBy('published_at')->orderBy('id')->get()->filter(fn($a)=>
-            StorySeo::readable($a) && $audit->current($a) && $rights->permitted($a) && $photos->current($a));
+            $this->readinessBlocker($a)===null);
+    }
+
+    public function readinessBlocker(Article $article): ?string
+    {
+        return match (true) {
+            !StorySeo::readable($article) => 'Nederlandse of Engelse publicatietekst onvolledig',
+            !app(NewsTextAudit::class)->current($article) => 'Tekstcontrole ontbreekt of is verouderd',
+            !app(Rights::class)->permitted($article) => 'Bronrechten niet bevestigd',
+            !app(ArticlePhotoFinder::class)->current($article) => 'Gekoppeld beeld ontbreekt of is niet meer geldig',
+            default => null,
+        };
     }
     public function remaining(string $category): int {return max(0,(int)config('news_stock.per_category',10)-$this->published($category));}
 
