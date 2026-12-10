@@ -17,8 +17,13 @@ class AiAvailability {
  }
  public function check():void {
   if(config('local-ai.enabled'))return;
+  if($pause=$this->activePause())throw $pause;
+ }
+ public function activePause():?AiWaitException {
   $row=DB::table('ai_service_pauses')->where('service',$this->key())->first();
-  if($row&&CarbonImmutable::parse($row->retry_at,'UTC')->isFuture())throw new AiWaitException(CarbonImmutable::parse($row->retry_at,'UTC'),$row->reason);
+  if(!$row)return null;
+  $retry=CarbonImmutable::parse($row->retry_at,'UTC');
+  return $retry->isFuture()?new AiWaitException($retry,$row->reason):null;
  }
  public function pause(int $status,array $body,?string $retryHeader=null):AiWaitException {
   // A 429 may be a minute limit. Only explicit daily quota evidence waits for reset.

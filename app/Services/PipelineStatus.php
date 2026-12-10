@@ -101,7 +101,10 @@ final class PipelineStatus
                 'published'=>$stock->published($category),'target'=>$target,
                 'remaining'=>$stock->remainingByGeography($category)];
         }
-        return ['provider'=>config('openai.enabled')?'OpenAI':(config('news.gemini_enabled')||!config('news.use_local_text_ai')?'Gemini':'Ollama'),
+        $provider=config('openai.enabled')?'OpenAI':(config('news.gemini_enabled')||!config('news.use_local_text_ai')?'Gemini':'Ollama');
+        $pause=$provider==='Gemini'?app(AiAvailability::class)->activePause():null;
+        return ['provider'=>$provider,
+            'gemini_pause'=>$pause?['reason'=>$pause->reason,'retry_at'=>$pause->retryAt->timezone(config('news_stock.timezone'))->format('d-m H:i')]:null,
             'hour'=>$at->format('Y-m-d H:00 P'),'stock_enabled'=>(bool)config('news_stock.enabled'),
             'categories'=>$categories,'articles'=>$this->recentNewsArticles()];
     }
