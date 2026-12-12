@@ -164,6 +164,11 @@ $sources['ukri-renewable-energy']=array_replace($sources['govuk'],[
     'name'=>'UK Research and Innovation','organisations'=>['uk-research-and-innovation'],'gaming_organisation'=>null,
     'search_term'=>'renewable energy','category'=>'energy','reviewed'=>'2026-12-10',
 ]);
+$sources['cefas-sustainable-fisheries']=array_replace($sources['govuk'],[
+    'name'=>'Centre for Environment, Fisheries and Aquaculture Science',
+    'organisations'=>['centre-for-environment-fisheries-and-aquaculture-science'],'gaming_organisation'=>null,
+    'search_term'=>'sustainable fisheries','category'=>'energy','reviewed'=>'2026-12-12',
+]);
 $sources['frontiers-computer-science']=[
     'automatic'=>true,'name'=>'Frontiers in Computer Science','hosts'=>['www.frontiersin.org'],
     'paths'=>['/journals/computer-science/articles/10.3389/fcomp.','/articles/10.3389/fcomp.'],
@@ -663,7 +668,21 @@ foreach ([
     'sustainability-civil-engineering'=>['journalcendekia.com','/SICEJ','Sustainability in Civil Engineering Journal'],
     'sciencerise-clean-energy'=>['journal.eu-jr.eu','/sciencerise','ScienceRise'],
     'eureka-circular-construction'=>['eurekaoa.com','/index.php/8','Eureka Journal of Civil, Architecture and Urban Studies'],
-    'tikrit-circular-engineering'=>['em.tj-es.com','/ojs/index.php/tjes','Tikrit Journal of Engineering Sciences'],
+    'darma-loka-community-recycling'=>['ejournal.unesa.ac.id','/index.php/darmaloka','Darma Loka Journal'],
+    'csic-circular-materials'=>['materconstrucc.revistas.csic.es','/index.php/materconstrucc','Materiales de Construcción'],
+    'pubmedia-circular-building'=>['journal.pubmedia.id','/index.php/civilengineering','Sustainable Civil Building Management and Engineering Journal'],
+    'jeasd-clean-energy'=>['jeasd.uomustansiriyah.edu.iq','/index.php/jeasd','Journal of Engineering and Sustainable Development'],
+    'jurutera-clean-energy'=>['ejurnalunsam.id','/index.php/jurutera','JURUTERA - Jurnal Umum Teknik Terapan'],
+    'terys-circular-economy'=>['aldeser.org','/journals/index.php/TERYS','Tendencias en energías renovables y sustentabilidad'],
+    'eco-welfare-circularity'=>['www.journal-iasssf.com','/index.php/JSSEW','Journal of Sustainability, Society, and Eco-Welfare'],
+    'jamsi-community-recycling'=>['jamsi.jurnal-id.com','/index.php/jamsi','Jurnal Abdi Masyarakat Indonesia'],
+    'ijrbs-circular-economy'=>['www.ssbfnet.com','/ojs/index.php/ijrbs','International Journal of Research in Business and Social Science (2147-4478)'],
+    'jps-community-compost'=>['ejournal.jurnalpengabdiansosial.com','/index.php/jps','Jurnal Pengabdian Sosial'],
+    'dinamika-community-compost'=>['publikasi.polije.ac.id','/j-dinamika','J-Dinamika : Jurnal Pengabdian Masyarakat'],
+    'kolaboratif-community-compost'=>['journals.usm.ac.id','/index.php/KOLABORATIF','Jurnal Pengabdian KOLABORATIF'],
+    'ranah-community-recycling'=>['jurnal.ranahresearch.com','/index.php/R2J','Ranah Research : Journal of Multidisciplinary Research and Development'],
+    'recima21-recycling'=>['recima21.com.br','/recima21/en','RECIMA21 - Revista Científica Multidisciplinar - ISSN 2675-6218'],
+    'gerenciamento-cidades-recycling'=>['publicacoes.amigosdanatureza.org.br','/index.php/gerenciamento_de_cidades/en','Revista Nacional de Gerenciamento de Cidades'],
 ] as $key=>[$host,$path,$title]) {
     $sources[$key]=[
         'automatic'=>true,'name'=>$title,'hosts'=>[$host],'paths'=>[$path.'/article/view/'],
@@ -675,6 +694,21 @@ foreach ([
         'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
         'author_required'=>true,'language'=>'en','no_endorsement'=>true,
     ];
+}
+$sources['terys-circular-economy']['language']='es';
+$sources['jeasd-clean-energy']['feed']='https://jeasd.uomustansiriyah.edu.iq/index.php/jeasd/gateway/plugin/WebFeedGatewayPlugin/rss2';
+$sources['jamsi-community-recycling']['language']='id';
+$sources['darma-loka-community-recycling']['language']='id';
+$sources['darma-loka-community-recycling']['journal_title_filter']='/\b(?:waste|sampah|kompos\w*|recycl\w+)\b/iu';
+foreach (['recima21-recycling','gerenciamento-cidades-recycling'] as $key) {
+    $sources[$key]['language']='pt';
+    $sources[$key]['journal_title_filter']='/\b(?:compost\w*|recicl\w+|res[ií]duos?|recycl\w+|waste|circular\w*)\b/iu';
+}
+$sources['recima21-recycling']['journal_language_prefix']='/recima21/en/';
+$sources['recima21-recycling']['journal_canonical_prefix']='/recima21/';
+foreach (['jps-community-compost','dinamika-community-compost','kolaboratif-community-compost'] as $key) {
+    $sources[$key]['language']='id';
+    $sources[$key]['journal_title_filter']='/\b(?:kompos\w*|compost\w*|daur ulang|recycl\w+)\b/iu';
 }
 $sources['nsw-climate-energy']=[
     'automatic'=>true,'name'=>'NSW Climate and Energy Action','hosts'=>['www.energy.nsw.gov.au'],
@@ -964,19 +998,41 @@ foreach ([
     'jukanti-games'=>['ojs.cbn.ac.id','/index.php/jukanti','JUKANTI (Journal of Information Technology Education)','id'],
     'at-talim-games'=>['ejournal.uniib.ac.id','/index.php/attaklim',"AT TA'LIM : Jurnal Madrasah Ibtidaiyah",'id'],
     'uis-filosofia-games'=>['revistas.uis.edu.co','/index.php/revistafilosofiauis','Revista Filosofía UIS','es'],
+    'pedagogy-games'=>['e-journal.my.id','/pedagogy','Pedagogy: Jurnal Pendidikan Matematika','id'],
+    'jisbt-games'=>['journal.jci.co.id','/jisbt','Journal of Information Systems and Business Technology','id'],
+    'emr-rs-games'=>['www.sbembrasil.org.br','/periodicos/index.php/EMR-RS','Educação Matemática em Revista - RS','pt'],
+    'ijsis-games'=>['graspepress.com','/ijsis','International Journal of Sustainable and Integrated Studies','en'],
     'estudios-perspectivas-games'=>['estudiosyperspectivas.org','/index.php/EstudiosyPerspectivas','Estudios y Perspectivas  Revista Científica y Académica ','es'],
 ] as $key=>[$host,$path,$title,$language]) {
     $sources[$key]=[
         'automatic'=>true,'name'=>$title,'hosts'=>[$host],'paths'=>[$path.'/article/view/'],
         'landing'=>'https://'.$host.$path.'/issue/archive','journal_issue_prefix'=>$path.'/issue/view/',
         'editorial_markup'=>'open-journal-systems','journal_title'=>$title,
-        'journal_title_filter'=>'/\b(?:games?|gaming|gim|permainan|gamifi\w+|exergam\w+|videojuegos?|minecraft)\b/iu',
+        'journal_title_filter'=>'/\b(?:games?|gaming|videogames?|gim|gimkit|permainan|gamifi[\p{L}]+|exergam\w+|videojuegos?|jogos?|minecraft)\b/iu',
         'category'=>'games','policy'=>'https://'.$host.$path.'/about/submissions',
         'license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/',
         'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-10',
         'author_required'=>true,'language'=>$language,'no_endorsement'=>true,
     ];
 }
+
+$sources['interface-tecnologica-games']=array_replace($sources['emr-rs-games'],[
+    'name'=>'Revista Interface Tecnológica','journal_title'=>'Revista Interface Tecnológica',
+    'hosts'=>['revista.fatectq.edu.br'],'paths'=>['/interfacetecnologica/en/article/view/'],
+    'landing'=>'https://revista.fatectq.edu.br/interfacetecnologica/en/issue/archive',
+    'journal_issue_prefix'=>'/interfacetecnologica/en/issue/view/',
+    'journal_language_prefix'=>'/interfacetecnologica/en/','journal_canonical_prefix'=>'/interfacetecnologica/',
+    'policy'=>'https://revista.fatectq.edu.br/interfacetecnologica/en/about/submissions',
+]);
+$sources['ijins-games']=array_replace($sources['pedagogy-games'],[
+    'name'=>'Indonesian Journal of Innovation Studies','journal_title'=>'Indonesian Journal of Innovation Studies',
+    'hosts'=>['ijins.umsida.ac.id'],'paths'=>['/index.php/ijins/article/view/'],
+    'landing'=>'https://ijins.umsida.ac.id/index.php/ijins/issue/archive',
+    'feed'=>'https://ijins.umsida.ac.id/index.php/ijins/gateway/plugin/WebFeedGatewayPlugin/rss2',
+    'journal_issue_prefix'=>'/index.php/ijins/issue/view/',
+    'journal_app_layout'=>true,'journal_english_metadata'=>true,'language'=>'en',
+    'policy'=>'https://ijins.umsida.ac.id/index.php/ijins/about/submissions',
+]);
 
 $sources['makassar-state-university-sport']=[
     'automatic'=>true,'name'=>'Universitas Negeri Makassar','hosts'=>['competitor.ojsunm.ac.id'],

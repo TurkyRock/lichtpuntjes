@@ -81,7 +81,7 @@ class PublisherArticles
             $links=[];
             foreach (array_slice($issues,0,$source['journal_issue_count']??3) as $issue) {
                 try {$links=[...$links,...$this->linksOn($issue,$source)];}
-                catch (\RuntimeException) {}
+                catch (\RuntimeException|\Illuminate\Http\Client\ConnectionException) {}
             }
             return array_values(array_unique($links));
         }
@@ -507,6 +507,9 @@ class PublisherArticles
         if ($mainLayout) $article=$xp->query('//main[@id="main"][.//*[@id="articleMain"]]')->item(0);
         if ($sectionLayout) $article=$xp->query('//main[@id="skip-to-main"][.//section[contains(concat(" ",normalize-space(@class)," ")," article-section-abstract ")]]')->item(0);
         if ($aosis) $article=$xp->query('//div[@id="articleAbstract"][h4[normalize-space(.)="Abstract"]]')->item(0);
+        if (!empty($source['journal_app_layout'])) {
+            $article=$xp->query('//main[contains(concat(" ",normalize-space(@class)," ")," app-page-layout__main ")]')->item(0);
+        }
         if (!$article && !$polishFilm) return null;
         $licenses=$polishFilm
             ? $xp->query('//*[@id="copyrights"]//a[@rel="license"]')
