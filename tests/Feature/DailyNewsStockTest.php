@@ -226,6 +226,21 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame('published',$different->fresh()->status);
         $this->assertSame('news_ready',$again->fresh()->status);
     }
+    public function test_international_publication_prefers_countries_used_less_across_categories(): void {
+        $stock=app(DailyNewsStock::class);
+        foreach(['NZ','AU','GB'] as $country){
+            $published=$this->article('sport',country:$country);
+            $published->update(['status'=>'published']);
+            DB::table('news_publication_slots')->insert(['publication_date'=>$stock->day(),
+                'publication_hour'=>7,'category'=>'sport','article_id'=>$published->id,'created_at'=>now()]);
+            $this->article(country:$country);
+        }
+        $france=$this->article(country:'FR');
+
+        $this->assertSame($france->id,$stock->next('games')->id);
+        $france->update(['status'=>'published']);
+        $this->assertSame('NZ',$stock->next('games')->story_country);
+    }
     public function test_reserve_does_not_replace_already_published_daily_allowance(): void {
         \Illuminate\Support\Facades\Cache::put('news-stock-release-v1:'.app(DailyNewsStock::class)->day(),true,7200);
         for($i=0;$i<8;$i++)DB::table('news_publication_slots')->insert(['publication_date'=>app(DailyNewsStock::class)->day(),'publication_hour'=>$i,'category'=>'games','created_at'=>now()]);

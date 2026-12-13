@@ -102,18 +102,23 @@ final class DailyNewsStock
         }
     }
 
-    /** Prefer a publisher used least today, then the oldest still-current story. */
     public function next(string $category): ?Article {
-        $counts=DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
-            ->where('publication_date',$this->day())->get(['articles.source_attribution','articles.source_name'])
-            ->countBy(fn($row)=>(json_decode($row->source_attribution??'{}',true)['source_key']??$row->source_name));
+        $published=DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
+            ->where('publication_date',$this->day())->get(['articles.source_attribution','articles.source_name','articles.story_country']);
+        $counts=$published->countBy(fn($row)=>(json_decode($row->source_attribution??'{}',true)['source_key']??$row->source_name));
         $remaining=$this->remainingByGeography($category);
         $retroLimitReached=$category==='games' && DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
             ->where('publication_date',$this->day())->where('news_publication_slots.category','games')
             ->where('articles.source_attribution->retro_game_feature',true)->count()>=2;
-        return $this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0
+        $eligible=$this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0
             && (!$retroLimitReached || empty($a->source_attribution['retro_game_feature'])))
-            ->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'))->first();
+            ->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'));
+        $first=$eligible->first();
+        if($first===null || $this->geography($first)==='national')return $first;
+
+        $countryCounts=$published->whereNotNull('story_country')->countBy('story_country');
+        return $eligible->filter(fn($article)=>$this->geography($article)==='international')
+            ->sortBy(fn($article)=>$countryCounts->get($article->story_country,0))->first();
     }
     public function snapshot(): array {
         $ready=$this->ready()->groupBy('category');$categories=[];
