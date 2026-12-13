@@ -378,6 +378,14 @@ class DailyNewsStockTest extends TestCase
         $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
     }
 
+    public function test_untagged_sources_route_sustainability_and_game_development_stories_to_the_right_stock(): void
+    {
+        $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $this->assertSame('energy',$pool->categoryForSource('untagged','Repair cafés help neighbours fix old appliances',''));
+        $this->assertSame('energy',$pool->categoryForSource('untagged','Low-carbon construction turns demolition waste into new walls',''));
+        $this->assertSame('games',$pool->categoryForSource('untagged','New game engine improves access for independent developers',''));
+    }
+
     public function test_night_stock_reports_tomorrows_shortfall_by_geography(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-12-05 22:00','Europe/Amsterdam'));

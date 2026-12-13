@@ -110,9 +110,9 @@ class Pool
     }
 
     private function category(string $text):?string {
-        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities)|game (?:preservation|accessibility|developers?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
+        if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities|events?)|game[ -](?:preservation|accessibility|developers?|engines?|jams?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
-        if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid/iu',$text))return 'energy';
+        if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid|\b(?:green buildings?|low.carbon construction|material reuse|repair caf[eé]s?|waste reduction|afvalpreventie|circulair bouwen|biobased bouwen)\b/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/sport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
         if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';
