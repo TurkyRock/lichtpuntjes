@@ -103,6 +103,12 @@ POLICY;
     }
     /** Conservative copying signal, not a legal assessment or a safe-word-count rule. */
     public function sourceOverlap(string $source,array $result):array {
+        return array_map(fn(array $match)=>$match['language'].': lange letterlijke passage uit de brontekst in alinea '.$match['paragraph'].'; vat de feiten samen in nieuwe zinnen',
+            $this->copiedPassages($source,$result));
+    }
+
+    public function copiedPassages(string $source,array $result): array
+    {
         $words=function(string $text):array {preg_match_all('/[\pL\pN]+/u',mb_strtolower($text),$m);return $m[0];};
         $original=$words($source);$phrases=[];
         for($i=0;$i<=count($original)-16;$i++)$phrases[implode(' ',array_slice($original,$i,16))]=true;
@@ -112,7 +118,7 @@ POLICY;
             $w=$words($paragraph);
             for($i=0;$i<=count($w)-16;$i++){
                 if(!isset($phrases[implode(' ',array_slice($w,$i,16))]))continue;
-                $issues[]=$locale.': lange letterlijke passage uit de brontekst in alinea '.($index+1).'; vat de feiten samen in nieuwe zinnen';
+                $issues[]=['language'=>$locale,'paragraph'=>$index+1,'wording'=>implode(' ',array_slice($w,$i,16))];
                 break;
             }
         }
