@@ -81,8 +81,7 @@ class PrepareNewsReserve extends Command
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
                     ->where(fn($query)=>$query->where(fn($ready)=>$ready->where('status','news_ready')
-                        ->when($daily,fn($q)=>$q->whereNotNull('story_country')->where('story_country','!=','')
-                            ->when(min($missing)<=0,fn($q)=>$q->where('story_country',$preferredGeography==='national'?'=':'!=','NL'))))->orWhere(fn($pending)=>$pending
+                        ->when($daily && min($missing)<=0,fn($q)=>$q->where(fn($geo)=>$geo->whereNull('story_country')->orWhere('story_country','')->orWhere('story_country',$preferredGeography==='national'?'=':'!=','NL'))))->orWhere(fn($pending)=>$pending
                         ->whereIn('status',['pending','error'])->where('attempts','<',3))
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
@@ -113,6 +112,13 @@ class PrepareNewsReserve extends Command
                         $article->refresh();
                     }
                     if ($article->status!=='news_ready' || !StorySeo::readable($article)) continue;
+                    if ($daily && $dailyStock->geography($article)===null) {
+                        if (!$textAvailable) continue;
+                        if (!$importer->resolveCountry($article)) {
+                            Cache::put('news-reserve-deferred:'.$article->id,true,now()->addHours(12));
+                            continue;
+                        }
+                    }
                     if($daily && !app(\App\Services\NewsTextAudit::class)->checkStored($article))continue;
                     if (($article->photo['requested_style']??null)!==LichtpuntIllustrationPrompt::PHOTO_STYLE) {
                         $article->update(['photo'=>array_merge($article->photo??[],['requested_style'=>LichtpuntIllustrationPrompt::PHOTO_STYLE])]);

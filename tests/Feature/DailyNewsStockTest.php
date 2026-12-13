@@ -286,6 +286,23 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(0,app(DailyNewsStock::class)->published('games'));
     }
 
+    public function test_daytime_refill_recovers_a_sourced_country_without_rewriting_the_story(): void
+    {
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));
+        $article=$this->article(country:'');
+        $article->update(['source_title'=>'Volunteers open a game club in the Netherlands']);
+        $article->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($article,['nl'=>$article->nl,'en'=>$article->en])]);
+        $original=$article->nl;
+        $this->assertSame('Land van het nieuwsfeit nog niet vastgesteld',app(DailyNewsStock::class)->readinessBlocker($article));
+        $this->mock(LocalAi::class,fn($mock)=>$mock->shouldReceive('ask')->once()->andReturn(['country'=>'NL','evidence'=>'in the Netherlands']));
+        $photos=app(ArticlePhotoFinder::class);
+        $photos->shouldReceive('attach')->once()->andReturn(true);
+        $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+        $this->assertSame('NL',$article->fresh()->story_country);
+        $this->assertSame($original,$article->fresh()->nl);
+        $this->assertSame($article->id,app(DailyNewsStock::class)->next('games')->id);
+    }
+
     public function test_production_report_counts_live_countries_and_elapsed_slots(): void
     {
         config(['news-feeds.strict_publisher_rights'=>false]);

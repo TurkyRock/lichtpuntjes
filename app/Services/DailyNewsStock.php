@@ -38,6 +38,7 @@ final class DailyNewsStock
             !app(NewsTextAudit::class)->current($article) => 'Tekstcontrole ontbreekt of is verouderd',
             !app(Rights::class)->permitted($article) => 'Bronrechten niet bevestigd',
             !app(ArticlePhotoFinder::class)->current($article) => 'Gekoppeld beeld ontbreekt of is niet meer geldig',
+            $this->geography($article)===null => 'Land van het nieuwsfeit nog niet vastgesteld',
             default => null,
         };
     }
