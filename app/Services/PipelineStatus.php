@@ -151,7 +151,9 @@ final class PipelineStatus
 
     private function recentNewsArticles(): array
     {
-        $articles=Article::where('origin','news')->where('updated_at','>=',now()->subMinutes(30))
+        $articles=Article::where('origin','news')
+            ->where(fn($query)=>$query->where('updated_at','>=',now()->subMinutes(30))
+                ->orWhere(fn($open)=>$open->whereNull('hidden_at')->whereIn('status',['pending','news_ready'])))
             ->whereIn('status',['pending','news_ready','rejected','insufficient','draft','error','published'])
             ->latest('updated_at')->latest('id')->limit(30)
             ->get();
