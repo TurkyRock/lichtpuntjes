@@ -36,7 +36,20 @@ final class NewsProductionReport extends Command
         foreach (new \SplFileObject($path) as $line) {
             $event = json_decode($line, true);
             if (!is_array($event)) continue;
-            $this->line(str_replace(['\r', '\n'], ' ', $line), null, 'v');
+            $this->line(rtrim($line), null, 'v');
+            if (!$this->output->isVerbose() && in_array($event['event'] ?? null,['schaduwcontrole','tekstherstel'],true)) {
+                $this->line(sprintf('%s · artikel #%s · %s · %s · %s',
+                    ucfirst($event['event']), $event['article_id'], $event['model'], $event['status'],
+                    isset($event['extra_ms']) ? number_format($event['extra_ms'] / 1000, 1, ',', '').' s extra rekentijd' : 'duur onbekend'));
+                foreach ($event['eerste_controle'] ?? [] as $note) {
+                    $this->line('  Eerste controle · '.str_replace(["\r","\n"],' ',$note));
+                }
+                foreach ($event['verschillen'] ?? [] as $check => $note) {
+                    $this->line('  '.$check.' · '.str_replace(["\r","\n"],' ',$note));
+                }
+                if (isset($event['reason'])) $this->line('  Fout · '.$event['reason']);
+                continue;
+            }
             if (!$this->output->isVerbose() && in_array($event['status'] ?? null, ['rejected','insufficient','draft','error','hidden','failed','queued'], true)) {
                 $this->line(sprintf('%s · %s · artikel #%s · %s · %s', $event['time'], $event['event'],
                     $event['article_id'], $event['status'], str_replace(["\r","\n"],' ', $event['reason'] ?? 'Geen reden geregistreerd.')));

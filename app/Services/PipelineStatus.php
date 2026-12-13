@@ -9,7 +9,7 @@ final class PipelineStatus
     private function queue(string $model,bool $text): array
     {
         $query=$model::query();
-        if($text)$query->where('expires_at','>',now());
+        if($text)$query->shadow(false)->where('expires_at','>',now());
         $counts=(clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total','status');
         $ready=(clone $query)->where('status','queued')->where(fn($q)=>$q->whereNull('available_at')->orWhere('available_at','<=',now()));
         $oldest=(clone $ready)->min('available_at')??(clone $ready)->min('created_at');

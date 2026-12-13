@@ -324,6 +324,32 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($nl,$candidate->fresh()->nl);
     }
 
+    public function test_news_repair_selects_the_larger_models_version_after_the_fact_check():void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false,'news.gemini_key'=>null]);
+        \Illuminate\Support\Facades\Cache::put('local-ai-news-repair-worker',true,900);
+        $article=$this->story('nature','pending');
+        $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
+        $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $nl=['title'=>'Buurt maakt plek voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>['In het stadspark hebben buurtbewoners en vrijwilligers een bloemenplek aangelegd. Die is bedoeld voor wilde bijen en vlinders.']];
+        $en=['title'=>'Neighbours make room for wild bees','teaser'=>'Butterflies get more space too.','body'=>['Neighbours planted flowers in the city park to give wild bees and butterflies more space.']];
+        $better=array_replace($nl,['title'=>'Vrijwilligers maken bloemenplek voor wilde bijen']);
+        $this->mock(\App\Services\LocalAi::class,function($mock)use($nl,$en,$better,$article){
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek in het park.','nl'=>$nl,'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>false,'natural_language'=>true,'reason'=>'De teksten verschillen.']);
+            $mock->shouldReceive('askOnLaptop')->once()->ordered()
+                ->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>$kind==='news_repair' && $id===$article->id && str_contains($data['prior_review'][0],'De teksten verschillen'))
+                ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$better,'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>$data['candidate']['nl']===$better)
+                ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->assertSame($better,$article->fresh()->nl);
+    }
+
     public function test_gemini_rewrites_selected_news_and_the_local_audit_still_has_the_final_word():void {
         config(['news.use_local_text_ai'=>true,'news.gemini_key'=>'test-key']);
         $article=$this->story('nature','pending');

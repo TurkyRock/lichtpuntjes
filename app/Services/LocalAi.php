@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 use App\Models\LocalAiJob;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{Cache,DB};
 class LocalAi {
  public function ask(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
@@ -24,7 +24,7 @@ class LocalAi {
   }
 
   if($image!==null && (!isset($data['article'],$data['brief'])))throw new NewsServiceException('Profielfoto’s gaan in lokale modus naar handmatige controle.');
-  $model=(string)config($image!==null?'local-ai.vision_model':'local-ai.model');
+  $model=$kind==='news_repair'?NewsShadowReview::MODEL:(string)config($image!==null?'local-ai.vision_model':'local-ai.model');
   if(!preg_match('/^[a-zA-Z0-9_.:-]{1,80}$/D',$model)||str_contains(strtolower($model),'cloud'))throw new NewsServiceException('Stel een lokaal model in, bijvoorbeeld qwen3:8b.');
   $payload=['system'=>$system,'data'=>$data,'schema'=>$schema];
   if($image!==null){if(!in_array($image['mime']??'', ['image/jpeg','image/png'],true)||!is_string($image['bytes']??null)||strlen($image['bytes'])>2000000)throw new NewsServiceException('Lokale beeldcontrole: afbeelding te groot of ongeldig.');$payload['image']=['mime'=>$image['mime'],'base64'=>base64_encode($image['bytes'])];}$json=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
@@ -54,15 +54,24 @@ class LocalAi {
   }
   throw new LocalAiPending;
  }
- public function claim():?array {
+ public function claim(bool $shadow=false,bool $newsRepair=false):?array {
   if(config('openai.enabled') || (config('news.gemini_enabled') && !app(AiAvailability::class)->usingGeminiFallback()))return null;
-  return DB::transaction(function(){
-   $job=LocalAiJob::where('expires_at','>',now())->where('available_at','<=',now())->where(fn($q)=>$q->where('status','queued')->orWhere(fn($q)=>$q->where('status','processing')->where('lease_until','<=',now())))->orderBy('id')->lockForUpdate()->first();
+  if($shadow && (!config('local-ai.news_shadow') || config('local-ai.model')!=='qwen3:8b'))return null;
+  if(!$shadow && $newsRepair)Cache::put('local-ai-news-repair-worker',true,now()->addMinutes(15));
+  return DB::transaction(function()use($shadow,$newsRepair){
+   $available=LocalAiJob::where('expires_at','>',now())->where('available_at','<=',now())->where(fn($q)=>$q->where('status','queued')->orWhere(fn($q)=>$q->where('status','processing')->where('lease_until','<=',now())));
+   if($shadow && (clone $available)->shadow(false)->exists())return null;
+   $jobs=$available->shadow($shadow);
+   if(!$shadow){
+    if(!$newsRepair && config('local-ai.model')!==NewsShadowReview::MODEL)$jobs->where('model','!=',NewsShadowReview::MODEL);
+    $jobs->orderByRaw('CASE WHEN model = ? THEN 1 ELSE 0 END',[NewsShadowReview::MODEL]);
+   }
+   $job=$jobs->orderBy('id')->lockForUpdate()->first();
    if(!$job)return null;
    if($job->claims>=(int)config('local-ai.max_claims',3)){$job->update(['status'=>'failed','lease_hash'=>null,'lease_until'=>null]);return null;}
    $lease=bin2hex(random_bytes(32));$job->update(['status'=>'processing','claims'=>$job->claims+1,'lease_hash'=>hash('sha256',$lease),'lease_until'=>now()->addSeconds((int)config('local-ai.lease_seconds',180))]);
    $payload=$job->payload;
-   return ['id'=>$job->id,'lease'=>$lease,'model'=>$job->model,'system'=>$payload['system'],'data'=>$payload['data'],'schema'=>LocalAiSchema::convert($payload['schema']),'image'=>$payload['image']??null]+\App\Support\LocalAiJobLabel::metadata($payload);
+   return ['id'=>$job->id,'lease'=>$lease,'model'=>$job->model,'system'=>$payload['system'],'data'=>$payload['data'],'schema'=>LocalAiSchema::convert($payload['schema']),'image'=>$payload['image']??null,'shadow'=>$shadow,'news_repair'=>($payload['job_kind']??null)==='news_repair']+\App\Support\LocalAiJobLabel::metadata($payload);
   });
  }
  private function locked(int $id,string $lease,bool $completed=false):LocalAiJob {
@@ -74,23 +83,27 @@ class LocalAi {
  public function heartbeat(int $id,string $lease):array {
   return DB::transaction(function()use($id,$lease){$j=$this->locked($id,$lease);$j->update(['lease_until'=>now()->addSeconds((int)config('local-ai.lease_seconds',180))]);return ['saved'=>true];});
  }
- public function complete(int $id,string $lease,array $result):array {
+ public function complete(int $id,string $lease,array $result,?int $elapsedMs=null):array {
   abort_if(strlen(json_encode($result,JSON_THROW_ON_ERROR))>200000,413);
-  return DB::transaction(function()use($id,$lease,$result){
+  return DB::transaction(function()use($id,$lease,$result,$elapsedMs){
    $j=$this->locked($id,$lease,true);$hash=hash('sha256',json_encode($result,JSON_THROW_ON_ERROR));
    if($j->status==='completed'){abort_unless(hash_equals($j->completion_hash,$hash),409);return ['saved'=>true];}
    abort_unless(LocalAiSchema::valid($result,$j->payload['schema']),422,'Lokaal antwoord voldoet niet aan het schema.');
-   $j->update(['status'=>'completed','result'=>$result,'completion_hash'=>$hash,'lease_until'=>null]);return ['saved'=>true];
+   $j->update(['status'=>'completed','result'=>$result,'completion_hash'=>$hash,'lease_until'=>null]);
+   if(str_starts_with($j->request_key,NewsShadowReview::KEY_PREFIX))app(NewsShadowReview::class)->log($j,'completed',$elapsedMs,$result);
+   $this->logNewsRepair($j,$elapsedMs,is_string($result['review_note']??null)?$result['review_note']:null);
+   return ['saved'=>true];
   });
  }
  public const CONTEXT_LIMIT = 'Lokale AI-opdracht mislukt: invoer overschrijdt de contextlimiet.';
 
- public function fail(int $id,string $lease,string $failureCode='worker_error'):array {
-  return DB::transaction(function()use($id,$lease,$failureCode){
+ public function fail(int $id,string $lease,string $failureCode='worker_error',?int $elapsedMs=null):array {
+  return DB::transaction(function()use($id,$lease,$failureCode,$elapsedMs){
    $j=$this->locked($id,$lease);
    $payload=$j->payload;
    $newsContextLimit=$failureCode==='context_limit' && ($payload['job_kind']??null)==='news';
-   $j->update(['status'=>$newsContextLimit || $j->claims>=(int)config('local-ai.max_claims',3)?'failed':'queued','available_at'=>now()->addMinutes(2),'lease_until'=>null,'lease_hash'=>null]
+   $shadow=str_starts_with($j->request_key,NewsShadowReview::KEY_PREFIX);
+   $j->update(['status'=>$shadow || ($payload['job_kind']??null)==='news_repair' || $newsContextLimit || $j->claims>=(int)config('local-ai.max_claims',3)?'failed':'queued','available_at'=>now()->addMinutes(2),'lease_until'=>null,'lease_hash'=>null]
     + ($newsContextLimit ? ['payload'=>$payload+['failure_code'=>$failureCode]] : []));
    if (($payload['job_kind']??null)==='news' && isset($payload['article_id'])) {
     app(NewsProductionLog::class)->record('ollama', [
@@ -98,7 +111,19 @@ class LocalAi {
      'attempts'=>$j->claims,'reason'=>$failureCode,
     ]);
    }
+   if($shadow)app(NewsShadowReview::class)->log($j,'failed',$elapsedMs,reason:$failureCode);
+   $this->logNewsRepair($j,$elapsedMs,$failureCode);
    return ['saved'=>true];
   });
+ }
+
+ private function logNewsRepair(LocalAiJob $job,?int $elapsedMs,?string $reason):void {
+  $payload=$job->payload;
+  if(($payload['job_kind']??null)!=='news_repair')return;
+  app(NewsProductionLog::class)->record('tekstherstel',[
+   'article_id'=>$payload['article_id'],'job_id'=>$job->id,'model'=>$job->model,
+   'status'=>$job->status,'extra_ms'=>$elapsedMs,'eerste_controle'=>$payload['data']['prior_review'],
+   'reason'=>$reason,
+  ]);
  }
 }

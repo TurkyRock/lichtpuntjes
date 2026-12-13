@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd} {--retry-night= : Herbeoordeel nieuws gevonden van 22:00 tot 07:00 op deze ochtenddatum}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -35,7 +35,7 @@ class PrepareNewsReserve extends Command
             }
             return self::SUCCESS;
         }
-        if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null) return $this->retryStalled($category);
+        if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null || $this->option('retry-night') !== null) return $this->retryStalled($category);
         if($daily && !in_array(now(config('news_stock.timezone'))->hour,config('news_stock.preparation_hours'),true))return self::SUCCESS;
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
@@ -172,6 +172,17 @@ class PrepareNewsReserve extends Command
             return self::INVALID;
         }
         $since = $this->option('retry-negative-since');
+        $night = $this->option('retry-night');
+        $nightWindow = null;
+        if ($night !== null) {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $night, new \DateTimeZone('Europe/Amsterdam'));
+            if (!$date || $date->format('Y-m-d') !== $night || $date->setTime(7, 0) > now()) {
+                $this->error('Vul de ochtenddatum van een afgeronde nacht in als JJJJ-MM-DD.');
+                return self::INVALID;
+            }
+            $zone = new \DateTimeZone(config('app.timezone'));
+            $nightWindow = [$date->modify('-1 day')->setTime(22, 0)->setTimezone($zone),$date->setTime(7, 0)->setTimezone($zone)];
+        }
         if ($since !== null) {
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $since, new \DateTimeZone('Europe/Amsterdam'));
             if (!$date || $date->format('Y-m-d H:i') !== $since || $date > now()) {
@@ -223,6 +234,19 @@ class PrepareNewsReserve extends Command
                 $restored = $candidates->whereIn('status',['rejected','insufficient'])->where('attempts','>',0)
                     ->where('updated_at','>=',$since)->update(['status'=>'pending','attempts'=>2,'reason'=>null]);
                 $this->info($restored.' afgevallen nieuwsartikelen zijn opnieuw aangeboden voor beoordeling.');
+            }
+            if ($nightWindow !== null) {
+                $restored=0;
+                (clone $candidates)->where('created_at','>=',$nightWindow[0])->where('created_at','<',$nightWindow[1])
+                    ->where(fn($query)=>$query->whereIn('status',['rejected','insufficient','error'])
+                        ->orWhere(fn($pending)=>$pending->where('status','pending')->where('attempts','>',0)))
+                    ->select('id')->chunkById(100,function($articles) use (&$restored){
+                        $restored+=Article::whereKey($articles->modelKeys())
+                            ->whereIn('status',['rejected','insufficient','error','pending'])
+                            ->update(['status'=>'pending','attempts'=>0,'reason'=>null]);
+                        foreach($articles as $article) Cache::forget('news-reserve-deferred:'.$article->id);
+                    });
+                $this->info($restored.' nieuwsartikelen uit de gekozen nacht zijn opnieuw aangeboden.');
             }
             return self::SUCCESS;
         } finally {

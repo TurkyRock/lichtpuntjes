@@ -3,6 +3,8 @@ return [
  'enabled'=>env('NEWS_TEXT_PROVIDER','ollama')!=='openai' && (bool)env('LOCAL_AI_ENABLED',false),
  'vision_model'=>env('LOCAL_AI_VISION_MODEL','gemma3:4b'),
  'model'=>env('LOCAL_AI_MODEL','qwen3:8b'),
+ 'news_shadow'=>(bool)env('LOCAL_AI_NEWS_SHADOW',true),
+ 'news_repair'=>(bool)env('LOCAL_AI_NEWS_REPAIR',true),
  'token_hash'=>env('LOCAL_AI_TOKEN_HASH',''),
  'lease_seconds'=>180,
  'retention_hours'=>24,

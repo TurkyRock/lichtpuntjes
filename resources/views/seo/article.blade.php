@@ -1,5 +1,5 @@
 @php
- $storyText=$seoArticle->{$locale}; $own=$seoArticle->origin==='community'; $en=$locale==='en';
+ $storyText=$seoStory[$locale]; $own=$seoArticle->origin==='community'; $en=$locale==='en';
  $hasPhoto=\App\Support\StorySeo::safeUrl($seoArticle->photo['url']??null);
  $isLiked=(bool)($seoStory['liked']??false);
 @endphp
@@ -17,6 +17,7 @@
 @if($seoArticle->story_places)<p class="meta">{{ $en?'Story location: ':'Dit verhaal speelt in: ' }}{{ implode(' · ',array_map(fn($place)=>mb_convert_case($place,MB_CASE_TITLE,'UTF-8'),$seoArticle->story_places)) }}</p>@endif
 <div class="newspaper-copy">
 @foreach($storyText['body'] as $paragraph)@if(isset($seoStory['summary_headings'][$locale][$loop->index]))<h2>{{ $seoStory['summary_headings'][$locale][$loop->index] }}</h2>@endif<p>{{ $paragraph }}</p>@endforeach
+@foreach($storyText['explanations'] ?? [] as $note)<p><em>* {{ $note['term'] }} — {{ $note['explanation'] }}</em></p>@endforeach
 @if(!$own && \App\Support\StorySeo::safeUrl($seoArticle->source_url))<div class="sourcebox"><a class="primary" href="{{ $seoArticle->source_url }}" target="_blank" rel="noopener noreferrer">{{ $en?'Read more at the source ↗':'Lees verder bij de bron ↗' }}</a><span class="sourcebox-name">{{ $en?'Source: ':'Bron: ' }}{{ $seoArticle->source_name }}</span></div>@endif
 </div>
 @if(in_array((string)$seoArticle->id,$featuredMailIds??[],true))

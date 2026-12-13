@@ -6,7 +6,7 @@ class RecoverLocalAiFormat extends Command {
  protected $signature='local-ai:recover-format {--apply : Zet alleen technisch mislukte controles opnieuw klaar}';
  protected $description='Hervat technisch mislukte lokale AI-controles na herstel van de JSON-ontvangst';
  public function handle():int {
-  $jobs=LocalAiJob::where('status','failed')->where('expires_at','>',now());
+  $jobs=LocalAiJob::shadow(false)->where('status','failed')->where('expires_at','>',now());
   $articles=Article::where('origin','news')->whereNull('hidden_at')->where('status','error')->where('reason','like','Lokale AI leverde na de beschikbare pogingen geen geldig antwoord.%');
   $this->line('Technisch mislukte, niet-verlopen AI-opdrachten: '.$jobs->count());$this->line('Technisch overgeslagen nieuwsartikelen: '.$articles->count());
   if(!$this->option('apply')){$this->info('Voorbeeldcontrole. Voeg --apply toe om ze opnieuw klaar te zetten.');return self::SUCCESS;}

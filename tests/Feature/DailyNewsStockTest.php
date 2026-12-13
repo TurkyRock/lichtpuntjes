@@ -32,6 +32,53 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
+    public function test_shadow_review_stays_out_of_publication_and_yields_to_production(): void
+    {
+        config(['local-ai.enabled'=>true,'local-ai.news_shadow'=>true,'local-ai.model'=>'qwen3:8b',
+            'news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $article = $this->article();
+        $shadow = app(\App\Services\NewsShadowReview::class);
+        $draft = ['nl'=>$article->nl,'en'=>$article->en];
+        $shadow->enqueue($article,$draft,['nl: tussenkopje ontbreekt']);
+        $shadow->enqueue($article,$draft,['nl: tussenkopje ontbreekt']);
+        $this->assertSame(1, \App\Models\LocalAiJob::shadow()->count());
+        $ai = app(LocalAi::class);
+        $this->assertNull($ai->claim());
+
+        try {
+            $ai->askOnLaptop('Controleer de bron',[],['type'=>'OBJECT','properties'=>[]]);
+            $this->fail('Een nieuwe productieopdracht hoort in de wachtrij.');
+        } catch (LocalAiPending) {
+            $this->assertNull($ai->claim(shadow:true));
+        }
+        $normal = $ai->claim();
+        $this->assertSame('qwen3:8b',$normal['model']);
+        $ai->complete($normal['id'],$normal['lease'],[]);
+        $job = $ai->claim(shadow:true);
+        $this->assertSame('qwen3:14b',$job['model']);
+        $this->assertSame(['nl: tussenkopje ontbreekt'],$job['data']['prior_review']);
+        $notes = array_fill_keys($job['schema']['required'],'Geen afwijking');
+        $ai->complete($job['id'],$job['lease'],$notes,1200);
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->assertSame($draft['nl'],$article->fresh()->nl);
+    }
+
+    public function test_retry_night_selects_only_unapproved_articles_found_during_that_night(): void
+    {
+        $nightArticle=$this->article();
+        $olderArticle=$this->article();
+        $readyArticle=$this->article();
+        $during=\Carbon\Carbon::parse('2026-12-05 03:00','Europe/Amsterdam')->timezone(config('app.timezone'));
+        $before=\Carbon\Carbon::parse('2026-12-04 21:59','Europe/Amsterdam')->timezone(config('app.timezone'));
+        $nightArticle->update(['status'=>'rejected','reason'=>'Oude beoordeling','created_at'=>$during]);
+        $olderArticle->update(['status'=>'error','created_at'=>$before]);
+        $readyArticle->update(['created_at'=>$during]);
+        $this->artisan('news:reserve',['--retry-night'=>'2026-12-05'])->assertSuccessful();
+        $this->assertSame('pending',$nightArticle->fresh()->status);
+        $this->assertSame('error',$olderArticle->fresh()->status);
+        $this->assertSame('news_ready',$readyArticle->fresh()->status);
+    }
+
     public function test_worker_progress_shows_news_rejection_reason_without_community_content(): void {
         $news = $this->article();
         $news->update(['status'=>'rejected','reason'=>'Geen bevestigde positieve ontwikkeling']);

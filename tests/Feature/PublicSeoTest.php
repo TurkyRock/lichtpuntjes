@@ -21,7 +21,8 @@ class PublicSeoTest extends TestCase {
    'source_attribution'=>['source_key'=>'horizon','author'=>'Originele auteur','verified_item'=>true,'original_url'=>$url,
     'original_title'=>'Original story','license'=>'CC BY 4.0','license_url'=>'https://creativecommons.org/licenses/by/4.0/','text_hash'=>hash('sha256',$text)],
    'nl'=>['title'=>'Nieuw verband in ontwikkeling','teaser'=>'Een onderzoek naar verband.',
-    'body'=>array_fill(0,3,str_repeat('De onderzoekers toetsen de eigenschappen van het nieuwe materiaal. ',9))],
+    'body'=>array_fill(0,3,str_repeat('De onderzoekers toetsen de eigenschappen van het nieuwe materiaal. ',9)),
+    'explanations'=>[['term'=>'nieuwe materiaal','explanation'=>'Het materiaal waarvan het verband is gemaakt.']]],
   ]);
   $this->get(StorySeo::path($a))->assertOk()->assertSeeInOrder([
    'class="article-photo newspaper-photo"','class="newspaper-photo-label"','class="newspaper-title"',
@@ -29,7 +30,21 @@ class PublicSeoTest extends TestCase {
    '<h2>Veiligheid en werking testen</h2>','id="article-heart"','class="newspaper-credits"',
    'Originele auteur','CC BY 4.0',
   ],false);
+  $this->get(StorySeo::path($a))->assertOk()->assertSeeInOrder([
+   'het nieuwe materiaal*','<em>* nieuwe materiaal — Het materiaal waarvan het verband is gemaakt.</em>','class="sourcebox"',
+  ],false);
  }
+ public function test_explanations_mark_only_the_first_matching_phrase():void {
+  $text=['body'=>['Een spelengine helpt makers. De spelengine is vrij beschikbaar.'],
+   'explanations'=>[
+    ['term'=>'spelengine','explanation'=>'Software om spellen mee te bouwen.'],
+    ['term'=>'spel','explanation'=>'Een activiteit met spelregels.'],
+   ]];
+  $reader=\App\Support\StorySeo::readerText($text);
+  $this->assertSame(['Een spelengine* helpt makers. De spelengine is vrij beschikbaar.'],$reader['body']);
+  $this->assertSame([$text['explanations'][0]],$reader['explanations']);
+ }
+
  public function test_summary_headings_follow_word_count_and_skip_copied_openings():void {
   $article=new Article(['nl'=>['title'=>'Een ontwikkeling','body'=>array_fill(0,3,'Een korte alinea.'),'headings'=>['Eerste kop','Tweede kop','Derde kop']]]);
   $this->assertSame([],StorySeo::summaryHeadings($article,'nl'));

@@ -33,6 +33,28 @@ class StorySeo
  {
   return preg_match_all('/[\p{L}\p{N}]+/u',implode(' ',array_filter($body,'is_string')),$words) ?: 0;
  }
+ public static function readerText(?array $text): ?array
+ {
+  $body=$text['body']??[];
+  $explanations=$text['explanations']??[];
+  if (!is_array($body) || !is_array($explanations) || !$explanations) return $text;
+  $shown=[];
+  foreach (array_slice($explanations,0,3) as $note) {
+   $term=is_string($note['term']??null)?trim($note['term']):'';
+   $explanation=is_string($note['explanation']??null)?trim($note['explanation']):'';
+   $key=mb_strtolower($term);
+   if ($term==='' || $explanation==='' || isset($shown[$key])) continue;
+   $pattern='/(?<![\p{L}\p{N}])'.preg_quote($term,'/').'(?![\p{L}\p{N}*])/iu';
+   foreach ($body as $index=>$paragraph) {
+    if (!is_string($paragraph) || !preg_match($pattern,$paragraph,$match,PREG_OFFSET_CAPTURE)) continue;
+    [$word,$offset]=$match[0];
+    $body[$index]=substr_replace($paragraph,'*',$offset+strlen($word),0);
+    $shown[$key]=['term'=>$word,'explanation'=>$explanation];
+    break;
+   }
+  }
+  return array_replace($text,['body'=>$body,'explanations'=>array_values($shown)]);
+ }
  public static function displayableSummaryHeadings(array $text): array
  {
   $body=$text['body']??[];
