@@ -98,6 +98,9 @@ class PrepareNewsReserve extends Command
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
+                    ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
+                        "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
+                        ['NL']))
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {

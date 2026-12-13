@@ -351,6 +351,22 @@ class DailyNewsStockTest extends TestCase
         $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
     }
 
+    public function test_refill_prioritises_the_largest_geographic_shortfall_when_both_groups_need_stock(): void
+    {
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));
+        $published=$this->article(country:'GB');
+        $published->update(['status'=>'published']);
+        DB::table('news_publication_slots')->insert(['publication_date'=>app(DailyNewsStock::class)->day(),
+            'publication_hour'=>8,'category'=>'games','article_id'=>$published->id,'created_at'=>now()]);
+        $national=$this->article(country:'NL');
+        $national->update(['status'=>'pending']);
+        $this->article(country:'GB')->update(['status'=>'pending']);
+
+        $this->mock(\App\Services\NewsImporter::class,fn($mock)=>$mock->shouldReceive('assess')->once()
+            ->withArgs(fn($article)=>$article->is($national))->andThrow(new LocalAiPending()));
+        $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+    }
+
     public function test_production_report_counts_live_countries_and_elapsed_slots(): void
     {
         config(['news-feeds.strict_publisher_rights'=>false]);
