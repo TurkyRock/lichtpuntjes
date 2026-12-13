@@ -175,6 +175,7 @@ Choose insufficient when the available text cannot support a reliable summary. P
 Use category media for clearly positive entertainment, film, TV, music, creator and celebrity news. Include confirmed achievements, joyful personal milestones and inspiring initiatives. Reject unverified gossip, scandals, humiliation and hostile speculation. A routine announcement or promotion alone is not enough to be suitable. Use games for positive videogame and esports news, and occasional worthwhile nostalgic features or retrospective reviews. A new release or development is optional for a retrospective. Its focus should be why the game mattered, what made it enjoyable, or a specific memory or cultural angle. Reject generic plot or gameplay descriptions, routine releases, promotion and gambling. Set retro_game_feature to true only for Games articles whose main focus is appreciation of old games; ordinary current Games news is false. Use sport for physical sports, energy for sustainability, nature for wildlife, science for research and people for community stories.
 For suitable items, write an original Dutch and English title, a short teaser and a readable summary of up to 3 paragraphs. Titles must sound like natural, inviting newspaper headlines: short, immediately understandable, and focused on the clearest interesting fact. Use an active verb where it fits. Create curiosity without clickbait, commands, hype, or unsupported claims. Do not copy an English headline's structure or leave ordinary foreign words untranslated. Translate unfamiliar terms into plain Dutch using their meaning in context; for example, Spanish 'bajante' about a lake is 'dalende waterstand', not 'bajante'. A fitting headline for exposed tracks could be 'Dalende waterstand legt sporen op de bodem van het meer bloot' when the source supports it. Keep official names such as 'Open Floor' when needed, but explain the event in fluent Dutch, for example 'Open Floor laat bezoekers kennismaken met breaking'. Use sentence case in Dutch. Keep headlines concise: aim for 55–65 characters and stay below 75 when the facts allow. Length must reflect available evidence: NEVER expand scant source text into a long story, and do not repeat sentences to fill space. Paraphrase facts, do not closely translate or reproduce the source description. Both language versions must convey the same facts.
 For rejected or insufficient items, return empty title/teaser and an empty body array for both languages. Reason should be brief Dutch text.
+Judge suitability on the story and its factual support. If the story is suitable and the source supports a summary, correct grammar, spelling, awkward translations and formatting in the generated text. These are editing tasks and must never be grounds for a rejected or insufficient decision.
 PROMPT;
         $system.="\n".NewsEditorialQuality::POLICY."\n".NewsEditorialQuality::READABILITY."\n".self::SUMMARY_LAYOUT;
         $schema['properties']=array_merge($schema['properties'],NewsPreferences::metadataSchema());
@@ -439,8 +440,11 @@ PROMPT;
         }
         $prompt.="\n".NewsEditorialQuality::READABILITY."\n".self::SUMMARY_LAYOUT;
         $prompt.="\nIf the draft has more than three paragraphs, combine related points into at most three body items without losing the essential facts. Add any missing factual subheading in the headings array, at the index of its paragraph. Check these limits in both languages before returning JSON.";
+        $repairReason=null;
         if (str_starts_with((string)$article->reason,self::TEXT_REPAIR_PREFIX)) {
+            $repairReason=mb_substr(substr($article->reason,strlen(self::TEXT_REPAIR_PREFIX)),0,600);
             $prompt.="\nThis is text repair round {$article->attempts}. Produce a fresh edit and check the structure and wording independently.";
+            $prompt.="\nUse previous_check as diagnostic data to correct the reported issues in both languages. Repair grammar and formatting in the text. Return review only if the source cannot support a reliable bilingual summary.";
         }
         $properties=[
             'verdict'=>['type'=>'STRING','enum'=>['ready','review']],
@@ -450,6 +454,7 @@ PROMPT;
         ];
 
         $data=['source'=>['title'=>$article->source_title,'description'=>$this->localSourceExcerpt($article,$rewrite?3500:4800)]];
+        if ($repairReason!==null) $data['previous_check']=$repairReason;
         if (!$rewrite) $data['draft']=['nl'=>$draft['nl'],'en'=>$draft['en']];
         return app(LocalAi::class)->ask($prompt,$data,['type'=>'OBJECT','properties'=>$properties,'required'=>array_keys($properties)],null,'news',$article->id);
     }
