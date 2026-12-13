@@ -378,6 +378,17 @@ class DailyNewsStockTest extends TestCase
         $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
     }
 
+    public function test_night_stock_reports_tomorrows_shortfall_by_geography(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-05 22:00','Europe/Amsterdam'));
+        for($i=0;$i<6;$i++)$this->article(country:'GB');
+
+        $snapshot=app(DailyNewsStock::class)->snapshot();
+        $this->assertSame('2026-12-06',$snapshot['preparation_date']);
+        $this->assertSame(['national'=>0,'international'=>6],$snapshot['categories']['games']['ready_by_geography']);
+        $this->assertSame(['national'=>5,'international'=>0],$snapshot['categories']['games']['needed_for_preparation']);
+    }
+
     public function test_production_report_counts_live_countries_and_elapsed_slots(): void
     {
         config(['news-feeds.strict_publisher_rights'=>false]);

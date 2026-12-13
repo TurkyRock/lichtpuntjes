@@ -123,16 +123,26 @@ final class DailyNewsStock
     public function snapshot(): array {
         $ready=$this->ready()->groupBy('category');$categories=[];
         $target=(int)config('news_stock.per_category',10);
+        $preparationDate=$this->preparationDay();
         foreach(NewsCategoryBalance::CATEGORIES as $category){
-            $published=$this->published($category);$count=$ready->get($category)?->count()??0;
+            $prepared=$ready->get($category,collect());
+            $published=$this->published($category);$count=$prepared->count();
+            $remaining=$this->remainingByGeography($category);
+            $toPrepare=$preparationDate===$this->day()?$remaining:$this->remainingByGeography($category,$preparationDate);
+            $groups=$prepared->groupBy(fn(Article $article)=>$this->geography($article));
+            $readyByGeography=[];
+            foreach($toPrepare as $geography=>$amount){
+                $readyByGeography[$geography]=$this->mixedCount($groups->get($geography,collect()));
+                $toPrepare[$geography]=max(0,$amount-$readyByGeography[$geography]);
+            }
             $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>$target,
-                'remaining_by_geography'=>$this->remainingByGeography($category),
-                'background_ready'=>($ready->get($category,collect()))->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
-                'sources'=>count($this->sourceCounts($ready->get($category,collect()))),'mixed_ready'=>$this->mixedCount($ready->get($category,collect())),
-                'needed'=>max(0,$target-$published-$this->mixedCount($ready->get($category,collect()))),'processing'=>max(0,$waiting-$count)];
+                'remaining_by_geography'=>$remaining,'ready_by_geography'=>$readyByGeography,'needed_for_preparation'=>$toPrepare,
+                'background_ready'=>$prepared->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
+                'sources'=>count($this->sourceCounts($prepared)),'mixed_ready'=>$this->mixedCount($prepared),
+                'needed'=>max(0,$target-$published-$this->mixedCount($prepared)),'processing'=>max(0,$waiting-$count)];
         }
-        return ['date'=>$this->day(),'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
+        return ['date'=>$this->day(),'preparation_date'=>$preparationDate,'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
             'target'=>$target*count(NewsCategoryBalance::CATEGORIES),'categories'=>$categories];
     }
 }

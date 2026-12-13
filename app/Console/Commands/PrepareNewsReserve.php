@@ -25,13 +25,21 @@ class PrepareNewsReserve extends Command
         $dailyStock=app(\App\Services\DailyNewsStock::class);
         $target = $daily?(int)config('news_stock.per_category',10):(int)config('news_hourly.reserve_per_category',2);
         if ($this->option('status')) {
+            if ($daily) {
+                $snapshot=$dailyStock->snapshot();
+                $this->info('Voorraad voor '.$snapshot['preparation_date']);
+                foreach($snapshot['categories'] as $name=>$counts){
+                    $ready=$counts['ready_by_geography'];
+                    $needed=$counts['needed_for_preparation'];
+                    $this->line(StorySeo::CATEGORIES[$name][0].': klaar '.$ready['national'].' nationaal en '.$ready['international']
+                        .' internationaal. Nog nodig: '.$needed['national'].' nationaal en '.$needed['international'].' internationaal.');
+                }
+                return self::SUCCESS;
+            }
             $stock = $this->stock($photos,$rights);
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
                 $articles=$stock->get($category,collect());
-                $count=$daily?$dailyStock->mixedCount($articles):$articles->count();
-                $remaining=$daily?$dailyStock->remainingByGeography($category):null;
-                $this->line(StorySeo::CATEGORIES[$category][0].': '.$count.'/'.$target.' publicatieklaar.'
-                    .($daily?' '.count($dailyStock->sourceCounts($articles)).' bronnen. Vandaag nog nodig: '.$remaining['national'].' nationaal, '.$remaining['international'].' internationaal.':''));
+                $this->line(StorySeo::CATEGORIES[$category][0].': '.$articles->count().'/'.$target.' publicatieklaar.');
             }
             return self::SUCCESS;
         }
