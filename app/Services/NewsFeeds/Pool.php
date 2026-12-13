@@ -139,6 +139,14 @@ class Pool
                 ->when($regional!==null,fn($q)=>$q->whereJsonLength('regions',$regional?'>':'=',0)->where('published_at','>=',now()->subDays(30)))
                 ->when($category,fn($q)=>$q->where('category',$category))->whereNotIn('source_key',$excludedSources);
             if($preferredGeography!==null)$rows->orderByRaw('CASE WHEN regions <> ? THEN '.($preferredGeography==='national'?'0 ELSE 1':'1 ELSE 0').' END',['[]']);
+            // Language is only a selection hint. The article assessment still establishes the country from the story.
+            $dutchSources=$preferredGeography==='national'
+                ? collect(config('news-feeds.sources'))->filter(fn($source)=>($source['language']??null)==='nl')->keys()->all()
+                : [];
+            if($dutchSources){
+                $placeholders=implode(',',array_fill(0,count($dutchSources),'?'));
+                $rows->orderByRaw("CASE WHEN source_key IN ($placeholders) THEN 0 ELSE 1 END",$dutchSources);
+            }
             $rows=$rows->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
@@ -148,7 +156,8 @@ class Pool
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
                 $rows=$rows->sortBy(fn($r)=>(
                     \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
-                )+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?4:0));
+                )+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
+                    +($dutchSources && !in_array($r->source_key,$dutchSources,true)?4:0));
             }
             $deadline=microtime(true)+30;
             foreach($rows as $row){
