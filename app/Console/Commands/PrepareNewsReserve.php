@@ -84,13 +84,15 @@ class PrepareNewsReserve extends Command
                     $preferredGeography=array_key_first($missing);
                 } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
                 $fullSources=$daily?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=6)):[];
+                $onlyNeededGeography=$daily && $articleId===null && min($missing)<=0;
 
                 $article = $this->candidates()->where('category',$category)
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
-                    ->where(fn($query)=>$query->where(fn($ready)=>$ready->where('status','news_ready')
-                        ->when($daily && min($missing)<=0,fn($q)=>$q->where(fn($geo)=>$geo->whereNull('story_country')->orWhere('story_country','')->orWhere('story_country',$preferredGeography==='national'?'=':'!=','NL'))))->orWhere(fn($pending)=>$pending
+                    ->when($onlyNeededGeography,fn($q)=>$q->where(fn($geo)=>$geo->where('story_country',$preferredGeography==='national'?'=':'!=','NL')
+                        ->orWhereNull('story_country')->orWhere('story_country','')))
+                    ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
                         ->whereIn('status',['pending','error'])->where('attempts','<',3))
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
