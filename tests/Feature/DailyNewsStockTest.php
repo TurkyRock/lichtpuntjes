@@ -264,6 +264,26 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(0,app(DailyNewsStock::class)->published('games'));
     }
 
+    public function test_production_report_counts_live_countries_and_elapsed_slots(): void
+    {
+        config(['news-feeds.strict_publisher_rights'=>false]);
+        $national=$this->article(country:'NL');
+        $international=$this->article(country:'BE');
+        $hidden=$this->article(country:'US');
+        foreach ([$national,$international,$hidden] as $article) $article->update(['status'=>'published']);
+        $hidden->update(['hidden_at'=>now()]);
+        foreach ([$national,$international,$hidden] as $i=>$article) {
+            DB::table('news_publication_slots')->insert(['publication_date'=>'2026-12-05',
+                'publication_hour'=>$i===2?8:7,'category'=>'games','article_id'=>$article->id,'created_at'=>now()]);
+        }
+        $this->artisan('news:production-report',['date'=>'2026-12-05','--summary'=>true])
+            ->expectsOutputToContain('2/70 live')
+            ->expectsTable(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],
+                collect(NewsCategoryBalance::CATEGORIES)->map(fn($category)=>$category==='games'
+                    ? [$category,2,1,1,0,8,'08:00','07:00'] : [$category,0,0,0,0,10,'07:00, 08:00','–'])->all())
+            ->assertSuccessful();
+    }
+
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());

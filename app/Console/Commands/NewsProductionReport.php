@@ -2,13 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Article;
 use App\Services\{NewsCategoryBalance, NewsProductionLog};
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 final class NewsProductionReport extends Command
 {
-    protected $signature = 'news:production-report {date? : Datum in JJJJ-MM-DD}';
+    protected $signature = 'news:production-report {date? : Datum in JJJJ-MM-DD} {--summary : Toon alleen de aantallen en uurvakken}';
     protected $description = 'Toon het publicatiedoel en de geregistreerde oorzaken voor een nieuwsdag';
 
     public function handle(NewsProductionLog $log): int
@@ -21,12 +22,27 @@ final class NewsProductionReport extends Command
         }
 
         $target = (int) config('news_stock.per_category');
-        $published = DB::table('news_publication_slots')->where('publication_date', $date)
-            ->selectRaw('category, COUNT(DISTINCT article_id) AS total')->groupBy('category')->pluck('total', 'category');
-        $this->info(sprintf('%s · %d/%d gepubliceerd', $date, $published->sum(), $target * count(NewsCategoryBalance::CATEGORIES)));
-        $this->table(['Categorie', 'Gepubliceerd', 'Tekort'], collect(NewsCategoryBalance::CATEGORIES)->map(
-            fn ($category) => [$category, $published[$category] ?? 0, max(0, $target - ($published[$category] ?? 0))]
-        ));
+        $slots = DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
+            ->where('publication_date',$date)->whereIn('article_id',Article::visible()->select('articles.id'))
+            ->get(['news_publication_slots.category','publication_hour','article_id','story_country'])->groupBy('category');
+        $at = now(config('news_stock.timezone'));
+        $elapsed = array_filter(config('news_stock.publication_hours'),fn(int $hour)=>
+            $date < $at->toDateString() || ($date === $at->toDateString() && $hour < $at->hour));
+        $categories = collect(NewsCategoryBalance::CATEGORIES)->map(function (string $category) use ($slots,$elapsed,$target): array {
+            $rows=$slots->get($category,collect());
+            $articles=$rows->unique('article_id');
+            $national=$articles->where('story_country','NL')->count();
+            $international=$articles->filter(fn($item)=>filled($item->story_country) && $item->story_country!=='NL')->count();
+            $total=$articles->count();
+            $hours=$rows->groupBy('publication_hour');
+            $formatHours=fn($values)=>implode(', ',array_map(fn($hour)=>sprintf('%02d:00',$hour),$values))?:'–';
+            return [$category,$total,$national,$international,$total-$national-$international,max(0,$target-$total),
+                $formatHours(array_diff($elapsed,$hours->keys()->all())),
+                $formatHours($hours->filter(fn($items)=>$items->unique('article_id')->count()>1)->keys()->all())];
+        });
+        $this->info(sprintf('%s · %d/%d live', $date, $categories->sum(1), $target * count(NewsCategoryBalance::CATEGORIES)));
+        $this->table(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],$categories);
+        if ($this->option('summary')) return self::SUCCESS;
 
         $path = $log->path($date);
         if (!is_file($path)) {
