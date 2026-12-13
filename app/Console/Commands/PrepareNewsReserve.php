@@ -36,6 +36,14 @@ class PrepareNewsReserve extends Command
             return self::SUCCESS;
         }
         if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null || $this->option('retry-night') !== null) return $this->retryStalled($category);
+        $articleId=$this->option('article');
+        if ($articleId!==null) {
+            if (!ctype_digit($articleId) || (int)$articleId<1) return self::INVALID;
+            $candidate=$this->candidates()->find((int)$articleId);
+            if (!$candidate || !in_array($candidate->category,NewsCategoryBalance::CATEGORIES,true)
+                || ($category!==null && $candidate->category!==$category)) return self::INVALID;
+            $category=$candidate->category;
+        }
         if ($daily) {
             $hours=config($this->option('refill')?'news_stock.publication_hours':'news_stock.preparation_hours');
             if (!in_array(now(config('news_stock.timezone'))->hour,$hours,true)) return self::SUCCESS;
@@ -66,18 +74,19 @@ class PrepareNewsReserve extends Command
                 $preferredGeography=null;
                 $missing=[];
                 if ($daily) {
-                    if ($categoryTarget===0) continue;
+                    if ($categoryTarget===0 && $articleId===null) continue;
                     $missing=$dailyStock->remainingByGeography($category,$dailyStock->preparationDay());
                     foreach($missing as $geography=>$amount) {
                         $missing[$geography]=$amount-$dailyStock->mixedCount(($prepared??collect())->filter(fn(Article $a)=>$dailyStock->geography($a)===$geography));
                     }
                     arsort($missing);
-                    if (reset($missing)<=0) continue;
+                    if (reset($missing)<=0 && $articleId===null) continue;
                     $preferredGeography=array_key_first($missing);
                 } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
                 $fullSources=$daily?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=6)):[];
 
                 $article = $this->candidates()->where('category',$category)
+                    ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
                     ->where(fn($query)=>$query->where(fn($ready)=>$ready->where('status','news_ready')
@@ -90,9 +99,9 @@ class PrepareNewsReserve extends Command
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
-                    if (!$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
+                    if ($articleId===null && !$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
                         ? $pool->select(null,$category,$fullSources,$preferredGeography) : $pool->select(null,$category);
-                    if (!$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
+                    if ($articleId===null && !$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
                         $key='news-stock-source:'.$category;
                         $article=Cache::lock('news-stock-newsdata-request',90)->get(function () use ($key,$category,$importer) {
                             if (NewsImporter::newsDataRetryAt() || !Cache::add($key.':poll',true,now()->addMinutes(5))) return null;

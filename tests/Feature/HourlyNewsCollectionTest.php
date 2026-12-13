@@ -330,6 +330,7 @@ class HourlyNewsCollectionTest extends TestCase
             'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false,'news.gemini_key'=>null]);
         \Illuminate\Support\Facades\Cache::put('local-ai-news-repair-worker',true,900);
         $article=$this->story('nature','pending');
+        $article->update(['reason'=>NewsImporter::TEXT_REPAIR_PREFIX.'Qwen 14B-versie: nl: geef een kort tussenkopje.']);
         $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
         $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
         $nl=['title'=>'Buurt maakt plek voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>['In het stadspark hebben buurtbewoners en vrijwilligers een bloemenplek aangelegd. Die is bedoeld voor wilde bijen en vlinders.']];
@@ -340,7 +341,9 @@ class HourlyNewsCollectionTest extends TestCase
             $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
             $mock->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>false,'natural_language'=>true,'reason'=>'De teksten verschillen.']);
             $mock->shouldReceive('askOnLaptop')->once()->ordered()
-                ->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>$kind==='news_repair' && $id===$article->id && str_contains($data['prior_review'][0],'De teksten verschillen'))
+                ->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>$kind==='news_repair' && $id===$article->id
+                    && str_contains($data['prior_review'][0],'De teksten verschillen')
+                    && str_contains($data['previous_final_check'],'geef een kort tussenkopje'))
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$better,'en'=>$en]);
             $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>$data['candidate']['nl']===$better)
                 ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
