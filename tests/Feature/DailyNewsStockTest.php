@@ -63,6 +63,28 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($draft['nl'],$article->fresh()->nl);
     }
 
+    public function test_image_review_goes_first_and_later_text_does_not_overtake_a_repair(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','local-ai.vision_model'=>'gemma3:4b',
+            'news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $ai=app(LocalAi::class);
+        $schema=['type'=>'OBJECT','properties'=>[]];
+        foreach ([
+            ['Kort herschrijven',[],null,'news_repair'],
+            ['Nieuwe bron beoordelen',[],null,'news'],
+            ['Gegenereerde afbeelding controleren',['article'=>[],'brief'=>[]],['mime'=>'image/png','bytes'=>'test'],'news'],
+        ] as [$prompt,$data,$image,$kind]) {
+            try {
+                $ai->askOnLaptop($prompt,$data,$schema,$image,$kind,1);
+                $this->fail('De opdracht moet in de wachtrij staan.');
+            } catch (LocalAiPending) {
+            }
+        }
+        $this->assertSame('gemma3:4b',$ai->claim(newsRepair:true)['model']);
+        $this->assertSame('qwen3:14b',$ai->claim(newsRepair:true)['model']);
+        $this->assertSame('qwen3:8b',$ai->claim(newsRepair:true)['model']);
+    }
+
     public function test_retry_night_selects_only_unapproved_articles_found_during_that_night(): void
     {
         $nightArticle=$this->article();

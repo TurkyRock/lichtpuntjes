@@ -64,7 +64,11 @@ class LocalAi {
    $jobs=$available->shadow($shadow);
    if(!$shadow){
     if(!$newsRepair && config('local-ai.model')!==NewsShadowReview::MODEL)$jobs->where('model','!=',NewsShadowReview::MODEL);
-    $jobs->orderByRaw('CASE WHEN model = ? THEN 1 ELSE 0 END',[NewsShadowReview::MODEL]);
+    $visionModel=config('local-ai.vision_model');
+    if ($visionModel!==config('local-ai.model')) {
+     // Finish images already generated before opening more text reviews.
+     $jobs->orderByRaw('CASE WHEN model = ? THEN 0 ELSE 1 END',[$visionModel]);
+    }
    }
    $job=$jobs->orderBy('id')->lockForUpdate()->first();
    if(!$job)return null;
