@@ -13,7 +13,7 @@ class StorySeo
   'community'=>['Lees persoonlijke lichtpuntjes: mooie ontmoetingen, kleine gelukjes en vriendelijke gebaren. Verhalen die mensen zelf met Jouw Lichtpuntjes delen.','Read uplifting community stories about kind gestures, meaningful encounters and everyday joys, shared by the people who experienced them.'],
   'media'=>['Ontdek positief nieuws over cultuur en media. Lees over muziek, films, boeken en creatieve initiatieven die mensen samenbrengen.','Discover positive news about culture and media: music, films, books and creative initiatives that bring people together.'],
   'sport'=>['Lees positief sportnieuws over sportplezier, bijzondere prestaties en initiatieven die mensen door beweging en samenwerking verbinden.','Read positive sports news about achievements, the joy of movement and initiatives that connect people through sport and teamwork.'],
-  'energy'=>['Ontdek goed nieuws over duurzaamheid: schone energie, hergebruik en initiatieven voor een groenere toekomst. Hoopvolle ontwikkelingen helder samengevat.','Discover good news about sustainability, clean energy, reuse and initiatives for a greener future, with clear summaries and links to the source.'],
+  'energy'=>['Goed nieuws over duurzaamheid, van duurzaam bouwen en schone energie tot reparatie, hergebruik en recycling.','Good news about sustainability, from green buildings and clean energy to repair, reuse and recycling.'],
   'nature'=>['Lees positief nieuws over natuur en dieren. Ontdek natuurherstel, bescherming van diersoorten en kleine en grote successen voor onze leefomgeving.','Read good news about nature and animals: habitat restoration, wildlife conservation and successes for the environment we share.'],
   'science'=>['Ontdek positief nieuws over wetenschap en technologie. Lees begrijpelijke samenvattingen over onderzoek, uitvindingen en hoopvolle ontdekkingen.','Discover positive science and technology news, with accessible summaries about research, inventions and hopeful discoveries.'],
   'people'=>['Lees goed nieuws over mensen en maatschappij: hulp aan elkaar, buurtinitiatieven en vriendelijke gebaren die het dagelijks leven mooier maken.','Read good news about people and communities: neighbours helping one another, local initiatives and kind gestures that brighten everyday life.'],
@@ -96,7 +96,7 @@ class StorySeo
  public static function absolute(string $path):string{return rtrim((string)config('app.url'),'/').$path;}
  public static function home(string $lang='nl',string $category='all',int $page=1):string {
   $path=$lang==='en'?'/en':'/';
-  if($category!=='all')$path=$lang==='en'?'/en/topics/'.$category:'/nl/onderwerp/'.$category;
+  if($category!=='all')$path=$lang==='en'?'/en/topics/'.($category==='energy'?'sustainability':$category):'/nl/onderwerp/'.$category;
   return $path.($page>1?'?page='.$page:'');
  }
  public static function path(Article $article,string $lang='nl'):string {

@@ -9,7 +9,7 @@ final class OpenNewswire
     public const ENDPOINT = 'https://feed.opennewswire.org/api/articles';
     public const SEARCHES = [
         'games'=>'gaming', 'sport'=>'sport', 'media'=>'museum', 'nature'=>'wildlife',
-        'energy'=>'renewable energy', 'people'=>'volunteers', 'science'=>'research',
+        'energy'=>'sustainability', 'people'=>'volunteers', 'science'=>'research',
     ];
 
     public function collect(): array

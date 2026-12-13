@@ -43,6 +43,16 @@ class NewsPaginationTest extends TestCase {
         $this->getJson('/news/feed?category=media&q=volunteers&lang=en')->assertOk()->assertJsonPath('pagination.total',1);
         $this->getJson('/news/feed?category=media&q=unmatched')->assertOk()->assertJsonCount(0,'articles')->assertJsonPath('pagination.total',0);
     }
+    public function test_sustainability_topic_keeps_existing_articles_and_redirects_the_old_url(): void {
+        config(['news-feeds.strict_publisher_rights'=>false]);
+        $this->mock(\App\Services\NewsFeeds\Rights::class,fn($mock)=>$mock->shouldReceive('permitted')->andReturn(true));
+        $story=$this->story(['category'=>'energy','published_at'=>now()->subDay()]);
+        $this->get('/en/topics/energy?sort=popular')->assertStatus(301)
+            ->assertRedirect('/en/topics/sustainability?sort=popular');
+        $this->get('/en/topics/sustainability')->assertOk()->assertViewHas('category','energy')
+            ->assertSee('/en/topics/sustainability')->assertSee(\App\Support\StorySeo::path($story,'en'));
+    }
+
     public function test_invalid_page_and_category_are_rejected(): void {
         $this->getJson('/news/feed?page=0')->assertUnprocessable();
         $this->getJson('/news/feed?category=unknown')->assertUnprocessable();

@@ -106,11 +106,16 @@ POLICY;
         $original=$words($source);$phrases=[];
         for($i=0;$i<=count($original)-16;$i++)$phrases[implode(' ',array_slice($original,$i,16))]=true;
         if(!$phrases)return [];
-        foreach(['nl','en'] as $locale)foreach($result[$locale]['body']??[] as $paragraph){
+        $issues=[];
+        foreach(['nl','en'] as $locale)foreach(array_values($result[$locale]['body']??[]) as $index=>$paragraph){
             $w=$words($paragraph);
-            for($i=0;$i<=count($w)-16;$i++)if(isset($phrases[implode(' ',array_slice($w,$i,16))]))return ['lange letterlijke passage uit de brontekst; eigen samenvatting controleren'];
+            for($i=0;$i<=count($w)-16;$i++){
+                if(!isset($phrases[implode(' ',array_slice($w,$i,16))]))continue;
+                $issues[]=$locale.': lange letterlijke passage uit de brontekst in alinea '.($index+1).'; vat de feiten samen in nieuwe zinnen';
+                break;
+            }
         }
-        return [];
+        return $issues;
     }
 
 }

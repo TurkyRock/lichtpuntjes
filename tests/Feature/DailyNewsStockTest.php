@@ -250,6 +250,17 @@ class DailyNewsStockTest extends TestCase
         $this->artisan('news:reserve',['--category'=>'games'])->assertSuccessful();
         $this->assertSame(0,app(DailyNewsStock::class)->snapshot()['categories']['games']['needed']);
     }
+    public function test_source_overlap_names_every_affected_language_and_paragraph(): void
+    {
+        $source='The volunteers opened the new local library on Saturday with help from residents and the town council.';
+        $quality=app(\App\Services\NewsEditorialQuality::class);
+        $issues=$quality->sourceOverlap($source,['nl'=>['body'=>[$source]],'en'=>['body'=>['A shorter introduction.',$source]]]);
+
+        $this->assertCount(2,$issues);
+        $this->assertStringStartsWith('nl: lange letterlijke passage uit de brontekst in alinea 1',$issues[0]);
+        $this->assertStringStartsWith('en: lange letterlijke passage uit de brontekst in alinea 2',$issues[1]);
+    }
+
     public function test_failed_fact_or_language_check_cannot_enter_the_stock(): void {
         foreach(['facts_supported','same_facts_in_both_languages','natural_language'] as $failed){
             $a=$this->article('games','gamesphere',true,false);
