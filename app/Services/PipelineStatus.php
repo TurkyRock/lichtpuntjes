@@ -162,7 +162,9 @@ final class PipelineStatus
         $images=LaptopImageJob::where('target_type','article')->whereIn('target_id',$articles->modelKeys());
         $latestImages=(clone $images)->selectRaw('MAX(id)')->groupBy('target_id');
         $jobs=$images->whereIn('id',$latestImages)->get(['target_id','status','failure_code','result'])->keyBy('target_id');
-        $secondOpinions=Cache::many($articles->map(fn($article)=>'news-pipeline-gemini:'.$article->id)->all());
+        $secondOpinions=config('news.gemini_enabled')
+            ? Cache::many($articles->map(fn($article)=>'news-pipeline-gemini:'.$article->id)->all())
+            : [];
         $stages=Cache::many($articles->map(fn($article)=>'news-pipeline-stage:'.$article->id)->all());
         $stock=app(DailyNewsStock::class);
         $inStockWindow=$stock->candidates()->whereIn('id',$articles->modelKeys())->pluck('id')->flip();

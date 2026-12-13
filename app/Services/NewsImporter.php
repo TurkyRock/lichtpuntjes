@@ -162,7 +162,7 @@ class NewsImporter {
             $a->update(['status'=>'insufficient','reason'=>'Onvoldoende brontekst voor een betrouwbare samenvatting.']);
             return;
         }
-        if (!config('news.use_local_text_ai') && !config('news.gemini_key')) throw new RuntimeException('GEMINI_API_KEY ontbreekt.');
+        if (!config('news.use_local_text_ai') && (!config('news.gemini_enabled') || !config('news.gemini_key'))) throw new RuntimeException('GEMINI_API_KEY ontbreekt.');
         $model=config('news.gemini_model');
         if (!config('news.use_local_text_ai') && !preg_match('/^[a-zA-Z0-9._-]+$/',$model)) throw new RuntimeException('Ongeldige modelnaam.');
         if(!config('news.use_local_text_ai')&&app(LaptopImages::class)->enabled())app(AiAvailability::class)->check();
@@ -222,11 +222,11 @@ PROMPT;
                         $a->decrement('attempts');
                         throw $failure;
                     }
-                    if ($a->origin!=='news' || !(config('openai.enabled') || config('news.gemini_key'))) throw $failure;
+                    if ($a->origin!=='news' || !(config('openai.enabled') || (config('news.gemini_enabled') && config('news.gemini_key')))) throw $failure;
                     $result=null;
                 }
             }
-            if ($a->origin==='news' && (config('openai.enabled') || config('news.gemini_key')) && ($result===null || in_array($result['decision']??null,['insufficient','rejected'],true))) {
+            if ($a->origin==='news' && (config('openai.enabled') || (config('news.gemini_enabled') && config('news.gemini_key'))) && ($result===null || in_array($result['decision']??null,['insufficient','rejected'],true))) {
                 try {
                     $result=$this->geminiSecondOpinion($a,$system,$schema)??$result;
                 } catch (LocalAiPending $e) {
@@ -287,7 +287,7 @@ PROMPT;
             $draftRules['nl.body']=$draftRules['en.body']='required|array|min:1';
         }
         $validator=Validator::make($result,($result['decision']??null)==='suitable'?$draftRules:$decisionRules);
-        if ($validator->fails() && config('news.use_local_text_ai') && (config('openai.enabled') || config('news.gemini_key')) && $a->origin==='news') {
+        if ($validator->fails() && config('news.use_local_text_ai') && (config('openai.enabled') || (config('news.gemini_enabled') && config('news.gemini_key'))) && $a->origin==='news') {
             try {
                 $replacement=$this->geminiSecondOpinion($a,$system,$schema);
             } catch (LocalAiPending $e) {
@@ -343,7 +343,7 @@ PROMPT;
                 catch(LocalAiPending|AiWaitException $e){$a->decrement('attempts');throw $e;}
                 catch(NewsServiceException $e){$issues[]=$e->getMessage();}
             }
-            if ($issues && config('news.use_local_text_ai') && (config('openai.enabled') || config('news.gemini_key')) && $a->origin==='news') {
+            if ($issues && config('news.use_local_text_ai') && (config('openai.enabled') || (config('news.gemini_enabled') && config('news.gemini_key'))) && $a->origin==='news') {
                 Cache::put($progressKey,[2,'Tekst herstellen en opnieuw controleren'],90);
                 try {
                     $replacement=$this->geminiNewsRewrite($a,$translation);

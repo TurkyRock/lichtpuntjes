@@ -354,7 +354,7 @@ class HourlyNewsCollectionTest extends TestCase
     }
 
     public function test_gemini_rewrites_selected_news_and_the_local_audit_still_has_the_final_word():void {
-        config(['news.use_local_text_ai'=>true,'news.gemini_key'=>'test-key']);
+        config(['news.use_local_text_ai'=>true,'news.gemini_enabled'=>true,'news.gemini_key'=>'test-key']);
         $article=$this->story('nature','pending');
         $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
         $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);

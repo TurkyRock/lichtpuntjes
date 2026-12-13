@@ -102,6 +102,7 @@ class DailyNewsStockTest extends TestCase
     }
 
     public function test_worker_progress_shows_news_rejection_reason_without_community_content(): void {
+        config(['news.gemini_enabled'=>false,'news.gemini_key'=>'old-key']);
         $news = $this->article();
         $news->update(['status'=>'rejected','reason'=>'Geen bevestigde positieve ontwikkeling']);
         $private = $this->article();
@@ -112,8 +113,21 @@ class DailyNewsStockTest extends TestCase
 
         $this->assertSame([$news->id],array_column($rows,'id'));
         $this->assertSame('rejected',$rows[0]['status']);
-        $this->assertSame('suitable',$rows[0]['gemini']);
+        $this->assertNull($rows[0]['gemini']);
         $this->assertSame('Geen bevestigde positieve ontwikkeling',$rows[0]['reason']);
+    }
+
+    public function test_disabled_gemini_cannot_send_requests_using_an_old_cached_key(): void
+    {
+        config(['news.gemini_enabled'=>false,'news.gemini_key'=>'old-key','openai.enabled'=>false]);
+        Http::fake();
+        try {
+            app(\App\Services\GeminiJson::class)->rewritePublicNews('Controleer de bron','Titel','Tekst',[]);
+            $this->fail('Gemini had uitgeschakeld moeten zijn.');
+        } catch (\App\Services\NewsServiceException $error) {
+            $this->assertSame('Gemini is uitgeschakeld.',$error->getMessage());
+        }
+        Http::assertNothingSent();
     }
 
     public function test_retry_stalled_gives_only_pending_articles_at_the_limit_one_more_attempt(): void {

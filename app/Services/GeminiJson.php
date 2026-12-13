@@ -44,6 +44,7 @@ class GeminiJson {
  }
  private function request(string $system,array $data,array $schema,?array $image):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
+  if(!config('news.gemini_enabled'))throw new NewsServiceException('Gemini is uitgeschakeld.');
   $key=config('news.gemini_key');$model=config('news.gemini_model');
   if(!$key||!preg_match('~^[a-zA-Z0-9._-]+$~',(string)$model))throw new NewsServiceException('AI-configuratie ontbreekt: controleer GEMINI_API_KEY en GEMINI_MODEL.');
   $parts=[['text'=>json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]];
