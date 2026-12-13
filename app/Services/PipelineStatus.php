@@ -87,7 +87,10 @@ final class PipelineStatus
         }
         return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null,'hourly'=>$this->hourly(),'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
             'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts]
-            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles()]:[]);
+            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles(),
+                'failed_text_jobs'=>LocalAiJob::failureDetails(),
+                'rejected_news_24h'=>Article::where('origin','news')->whereIn('status',['rejected','insufficient'])->where('updated_at','>=',now()->subDay())->count(),
+            ]:[]);
     }
 
     public function imageWorkerProgress(): array

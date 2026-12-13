@@ -6,10 +6,11 @@ use App\Models\Article;
 /** Conservative publication checks, not an independent factual verification. */
 final class NewsEditorialQuality
 {
+    public const READER_CONTEXT = 'On first mention, explain what any unfamiliar project, product, organisation, event or acronym is and why it matters here, using a short plain-language description supported by the source. If an unfamiliar name is central, give readers enough context in the headline or teaser to understand the news without recognising the name. Use the same approach in both languages and never guess what a name refers to.';
     public const EXPLANATIONS = 'Keep the main text understandable on its own. For a necessary difficult term or passage, add up to three explanations under explanations in the corresponding language. Each term must be an exact short word or phrase present in a body paragraph; explanation gives the meaning in one plain, short sentence without adding facts about the story. Do not insert asterisks or Markdown yourself. Use an empty explanations array when none is needed.';
     public const READABILITY = <<<'POLICY'
 Write for curious adult readers with no specialist knowledge. Make the headline and teaser understandable on their own. Lead with the concrete finding in familiar words and explain what the researchers actually observed. Replace unnecessary jargon and keep specialist terms out of the headline and teaser whenever a plain alternative is accurate. Never explain one unfamiliar term with another. Use the same approach in Dutch and English. Use "hing samen met" or "was linked to" for an observed correlation and preserve uncertainty. If the source is too unclear to explain accurately, request review or mark the item insufficient, according to the response schema.
-POLICY."\n".self::EXPLANATIONS;
+POLICY."\n".self::READER_CONTEXT."\n".self::EXPLANATIONS;
 
     public const POLICY = <<<'POLICY'
 EDITORIAL STANDARD v2026-11-18-JOY-INDEPENDENT (new imported news only):

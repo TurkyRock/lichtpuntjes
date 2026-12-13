@@ -72,7 +72,7 @@ class LocalAi {
    }
    $job=$jobs->orderBy('id')->lockForUpdate()->first();
    if(!$job)return null;
-   if($job->claims>=(int)config('local-ai.max_claims',3)){$job->update(['status'=>'failed','lease_hash'=>null,'lease_until'=>null]);return null;}
+   if($job->claims>=(int)config('local-ai.max_claims',3)){$job->update(['status'=>'failed','lease_hash'=>null,'lease_until'=>null,'payload'=>array_merge($job->payload,['failure_code'=>'lease_expired'])]);return null;}
    $lease=bin2hex(random_bytes(32));$job->update(['status'=>'processing','claims'=>$job->claims+1,'lease_hash'=>hash('sha256',$lease),'lease_until'=>now()->addSeconds((int)config('local-ai.lease_seconds',180))]);
    $payload=$job->payload;
    return ['id'=>$job->id,'lease'=>$lease,'model'=>$job->model,'system'=>$payload['system'],'data'=>$payload['data'],'schema'=>LocalAiSchema::convert($payload['schema']),'image'=>$payload['image']??null,'shadow'=>$shadow,'news_repair'=>($payload['job_kind']??null)==='news_repair']+\App\Support\LocalAiJobLabel::metadata($payload);
@@ -108,7 +108,7 @@ class LocalAi {
    $newsContextLimit=$failureCode==='context_limit' && ($payload['job_kind']??null)==='news';
    $shadow=str_starts_with($j->request_key,NewsShadowReview::KEY_PREFIX);
    $j->update(['status'=>$shadow || ($payload['job_kind']??null)==='news_repair' || $newsContextLimit || $j->claims>=(int)config('local-ai.max_claims',3)?'failed':'queued','available_at'=>now()->addMinutes(2),'lease_until'=>null,'lease_hash'=>null]
-    + ($newsContextLimit ? ['payload'=>$payload+['failure_code'=>$failureCode]] : []));
+    + ['payload'=>array_merge($payload,['failure_code'=>$failureCode])]);
    if (($payload['job_kind']??null)==='news' && isset($payload['article_id'])) {
     app(NewsProductionLog::class)->record('ollama', [
      'article_id'=>$payload['article_id'],'job_id'=>$j->id,'status'=>$j->status,
