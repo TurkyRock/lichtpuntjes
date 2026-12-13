@@ -249,13 +249,30 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(now()->timestamp,$article->fresh()->published_at->timestamp);
     }
 
+    public function test_daytime_refill_stages_a_candidate_without_publishing_it(): void
+    {
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));
+        $article=$this->article(image:false,checked:false);
+        $article->update(['status'=>'pending']);
+        $this->mock(\App\Services\NewsImporter::class,fn($mock)=>$mock
+            ->shouldReceive('assess')->once()->withArgs(fn($candidate,$stage,$status)=>
+                $candidate->is($article) && $stage===true && $status==='news_ready')
+            ->andThrow(new LocalAiPending()));
+        $this->artisan('news:reserve',['--category'=>'games'])->assertSuccessful();
+        $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+        $this->assertSame('pending',$article->fresh()->status);
+        $this->assertSame(0,app(DailyNewsStock::class)->published('games'));
+    }
+
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());
         $publish=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock'));
-        $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve'));
+        $refill=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve --refill'));
+        $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve') && !str_contains($e->command,'--refill'));
         $this->assertCount(7,$publish);
         $this->assertCount(7,$prepare);
+        $this->assertCount(7,$refill);
         foreach (range(0,23) as $hour) {
             $at=now('Europe/Amsterdam')->setTime($hour,0);
             foreach ($publish as $event) {
@@ -263,6 +280,9 @@ class DailyNewsStockTest extends TestCase
             }
             foreach ($prepare as $event) {
                 $this->assertSame($hour>=22 || $hour<7,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
+            }
+            foreach ($refill as $event) {
+                $this->assertSame($hour>=7 && $hour<=16,(new \Cron\CronExpression($event->expression))->isDue($at->copy()->addMinutes(2),$event->timezone));
             }
         }
         $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:hourly')));

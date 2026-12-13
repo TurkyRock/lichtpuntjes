@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd} {--retry-night= : Herbeoordeel nieuws gevonden van 22:00 tot 07:00 op deze ochtenddatum}';
+    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--refill : Vul tekorten aan tijdens de publicatie-uren} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd} {--retry-night= : Herbeoordeel nieuws gevonden van 22:00 tot 07:00 op deze ochtenddatum}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -36,7 +36,12 @@ class PrepareNewsReserve extends Command
             return self::SUCCESS;
         }
         if ($this->option('retry-open') || $this->option('retry-stalled') || $this->option('retry-layout') || $this->option('retry-negative-since') !== null || $this->option('retry-night') !== null) return $this->retryStalled($category);
-        if($daily && !in_array(now(config('news_stock.timezone'))->hour,config('news_stock.preparation_hours'),true))return self::SUCCESS;
+        if ($daily) {
+            $hours=config($this->option('refill')?'news_stock.publication_hours':'news_stock.preparation_hours');
+            if (!in_array(now(config('news_stock.timezone'))->hour,$hours,true)) return self::SUCCESS;
+        } elseif ($this->option('refill')) {
+            return self::SUCCESS;
+        }
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
@@ -46,7 +51,7 @@ class PrepareNewsReserve extends Command
         if (!$lock->get()) return self::SUCCESS;
 
         try {
-            $stock = $this->stock($photos,$rights);
+            $stock = $this->stock($photos,$rights,$category);
             // Leave time for the next scheduled run.
             $deadline = microtime(true) + 40;
             $availability = app(AiAvailability::class);
@@ -260,10 +265,10 @@ class PrepareNewsReserve extends Command
         return config('news_stock.enabled')?app(\App\Services\DailyNewsStock::class)->sourceWindow($query):$query->whereBetween('published_at',[now()->subDays(30),now()]);
     }
 
-    private function stock(ArticlePhotoFinder $photos, Rights $rights)
+    private function stock(ArticlePhotoFinder $photos, Rights $rights, ?string $category=null)
     {
         if(config('news_stock.enabled'))return app(\App\Services\DailyNewsStock::class)->ready()->groupBy('category');
-        return $this->candidates()->where('status','news_ready')
+        return $this->candidates()->when($category,fn($query)=>$query->where('category',$category))->where('status','news_ready')
             ->where('photo->style',LichtpuntIllustrationPrompt::PHOTO_STYLE)->get()
             ->filter(fn(Article $article)=>StorySeo::readable($article) && $rights->permitted($article) && $photos->current($article))
             ->groupBy('category');
