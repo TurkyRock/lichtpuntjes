@@ -4,6 +4,18 @@ use Illuminate\Database\Eloquent\Model;
 class Article extends Model {
     protected static function booted(): void {
         static::saved(fn(Article $article)=>app(\App\Services\NewsFeeds\Regions::class)->sync($article));
+        static::saved(function (Article $article): void {
+            if ($article->origin !== 'news' || (!$article->wasRecentlyCreated && !$article->wasChanged(['status', 'reason', 'hidden_at']))) {
+                return;
+            }
+            app(\App\Services\NewsProductionLog::class)->record('article', [
+                'article_id' => $article->id,
+                'category' => $article->category,
+                'status' => $article->hidden_at ? 'hidden' : $article->status,
+                'attempts' => $article->attempts,
+                'reason' => $article->reason,
+            ]);
+        });
         static::saving(function(Article $article){
             if($article->isDirty(['status','source_url','source_description','source_attribution','origin'])&&$article->status==='published' && !app(\App\Services\NewsFeeds\Rights::class)->permitted($article)){
                 $article->status='draft';$article->reason='Bronrechten niet vastgesteld; publicatie tegengehouden.';

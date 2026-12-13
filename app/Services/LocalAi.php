@@ -48,7 +48,10 @@ class LocalAi {
    }
    return $result;
   }
-  if($job->status==='failed')throw new NewsServiceException('Lokale AI-opdracht mislukt. Controleer de laptop of laat handmatig beoordelen.');
+  if($job->status==='failed'){
+   if(($job->payload['failure_code']??null)==='context_limit')throw new NewsServiceException(self::CONTEXT_LIMIT);
+   throw new NewsServiceException('Lokale AI-opdracht mislukt. Controleer de laptop of laat handmatig beoordelen.');
+  }
   throw new LocalAiPending;
  }
  public function claim():?array {
@@ -80,7 +83,22 @@ class LocalAi {
    $j->update(['status'=>'completed','result'=>$result,'completion_hash'=>$hash,'lease_until'=>null]);return ['saved'=>true];
   });
  }
- public function fail(int $id,string $lease):array {
-  return DB::transaction(function()use($id,$lease){$j=$this->locked($id,$lease);$j->update(['status'=>$j->claims>=(int)config('local-ai.max_claims',3)?'failed':'queued','available_at'=>now()->addMinutes(2),'lease_until'=>null,'lease_hash'=>null]);return ['saved'=>true];});
+ public const CONTEXT_LIMIT = 'Lokale AI-opdracht mislukt: invoer overschrijdt de contextlimiet.';
+
+ public function fail(int $id,string $lease,string $failureCode='worker_error'):array {
+  return DB::transaction(function()use($id,$lease,$failureCode){
+   $j=$this->locked($id,$lease);
+   $payload=$j->payload;
+   $newsContextLimit=$failureCode==='context_limit' && ($payload['job_kind']??null)==='news';
+   $j->update(['status'=>$newsContextLimit || $j->claims>=(int)config('local-ai.max_claims',3)?'failed':'queued','available_at'=>now()->addMinutes(2),'lease_until'=>null,'lease_hash'=>null]
+    + ($newsContextLimit ? ['payload'=>$payload+['failure_code'=>$failureCode]] : []));
+   if (($payload['job_kind']??null)==='news' && isset($payload['article_id'])) {
+    app(NewsProductionLog::class)->record('ollama', [
+     'article_id'=>$payload['article_id'],'job_id'=>$j->id,'status'=>$j->status,
+     'attempts'=>$j->claims,'reason'=>$failureCode,
+    ]);
+   }
+   return ['saved'=>true];
+  });
  }
 }

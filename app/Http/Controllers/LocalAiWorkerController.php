@@ -14,5 +14,5 @@ class LocalAiWorkerController extends Controller {
   abort_unless(is_array($body)&&array_key_exists('result',$body)&&is_array($body['result']),422,'Resultaat ontbreekt of heeft een ongeldig formaat.');
   return response()->json($ai->complete($id,$v['lease'],$body['result']));
  }
- public function fail(Request $r,int $id,LocalAi $ai){$v=$r->validate(['lease'=>'required|string|size:64']);return response()->json($ai->fail($id,$v['lease']));}
+ public function fail(Request $r,int $id,LocalAi $ai){$v=$r->validate(['lease'=>'required|string|size:64','failure_code'=>'sometimes|in:context_limit,invalid_output,worker_error']);return response()->json($ai->fail($id,$v['lease'],$v['failure_code']??'worker_error'));}
 }
