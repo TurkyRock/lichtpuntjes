@@ -205,7 +205,10 @@ PROMPT;
         }
         $system.="\n".DailyStoryScore::POLICY;
         if(config('news.use_local_text_ai')) {
-            try{$result=app(LocalAi::class)->ask($system,['title'=>$a->source_title,'description'=>$this->localSourceExcerpt($a)],$schema,null,'news',$a->id);}
+            $compact=Cache::has('news-compact-retry:'.$a->id);
+            $compactInstruction="\nFallback: return one short paragraph per language, a short reason and brief teasers. Use only facts in this shorter excerpt.";
+            $source=['title'=>$a->source_title,'description'=>$this->localSourceExcerpt($a,$compact?2800:4800)];
+            try{$result=app(LocalAi::class)->ask($system.($compact?$compactInstruction:''),$source,$schema,null,'news',$a->id);}
             catch(LocalAiPending $e){$a->decrement('attempts');throw $e;}
             catch(NewsServiceException $e){
                 if ($e instanceof AiWaitException) {
@@ -213,8 +216,9 @@ PROMPT;
                     throw $e;
                 }
                 if (!config('openai.enabled') && !config('news.gemini_enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt')) throw $e;
+                if ($compact && !config('openai.enabled') && !config('news.gemini_enabled')) throw $e;
                 try {
-                    $result=app(LocalAi::class)->ask($system."\nFallback: return one short paragraph per language, a short reason and brief teasers. Use only facts in this shorter excerpt.",['title'=>$a->source_title,'description'=>$this->localSourceExcerpt($a,2800)],$schema,null,'news',$a->id);
+                    $result=app(LocalAi::class)->ask($system.$compactInstruction,['title'=>$a->source_title,'description'=>$this->localSourceExcerpt($a,2800)],$schema,null,'news',$a->id);
                 } catch (LocalAiPending $pending) {
                     $a->decrement('attempts');
                     throw $pending;
