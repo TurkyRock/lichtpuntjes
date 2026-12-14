@@ -35,6 +35,9 @@ class LocalAi {
   $payload['article_id']=$articleId;
   LocalAiJob::where('request_key',$key)->where('expires_at','<=',now())->delete();
   $job=LocalAiJob::firstOrCreate(['request_key'=>$key],['model'=>$model,'payload'=>$payload,'available_at'=>now(),'expires_at'=>now()->addHours((int)config('local-ai.retention_hours',24))]);
+  if (($job->wasRecentlyCreated || $job->status==='queued') && $kind==='news' && !$image && isset($schema['properties']['scene'],$schema['properties']['must_show'])) {
+   Cache::put('local-ai-brief:'.$job->id,true,now()->addMinutes(10));
+  }
   if($articleId&&!($job->payload['article_id']??null))$job->update(['payload'=>array_merge($job->payload,['job_kind'=>$kind,'article_id'=>$articleId])]);
   if($job->status==='completed'){
    $result=$job->result;
@@ -68,6 +71,17 @@ class LocalAi {
     if ($visionModel!==config('local-ai.model')) {
      // Finish images already generated before opening more text reviews.
      $jobs->orderByRaw('CASE WHEN model = ? THEN 0 ELSE 1 END',[$visionModel]);
+    }
+    // Keep the encrypted payload out of the scheduling query. A missing hint falls back to FIFO.
+    $ids=(clone $jobs)->orderBy('id')->limit(24)->pluck('id')->all();
+    if (count($ids)>1) {
+     $hints=Cache::many(array_map(fn($id)=>'local-ai-brief:'.$id,$ids));
+     $briefs=array_values(array_filter($ids,fn($id)=>!empty($hints['local-ai-brief:'.$id])));
+     if ($briefs) {
+      $slots=implode(',',array_fill(0,count($briefs),'?'));
+      $jobs->orderByRaw("CASE WHEN available_at <= ? THEN 0 WHEN id IN ($slots) THEN 1 ELSE 2 END",
+          [now()->subMinutes(5),...$briefs]);
+     }
     }
    }
    $job=$jobs->orderBy('id')->lockForUpdate()->first();

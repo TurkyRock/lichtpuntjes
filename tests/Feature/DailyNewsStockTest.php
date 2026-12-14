@@ -63,6 +63,25 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($draft['nl'],$article->fresh()->nl);
     }
 
+    public function test_news_image_brief_overtakes_recent_text_but_not_old_repairs(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','local-ai.vision_model'=>'gemma3:4b',
+            'news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $ai=app(LocalAi::class);
+        foreach ([1=>'news_repair',2=>'news',3=>'news'] as $id=>$kind) {
+            $fields=$id===3?array_fill_keys(['scene','must_show'],['type'=>'STRING']):[];
+            try {
+                $ai->askOnLaptop('Opdracht '.$id,[],['type'=>'OBJECT','properties'=>$fields],null,$kind,$id);
+                $this->fail('Opdracht ontbreekt');
+            } catch (LocalAiPending) {
+            }
+            if ($id===1) $this->travel(6)->minutes();
+        }
+        $this->assertSame(1,$ai->claim(newsRepair:true)['article_id']);
+        $this->assertSame(3,$ai->claim(newsRepair:true)['article_id']);
+        $this->assertSame(2,$ai->claim(newsRepair:true)['article_id']);
+    }
+
     public function test_image_review_goes_first_and_later_text_does_not_overtake_a_repair(): void
     {
         config(['local-ai.model'=>'qwen3:8b','local-ai.vision_model'=>'gemma3:4b',
