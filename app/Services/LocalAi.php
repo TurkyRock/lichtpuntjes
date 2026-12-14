@@ -75,7 +75,7 @@ class LocalAi {
    if($job->claims>=(int)config('local-ai.max_claims',3)){$job->update(['status'=>'failed','lease_hash'=>null,'lease_until'=>null,'payload'=>array_merge($job->payload,['failure_code'=>'lease_expired'])]);return null;}
    $lease=bin2hex(random_bytes(32));$job->update(['status'=>'processing','claims'=>$job->claims+1,'lease_hash'=>hash('sha256',$lease),'lease_until'=>now()->addSeconds((int)config('local-ai.lease_seconds',180))]);
    $payload=$job->payload;
-   return ['id'=>$job->id,'lease'=>$lease,'model'=>$job->model,'system'=>$payload['system'],'data'=>$payload['data'],'schema'=>LocalAiSchema::convert($payload['schema']),'image'=>$payload['image']??null,'shadow'=>$shadow,'news_repair'=>($payload['job_kind']??null)==='news_repair']+\App\Support\LocalAiJobLabel::metadata($payload);
+   return ['id'=>$job->id,'lease'=>$lease,'model'=>$job->model,'system'=>$payload['system'],'data'=>$payload['data'],'schema'=>LocalAiSchema::forWorker($payload),'image'=>$payload['image']??null,'shadow'=>$shadow,'news_repair'=>($payload['job_kind']??null)==='news_repair']+\App\Support\LocalAiJobLabel::metadata($payload);
   });
  }
  private function locked(int $id,string $lease,bool $completed=false):LocalAiJob {

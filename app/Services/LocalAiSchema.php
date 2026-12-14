@@ -1,6 +1,29 @@
 <?php
 namespace App\Services;
 class LocalAiSchema {
+ public static function forWorker(array $payload):array {
+  $schema=self::convert($payload['schema']);
+  if (!empty($payload['image']) || (($payload['job_kind']??null)!=='news_repair'
+      && \App\Support\LocalAiJobLabel::metadata($payload)['kind']!=='news')) return $schema;
+
+  // Constrain generation at dispatch, keeping the original request key and final checks.
+  foreach (['nl','en'] as $language) {
+   foreach (['body','headings','explanations'] as $field) {
+    if (($schema['properties'][$language]['properties'][$field]['type']??null)!=='array') continue;
+    $list=&$schema['properties'][$language]['properties'][$field];
+    $list['maxItems']=min(3,$list['maxItems']??3);
+    unset($list);
+   }
+  }
+  foreach (['story_places','interest_topics','audience_groups'] as $field) {
+   if (($schema['properties'][$field]['type']??null)!=='array') continue;
+   $list=&$schema['properties'][$field];
+   $limit=$field==='story_places'?8:count($list['items']['enum']??[]);
+   if ($limit>0) $list['maxItems']=min($limit,$list['maxItems']??$limit);
+   unset($list);
+  }
+  return $schema;
+ }
  public static function convert(array $s):array {
   $out=$s; if(isset($out['type']))$out['type']=strtolower($out['type']);
   if(isset($out['properties']))foreach($out['properties'] as $k=>$v)$out['properties'][$k]=self::convert($v);
