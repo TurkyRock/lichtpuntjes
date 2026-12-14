@@ -109,6 +109,7 @@ class PrepareNewsReserve extends Command
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
                         ['NL']))
+                    ->when($articleId===null,fn($query)=>\App\Services\NewsEditorialQuality::prioritizeSourceTitles($query))
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 try {
@@ -133,7 +134,7 @@ class PrepareNewsReserve extends Command
                         $importer->assess($article,true,'news_ready');
                         $article->refresh();
                     }
-                    if ($article->status!=='news_ready' || !StorySeo::readable($article)) continue;
+                    if ($article->status!=='news_ready') continue;
                     if ($daily && $dailyStock->geography($article)===null) {
                         if (!$textAvailable) continue;
                         if (!$importer->resolveCountry($article)) {
@@ -142,6 +143,7 @@ class PrepareNewsReserve extends Command
                         }
                     }
                     if($daily && !app(\App\Services\NewsTextAudit::class)->checkStored($article))continue;
+                    if (!StorySeo::readable($article)) continue;
                     if (($article->photo['requested_style']??null)!==LichtpuntIllustrationPrompt::PHOTO_STYLE) {
                         $article->update(['photo'=>array_merge($article->photo??[],['requested_style'=>LichtpuntIllustrationPrompt::PHOTO_STYLE])]);
                     }

@@ -33,9 +33,29 @@ Category is the main subject, not the publisher or the person's name: film/music
 Before returning JSON, silently proofread both complete versions: natural grammar, no nonsense compounds or untranslated fragments, complete sentences/quotes, no repeated filler, exactly the same facts and numbers, correct category. Repair any flaw before returning. If reliable text cannot be produced from this source, return insufficient and empty translations. Never invent material to meet a word count. Return only the requested schema.
 POLICY;
 
+    private const WARM_STORY_TOPICS = [
+        'new species', 'newly discovered species', 'nieuwe soort', 'nieuwe diersoort',
+        'animal rescue', 'rescued', 'released into the wild', 'terug in het wild', 'gered',
+        'nature restoration', 'natuurherstel', 'community garden', 'buurtmoestuin',
+        'repair café', 'repair cafe', 'reparatiecafé', 'food bank', 'voedselbank',
+        'volunteer', 'vrijwilliger', 'friendship', 'vriendschap', 'kindness',
+        'mutual aid', 'maaltijden delen', 'helps neighbours', 'helps neighbors',
+        'buurtinitiatief', 'community clubhouse', 'buurthuis', 'tegen eenzaamheid',
+    ];
+
     public static function preferredTopic(string $title): bool
     {
+        foreach (self::WARM_STORY_TOPICS as $topic) {
+            if (str_contains(mb_strtolower($title),$topic)) return true;
+        }
         return (bool) preg_match('/\b(?:new species|newly discovered species|nieuwe (?:dier)?soort|rescued|rehabilitated|gered|released into the wild|returned to the wild|terug in het wild|restored habitats?|nature restoration|natuurherstel|community gardens?|buurttuinen?|repair caf[eé]|food banks?|voedselbanken?|volunteers?|vrijwilligers)\b/iu',$title);
+    }
+
+    public static function prioritizeSourceTitles($query)
+    {
+        $matches=implode(' OR ',array_fill(0,count(self::WARM_STORY_TOPICS),'LOWER(source_title) LIKE ?'));
+        return $query->orderByRaw("CASE WHEN $matches THEN 0 ELSE 1 END",
+            array_map(fn(string $term)=>'%'.$term.'%',self::WARM_STORY_TOPICS));
     }
 
     public function sourceRejection(Article $article): ?string

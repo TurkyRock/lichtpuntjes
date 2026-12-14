@@ -14,17 +14,40 @@ class ArticleAdminTest extends TestCase {
   $feedback=['decision'=>'suitable','note'=>'Een concreet plan voor een buurtmoestuin past bij Lichtpuntjes.'];
   $this->actingAs($this->user(false))->get($path)->assertForbidden();
   $this->post($path.'/'.$article->id,$feedback)->assertForbidden();
-  $this->actingAs($this->user())->get($path)->assertOk()->assertSee('Voorstel nog niet uitgevoerd');
+  $this->actingAs($this->user())->get($path)->assertOk();
   $this->post($path.'/'.$article->id,$feedback)->assertRedirect();
   $article->refresh();
   $this->assertSame('pending',$article->status);
   $this->assertSame(0,$article->attempts);
   $this->assertSame('Voorstel nog niet uitgevoerd',$article->editorial_review['reason']);
-  $this->get($path.'?reviewed=1')->assertOk()->assertSee($feedback['note']);
+  $this->assertSame($feedback['note'],$article->editorial_review['note']);
+  $this->get($path)->assertOk()->assertDontSee('#'.$article->id.' ');
  }
  public function test_guest_member_and_unverified_admin_cannot_manage_articles():void {
   $a=$this->article();$this->get('/beheer/artikelen')->assertRedirect('/inloggen');$this->actingAs($this->user(false))->get('/beheer/artikelen')->assertForbidden();$this->post('/beheer/artikelen/'.$a->id.'/zichtbaarheid',['hidden'=>true])->assertForbidden();
   $u=$this->user();$u->forceFill(['email_verified_at'=>null])->save();$this->actingAs($u)->get('/beheer/artikelen')->assertRedirect('/email/verify');
+ }
+ public function test_editorial_agreement_only_requeues_when_the_reviewer_disagrees():void {
+  $path='/beheer/nieuwsbeoordeling';
+  $agree=$this->article(['status'=>'rejected','reason'=>'Reden van AI']);
+  $disagree=$this->article(['status'=>'insufficient','reason'=>'Te weinig informatie']);
+  $this->actingAs($this->user())->post($path.'/'.$agree->id,['decision'=>'agree'])->assertRedirect();
+  $this->post($path.'/'.$disagree->id,['decision'=>'disagree'])->assertRedirect();
+  $this->assertSame('rejected',$agree->fresh()->status);
+  $this->assertSame('',$agree->fresh()->editorial_review['note']);
+  $this->assertSame('pending',$disagree->fresh()->status);
+ }
+ public function test_editorial_review_shows_a_dutch_preview_for_a_foreign_source():void {
+  $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 08:00:00','Europe/Amsterdam'));
+  $yesterday=$this->article(['status'=>'rejected','source_title'=>'Yesterday']);
+  $yesterday->forceFill(['updated_at'=>now()->subHours(9)])->saveQuietly();
+  $this->article(['status'=>'rejected','source_language'=>'es','source_title'=>'Título original','source_description'=>'Texto original','reason'=>'Reason in English']);
+  $path='/beheer/nieuwsbeoordeling';
+  $this->mock(\App\Services\LocalAi::class)->shouldReceive('askOnLaptop')->once()
+   ->andReturn(['title'=>'Nederlandse titel','description'=>'Nederlandse bronbeschrijving','reason'=>'Nederlandse afkeurreden']);
+  $this->actingAs($this->user())->get($path.'?period=all')->assertOk()
+   ->assertSee('Nederlandse titel')->assertSee('Nederlandse bronbeschrijving')->assertSee('Nederlandse afkeurreden')
+   ->assertDontSee('Título original')->assertDontSee('Reason in English')->assertDontSee('#'.$yesterday->id.' ');
  }
  public function test_all_articles_list_has_exactly_30_rows_per_page_and_filters():void {
   $admin=$this->user();for($i=0;$i<31;$i++)$this->article();$this->article(['status'=>'rejected','source_title'=>'Unique candidate','nl'=>['title'=>'Unieke kandidaat']]);
