@@ -324,7 +324,8 @@ class HourlyNewsCollectionTest extends TestCase
     }
 
     public function test_local_news_recovers_from_a_failed_answer_and_rewrites_copied_text():void {
-        config(['news.use_local_text_ai'=>true,'news.gemini_model'=>'gemini-test']);
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.model'=>'qwen3:8b',
+            'news.gemini_enabled'=>false,'openai.enabled'=>false]);
         $candidate=$this->story('nature','pending');
         $copied='De vrijwilligers hebben samen met de buurtbewoners een nieuwe bloemrijke plek voor wilde bijen en vlinders in het stadspark gemaakt.';
         $source=str_repeat($copied."\n\n",45);
@@ -337,6 +338,8 @@ class HourlyNewsCollectionTest extends TestCase
                 ->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek in het park.','nl'=>$nl,'en'=>$en]);
             $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>isset($data['draft']))
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>array_replace($nl,['body'=>[$copied]]),'en'=>$en]);
+            $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data)=>$data['target_language']==='nl')
+                ->andThrow(new \App\Services\NewsServiceException(\App\Services\LocalAi::CONTEXT_LIMIT));
             $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>!isset($data['draft'])&&mb_strlen($data['source']['description'])<=3500)
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
             $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>isset($data['candidate']))
@@ -455,13 +458,24 @@ class HourlyNewsCollectionTest extends TestCase
         $nl=['title'=>'Bloemen voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>[$source]];
         $en=['title'=>'Neighbours make room for wild bees','teaser'=>'Butterflies get more space too.','body'=>['Neighbours and volunteers planted flowers for wild bees and butterflies in the city park.']];
         $fresh=array_replace($nl,['body'=>['Wilde bijen en vlinders krijgen meer ruimte in het stadspark. Buurtbewoners en vrijwilligers hebben er bloemen geplant.']]);
-        foreach (['success','copied','unsupported'] as $case) {
+        foreach (['short_edit','success','copied','unsupported'] as $case) {
             $article=$this->story('nature','pending');
             $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
             $this->mock(\App\Services\NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
             $this->mock(\App\Services\LocalAi::class,function($m)use($article,$nl,$en,$fresh,$case,$source){
                 $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek.','nl'=>$nl,'en'=>$en]);
-                $m->shouldReceive('ask')->twice()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+                $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>
+                    $kind==='news' && $id===$article->id && $data['target_language']==='nl' && $data['draft']===$en
+                    && !isset($data['source']) && isset($schema['properties']['body']))
+                    ->andReturn($case==='short_edit'?$fresh:$nl);
+                if ($case==='short_edit') {
+                    $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                        $data['source']['description']===$source && $data['candidate']===['nl'=>$fresh,'en'=>$en])
+                        ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+                    return;
+                }
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
                 $m->shouldReceive('askOnLaptop')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
                 $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>
                     $kind==='news_repair' && $id===$article->id && $data['target_language']==='nl' && $data['draft']===$en
@@ -472,8 +486,9 @@ class HourlyNewsCollectionTest extends TestCase
                     ->andReturn(['facts_supported'=>$case==='success','same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
             });
             app(NewsImporter::class)->assess($article,true,'news_ready');
-            $this->assertSame($case==='success'?'news_ready':'error',$article->fresh()->status);
-            if ($case==='success') $this->assertSame($fresh,$article->fresh()->nl);
+            $approved=in_array($case,['success','short_edit'],true);
+            $this->assertSame($approved?'news_ready':'error',$article->fresh()->status);
+            if ($approved) $this->assertSame($fresh,$article->fresh()->nl);
         }
     }
 

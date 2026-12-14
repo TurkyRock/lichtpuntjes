@@ -368,6 +368,16 @@ PROMPT;
                         if ($e instanceof AiWaitException || (!config('openai.enabled') && !config('news.gemini_enabled') && !str_starts_with($e->getMessage(),'Lokale AI-opdracht mislukt'))) throw $e;
                         $edit=$this->editLocalTranslations($a,$result,$translation,true);
                     }
+                    if ($edit['verdict']==='ready' && $a->origin==='news' && config('local-ai.enabled')
+                        && config('local-ai.model')==='qwen3:8b' && !config('openai.enabled') && !config('news.gemini_enabled')
+                        && !Validator::make($edit,$textRules)->fails()) {
+                        try {
+                            $edit=$this->retranslateCopiedVersion($a,$edit,$translation,$textRules,$quality,largerModel:false);
+                        } catch (NewsServiceException $error) {
+                            // Keep the original overlap visible to the full rewrite below.
+                            if ($error instanceof AiWaitException || !str_starts_with($error->getMessage(),'Lokale AI-opdracht mislukt')) throw $error;
+                        }
+                    }
                     if ($edit['verdict']==='ready' && (Validator::make($edit,$textRules)->fails() || $quality->issues($edit,$a) || $quality->sourceOverlap($a->source_description??'',$edit))) {
                         $edit=$this->editLocalTranslations($a,$result,$translation,true);
                     }
@@ -665,7 +675,7 @@ PROMPT;
         return $candidate;
     }
 
-    private function retranslateCopiedVersion(Article $article,array $candidate,array $translation,array $rules,NewsEditorialQuality $quality): array
+    private function retranslateCopiedVersion(Article $article,array $candidate,array $translation,array $rules,NewsEditorialQuality $quality,bool $largerModel=true): array
     {
         $matches=$quality->copiedPassages($article->source_description??'',$candidate);
         $languages=array_unique(array_column($matches,'language'));
@@ -684,7 +694,7 @@ PROMPT;
             .NewsEditorialQuality::READABILITY."\n".self::SUMMARY_LAYOUT;
         $data=['prior_review'=>$quality->sourceOverlap($article->source_description??'',$candidate),
             'target_language'=>$target,'draft'=>$candidate[$from]];
-        $version=app(LocalAi::class)->askOnLaptop($prompt,$data,$translation,null,'news_repair',$article->id);
+        $version=app(LocalAi::class)->askOnLaptop($prompt,$data,$translation,null,$largerModel?'news_repair':'news',$article->id);
         $updated=array_replace($candidate,[$target=>$version]);
         return Validator::make($updated,$rules)->fails()?$candidate:$updated;
     }
