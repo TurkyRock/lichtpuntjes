@@ -420,6 +420,39 @@ class HourlyNewsCollectionTest extends TestCase
         }
     }
 
+    public function test_intro_repair_preserves_paragraphs_and_requires_a_new_audit(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        \Illuminate\Support\Facades\Cache::put('local-ai-news-repair-worker',true,900);
+        $nl=['title'=>'Flora in het park','teaser'=>'Buren starten Flora.',
+            'body'=>['Wilde bijen krijgen meer ruimte in het park.','Buren planten er samen bloemen.'],'headings'=>['','Samen aan de slag']];
+        $en=['title'=>'Flora in the park','teaser'=>'Neighbours start Flora.',
+            'body'=>['Wild bees get more space in the park.','Neighbours plant flowers together.'],'headings'=>['','Working together']];
+        $this->mock(NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
+        foreach ([true,false] as $pass) {
+            $article=$this->story('nature','pending');
+            $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$pass){
+                $audit=['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>false,'reason'=>'De titel en teaser leggen Flora niet uit.'];
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek.','nl'=>$nl,'en'=>$en]);
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+                $m->shouldReceive('ask')->once()->ordered()->andReturn($audit);
+                $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind)=>
+                    $kind==='news_repair' && $schema['required']===['nl_title','nl_teaser','en_title','en_teaser']
+                    && str_contains($data['prior_review'][0],$audit['reason']))
+                    ->andReturn(['nl_title'=>'Bloemen voor bijen','nl_teaser'=>'Buren planten bloemen in het park.',
+                        'en_title'=>'Flowers for bees','en_teaser'=>'Neighbours plant flowers in the park.']);
+                $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                    $data['candidate']['nl']['body']===$nl['body'] && $data['candidate']['en']['body']===$en['body']
+                    && $data['candidate']['nl']['title']==='Bloemen voor bijen')
+                    ->andReturn(array_replace($audit,['natural_language'=>$pass,'reason'=>$pass?'':$audit['reason']]));
+            });
+            app(NewsImporter::class)->assess($article,true,'news_ready');
+            $this->assertSame($pass?'news_ready':'error',$article->fresh()->status);
+            if (!$pass) $this->assertStringContainsString('Qwen 14B-intro:', $article->fresh()->reason);
+        }
+    }
+
     public function test_heading_only_repair_keeps_body_and_requires_source_audit(): void
     {
         config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
