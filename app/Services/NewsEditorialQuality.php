@@ -35,6 +35,8 @@ Category is the main subject, not the publisher or the person's name: film/music
 Before returning JSON, silently proofread both complete versions: natural grammar, no nonsense compounds or untranslated fragments, complete sentences/quotes, no repeated filler, exactly the same facts and numbers, correct category. Repair any flaw before returning. If reliable text cannot be produced from this source, return insufficient and empty translations. Never invent material to meet a word count. Return only the requested schema.
 POLICY;
 
+    public const MISSING_HEADING = 'geef een latere alinea een kort, inhoudelijk tussenkopje';
+
     private const WARM_STORY_TOPICS = [
         'new species', 'newly discovered species', 'nieuwe soort', 'nieuwe diersoort',
         'animal rescue', 'rescued', 'released into the wild', 'terug in het wild', 'gered',
@@ -94,7 +96,7 @@ POLICY;
             }
             if ($article?->origin==='news' && count($body)>=2
                 && !array_filter(array_keys(\App\Support\StorySeo::displayableSummaryHeadings($text)))) {
-                $issues[]="$language: geef een latere alinea een kort, inhoudelijk tussenkopje";
+                $issues[]="$language: ".self::MISSING_HEADING;
             }
             $all=implode(' ',array_merge([$text['title']??'',$text['teaser']??''],$body));
             $causalHeadline=$language==='nl'
