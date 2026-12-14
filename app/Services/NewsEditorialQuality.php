@@ -36,6 +36,7 @@ Before returning JSON, silently proofread both complete versions: natural gramma
 POLICY;
 
     public const MISSING_HEADING = 'geef een latere alinea een kort, inhoudelijk tussenkopje';
+    public const MISSING_ANCHOR = 'koppel elke uitleg aan een eigen woord of korte passage in de tekst';
 
     private const WARM_STORY_TOPICS = [
         'new species', 'newly discovered species', 'nieuwe soort', 'nieuwe diersoort',
@@ -92,7 +93,7 @@ POLICY;
             $body=$text['body']??[];
             if (!empty($text['explanations']) && is_array($text['explanations'])
                 && count(\App\Support\StorySeo::readerText($text)['explanations'])!==count($text['explanations'])) {
-                $issues[]="$language: koppel elke uitleg aan een eigen woord of korte passage in de tekst";
+                $issues[]="$language: ".self::MISSING_ANCHOR;
             }
             if ($article?->origin==='news' && count($body)>=2
                 && !array_filter(array_keys(\App\Support\StorySeo::displayableSummaryHeadings($text)))) {

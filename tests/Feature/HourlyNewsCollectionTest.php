@@ -347,6 +347,39 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($nl,$candidate->fresh()->nl);
     }
 
+    public function test_footnote_repair_changes_only_missing_anchors_and_requires_an_audit(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        \Illuminate\Support\Facades\Cache::put('local-ai-news-repair-worker',true,900);
+        $nl=['title'=>'Bloemen voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.',
+            'body'=>['Inheemse bloemen bieden nectar aan wilde bijen.'],'headings'=>[''],
+            'explanations'=>[['term'=>'nectar','explanation'=>'Zoete vloeistof uit bloemen.'],
+                ['term'=>'inheems','explanation'=>'Deze bloemen komen hier van nature voor.']]];
+        $en=['title'=>'Flowers for wild bees','teaser'=>'Room for butterflies too.',
+            'body'=>['Native flowers offer nectar to wild bees.'],'headings'=>['']];
+        foreach (['Inheemse bloemen','niet aanwezig','nectar'] as $term) {
+            $article=$this->story('nature','pending');
+            $this->mock(NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
+            $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$term){
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Bloemen','nl'=>$nl,'en'=>$en]);
+                $edit=['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en];
+                $m->shouldReceive('ask')->twice()->ordered()->andReturn($edit);
+                $m->shouldReceive('askOnLaptop')->once()->ordered()->andReturn($edit);
+                $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind)=>
+                    $kind==='news_repair' && $schema['required']===['nl0','nl1'] && isset($data['prior_review']))
+                    ->andReturn(['nl0'=>'wilde bijen','nl1'=>$term]);
+                if ($term==='Inheemse bloemen') {
+                    $nl['explanations'][1]['term']=$term;
+                    $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>$data['candidate']===['nl'=>$nl,'en'=>$en])
+                        ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+                }
+            });
+            app(NewsImporter::class)->assess($article,true,'news_ready');
+            $this->assertSame($term==='Inheemse bloemen'?'news_ready':'error',$article->fresh()->status);
+        }
+    }
+
     public function test_heading_only_repair_keeps_body_and_requires_source_audit(): void
     {
         config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
