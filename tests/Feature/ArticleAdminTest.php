@@ -8,6 +8,20 @@ class ArticleAdminTest extends TestCase {
  use RefreshDatabase;
  private function user(bool $admin=true):User{return User::forceCreate(['name'=>'Owner','email'=>bin2hex(random_bytes(6)).'@example.com','password'=>'TestPassword123','email_verified_at'=>now(),'community_accepted_at'=>now(),'is_admin'=>$admin]);}
  private function article(array $data=[]):Article{return Article::create(array_merge(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','category'=>'nature','source_title'=>'News story','source_name'=>'Source','source_url'=>'https://example.com/story','published_at'=>now(),'nl'=>['title'=>'Een zonnig verhaal','teaser'=>'Intro','body'=>['Een positief bericht']],'en'=>['title'=>'A sunny story','teaser'=>'Intro','body'=>['An uplifting story']]],$data));}
+ public function test_editorial_review_requeues_only_for_admin_and_preserves_original_reason():void {
+  $article=$this->article(['status'=>'rejected','reason'=>'Voorstel nog niet uitgevoerd','attempts'=>3]);
+  $path='/beheer/nieuwsbeoordeling';
+  $feedback=['decision'=>'suitable','note'=>'Een concreet plan voor een buurtmoestuin past bij Lichtpuntjes.'];
+  $this->actingAs($this->user(false))->get($path)->assertForbidden();
+  $this->post($path.'/'.$article->id,$feedback)->assertForbidden();
+  $this->actingAs($this->user())->get($path)->assertOk()->assertSee('Voorstel nog niet uitgevoerd');
+  $this->post($path.'/'.$article->id,$feedback)->assertRedirect();
+  $article->refresh();
+  $this->assertSame('pending',$article->status);
+  $this->assertSame(0,$article->attempts);
+  $this->assertSame('Voorstel nog niet uitgevoerd',$article->editorial_review['reason']);
+  $this->get($path.'?reviewed=1')->assertOk()->assertSee($feedback['note']);
+ }
  public function test_guest_member_and_unverified_admin_cannot_manage_articles():void {
   $a=$this->article();$this->get('/beheer/artikelen')->assertRedirect('/inloggen');$this->actingAs($this->user(false))->get('/beheer/artikelen')->assertForbidden();$this->post('/beheer/artikelen/'.$a->id.'/zichtbaarheid',['hidden'=>true])->assertForbidden();
   $u=$this->user();$u->forceFill(['email_verified_at'=>null])->save();$this->actingAs($u)->get('/beheer/artikelen')->assertRedirect('/email/verify');

@@ -2,10 +2,38 @@
 namespace App\Http\Controllers;
 use App\Models\Article;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{Cache,DB};
 class ArticleAdminController extends Controller {
  public const STATUSES=['published'=>'Geplaatst','pending'=>'Wachtend','draft'=>'Concept','rejected'=>'Afgewezen','insufficient'=>'Onvoldoende informatie','error'=>'Fout','replacement'=>'Nieuwe batch','news_ready'=>'Goedgekeurd, afbeelding volgt','community_pending'=>'Eigen verhaal in behandeling'];
  private function owner(Request $request):void {abort_unless($request->user()?->is_admin,403);}
+
+ public function editorialReviews(Request $request){
+  $this->owner($request);
+  $input=$request->validate(['period'=>'sometimes|in:day,all','reviewed'=>'sometimes|in:0,1','category'=>'nullable|in:'.implode(',',\App\Services\NewsCategoryBalance::CATEGORIES)]);
+  $reviewed=($input['reviewed']??'0')==='1';
+  $period=$input['period']??'day';
+  $category=$input['category']??null;
+  $articles=Article::where('origin','news')->whereNull('hidden_at')
+   ->when($reviewed,fn($query)=>$query->whereNotNull('editorial_reviewed_at'),fn($query)=>$query->whereNull('editorial_reviewed_at')->whereIn('status',['rejected','insufficient']))
+   ->when($category,fn($query)=>$query->where('category',$category))
+   ->when($period==='day',fn($query)=>$query->where($reviewed?'editorial_reviewed_at':'updated_at','>=',now()->subDay()))
+   ->latest($reviewed?'editorial_reviewed_at':'updated_at')->orderByDesc('id')->paginate(25)->withQueryString();
+  return view('community.editorial-reviews',compact('articles','reviewed','period','category'));
+ }
+
+ public function reviewEditorially(Request $request,Article $article){
+  $this->owner($request);
+  $input=$request->validate(['decision'=>'required|in:suitable,rejected','note'=>'required|string|max:500']);
+  DB::transaction(function()use($article,$input,$request){
+   $current=Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
+   abort_unless($current->origin==='news' && !$current->hidden_at && in_array($current->status,['rejected','insufficient'],true),409);
+   $review=['decision'=>$input['decision'],'note'=>$input['note'],'reason'=>$current->reason,'reviewer_id'=>$request->user()->id];
+   $current->update(['editorial_review'=>$review,'editorial_reviewed_at'=>now()]+($input['decision']==='suitable'
+    ? ['status'=>'pending','attempts'=>0,'reason'=>null] : []));
+  });
+  if($input['decision']==='suitable') Cache::forget('news-reserve-deferred:'.$article->id);
+  return back()->with('status',$input['decision']==='suitable'?'Oordeel opgeslagen. Het artikel gaat terug naar de bron- en tekstcontrole.':'Oordeel opgeslagen als voorbeeld voor volgende beoordelingen.');
+ }
  public function index(Request $request){
   $this->owner($request);
   $input=$request->validate(['q'=>'nullable|string|max:200','status'=>'sometimes|in:published,hidden,all,pending,draft,rejected,error,insufficient,replacement,news_ready,community_pending','origin'=>'sometimes|in:all,news,community','page'=>'sometimes|integer|min:1|max:1000000']);

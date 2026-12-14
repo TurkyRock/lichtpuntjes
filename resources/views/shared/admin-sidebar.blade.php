@@ -9,6 +9,7 @@
  ['/beheer/sociaal',$adminEn?'Social publishing':'Sociaal','stories'],
  ['/beheer/opslag',$adminEn?'Storage & maintenance':'Opslag & onderhoud','articles'],
  ['/beheer/artikelen',$adminEn?'Articles':'Artikelen','articles'],
+ ['/beheer/nieuwsbeoordeling',$adminEn?'News review':'Nieuws beoordelen','articles'],
  ['/beheer/nieuwsbronnen',$adminEn?'News sources':'Nieuwsbronnen','articles'],
  ['/beheer/lichtpuntjes',$adminEn?'Community stories':'Eigen lichtpuntjes','stories'],
  ['/beheer/momentjes',$adminEn?'Public moments':'Momentjes','stories'],

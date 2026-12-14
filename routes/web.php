@@ -106,6 +106,8 @@ Route::middleware(['auth',CommunityActive::class])->group(function(){
  Route::post('/beheer/dagverhaal/anders',[\App\Http\Controllers\ArticleAdminController::class,'daily'])->middleware(['verified','throttle:12,1,daily-admin:']);
  Route::post('/beheer/dagverhaal/{article}',[\App\Http\Controllers\ArticleAdminController::class,'daily'])->whereNumber('article')->middleware(['verified','throttle:12,1,daily-admin:']);
  Route::get('/beheer/artikelen',[\App\Http\Controllers\ArticleAdminController::class,'index'])->middleware('verified');
+ Route::get('/beheer/nieuwsbeoordeling',[\App\Http\Controllers\ArticleAdminController::class,'editorialReviews'])->middleware('verified');
+ Route::post('/beheer/nieuwsbeoordeling/{article}',[\App\Http\Controllers\ArticleAdminController::class,'reviewEditorially'])->whereNumber('article')->middleware(['verified','throttle:60,1,article-editorial:']);
  Route::post('/beheer/artikelen/{article}/zichtbaarheid',[\App\Http\Controllers\ArticleAdminController::class,'visibility'])->whereNumber('article')->middleware(['verified','throttle:60,1,article-admin:']);
  Route::get('/beheer',[\App\Http\Controllers\AdminWorkspaceController::class,'home'])->middleware('verified');
  Route::get('/beheer/reacties',[Admin::class,'index'])->middleware('verified');
