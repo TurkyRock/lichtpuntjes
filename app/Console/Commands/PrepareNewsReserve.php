@@ -168,7 +168,7 @@ class PrepareNewsReserve extends Command
                         $article->refresh();
                     }
                     if ($article->status!=='news_ready') continue;
-                    if ($daily && $dailyStock->geography($article)===null) {
+                    if ($daily && $dailyStock->needsCountry($article)) {
                         if (!$textAvailable) continue;
                         if (!$importer->resolveCountry($article)) {
                             Cache::put('news-reserve-deferred:'.$article->id,true,now()->addHours(12));
@@ -282,7 +282,7 @@ class PrepareNewsReserve extends Command
                 $restored=0;
                 (clone $candidates)->where(function ($query) {
                     $query->whereIn('status',['pending','error'])
-                        ->orWhere(fn($ready)=>$ready->where('status','news_ready')->where(fn($country)=>$country->whereNull('story_country')->orWhere('story_country','')))
+                        ->orWhere(fn($ready)=>$ready->where('status','news_ready')->where('category','!=','games')->where(fn($country)=>$country->whereNull('story_country')->orWhere('story_country','')))
                         ->orWhere(fn($rejected)=>$rejected->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'));
                 })->select('id')->chunkById(100,function($articles) use (&$restored){
                     $restored+=Article::whereKey($articles->modelKeys())->update(['status'=>'pending','attempts'=>0,'reason'=>null]);

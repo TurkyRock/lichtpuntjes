@@ -198,6 +198,7 @@ final class PipelineStatus
                 $article->status==='news_ready' && (!$job || $job->status==='applied') && $inStockWindow->has($article->id)
                     && (!\App\Support\StorySeo::readable($article) || !app(NewsTextAudit::class)->current($article)) => [3,'Wacht op eindcontrole van de tekst'],
                 $article->status==='news_ready' && !$job && !$inStockWindow->has($article->id) => [4,'Buiten het publicatievenster'],
+                $article->status==='news_ready' && $blocker===DailyNewsStock::MISSING_COUNTRY => [1,'Wacht op landbepaling voor de nieuwsverdeling'],
                 $article->status==='news_ready' && $job?->status==='applied' => $blocker===null?[5,'Klaar voor publicatie']:[4,'Wacht op publicatiecontrole'],
                 $article->status==='news_ready' => [4,match($job?->status){
                     'queued'=>'Beeld wacht op ComfyUI', 'processing'=>'ComfyUI maakt het beeld',

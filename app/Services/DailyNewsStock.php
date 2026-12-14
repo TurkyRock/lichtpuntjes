@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\{DB,File};
 
 final class DailyNewsStock
 {
+    public const MISSING_COUNTRY='Land van het nieuwsfeit nog niet vastgesteld';
     public function day(): string {return now(config('news_stock.timezone'))->toDateString();}
     public function preparationDay(): string
     {
@@ -37,12 +38,17 @@ final class DailyNewsStock
             !StorySeo::readable($article) => 'Nederlandse of Engelse publicatietekst onvolledig',
             !app(NewsTextAudit::class)->current($article) => 'Tekstcontrole ontbreekt of is verouderd',
             !app(Rights::class)->permitted($article) => 'Bronrechten niet bevestigd',
+            $this->needsCountry($article) => self::MISSING_COUNTRY,
             !app(ArticlePhotoFinder::class)->current($article) => 'Gekoppeld beeld ontbreekt of is niet meer geldig',
-            $this->geography($article)===null => 'Land van het nieuwsfeit nog niet vastgesteld',
             default => null,
         };
     }
     public function remaining(string $category): int {return max(0,(int)config('news_stock.per_category',10)-$this->published($category));}
+
+    public function needsCountry(Article $article): bool
+    {
+        return $article->category!=='games' && $this->geography($article)===null;
+    }
 
     public function geography(Article $article): ?string
     {
@@ -120,7 +126,7 @@ final class DailyNewsStock
                 NewsEditorialQuality::preferredTopic((string)$a->source_title)?0:1,
             ]);
         $first=$eligible->first();
-        if($first===null || $this->geography($first)==='national')return $first;
+        if($first===null || $this->geography($first)!=='international')return $first;
 
         $countryCounts=$published->whereNotNull('story_country')->countBy('story_country');
         return $eligible->filter(fn($article)=>$this->geography($article)==='international')
