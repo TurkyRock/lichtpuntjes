@@ -63,6 +63,23 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($draft['nl'],$article->fresh()->nl);
     }
 
+    public function test_short_repair_without_previous_review_can_be_saved_and_resumed(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $ai=app(LocalAi::class);
+        $args=['Tussenkopje',['draft'=>['nl'=>['second_paragraph'=>'Buren planten bloemen.']]],
+            ['type'=>'OBJECT','properties'=>['nl'=>['type'=>'STRING']],'required'=>['nl']],null,'news_repair',42];
+        try {
+            $ai->askOnLaptop(...$args);
+            $this->fail('Opdracht ontbreekt');
+        } catch (LocalAiPending) {
+        }
+        $job=$ai->claim(newsRepair:true);
+        $result=['nl'=>'Samen aan de slag'];
+        $this->assertSame(['saved'=>true],$ai->complete($job['id'],$job['lease'],$result,1200));
+        $this->assertSame($result,$ai->askOnLaptop(...$args));
+    }
+
     public function test_news_image_brief_overtakes_recent_text_but_not_old_repairs(): void
     {
         config(['local-ai.model'=>'qwen3:8b','local-ai.vision_model'=>'gemma3:4b',

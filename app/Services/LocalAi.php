@@ -140,7 +140,7 @@ class LocalAi {
   if(($payload['job_kind']??null)!=='news_repair')return;
   app(NewsProductionLog::class)->record('tekstherstel',[
    'article_id'=>$payload['article_id'],'job_id'=>$job->id,'model'=>$job->model,
-   'status'=>$job->status,'extra_ms'=>$elapsedMs,'eerste_controle'=>$payload['data']['prior_review'],
+   'status'=>$job->status,'extra_ms'=>$elapsedMs,'eerste_controle'=>$payload['data']['prior_review']??[],
    'reason'=>$reason,
   ]);
  }
