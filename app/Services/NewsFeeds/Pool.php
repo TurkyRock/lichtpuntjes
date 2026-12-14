@@ -181,6 +181,12 @@ class Pool
                 $placeholders=implode(',',array_fill(0,count($preferredSources),'?'));
                 $rows->orderByRaw("CASE WHEN source_key IN ($placeholders) THEN 0 ELSE 1 END",$preferredSources);
             }
+            if ($regional===null && config('news_stock.enabled')) {
+                // Keep fresh candidates ahead of background pieces within the preferred geography.
+                $rows->orderByRaw('CASE WHEN published_at >= ? THEN 0 ELSE 1 END',
+                    [now()->subDays((int)config('news_stock.source_days',60))]);
+                \App\Services\NewsEditorialQuality::prioritizeSourceTitles($rows,feed:true);
+            }
             $rows=$rows->latest('published_at')->limit(100)->get();
             if($regional){
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');

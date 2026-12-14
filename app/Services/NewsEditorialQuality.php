@@ -45,6 +45,12 @@ POLICY;
         'buurtinitiatief', 'community clubhouse', 'buurthuis', 'tegen eenzaamheid',
         'made everyone laugh', 'got a laugh', 'playful surprise', 'harmless prank',
         'onverwacht grappig', 'schaterlach', 'hilarisch', 'grappige ontmoeting',
+        'aan het lachen', 'op de lachspieren', 'lach op het gezicht', 'lach op hun gezicht',
+        'speelse actie', 'komische verrassing', 'brengt een glimlach', 'maakt de dag',
+        'burenhulp', 'maatjesproject', 'sportmaatjes', 'vriendenteam', 'samen bewegen',
+        'in het zonnetje', 'droom komt uit', 'wens in vervulling', 'weer herenigd',
+        'dierenopvang', 'nieuwe vogelsoort', 'nieuwe kikkersoort', 'nieuwe vissoort',
+        'burst out laughing', 'made them smile', 'acts of kindness', 'unlikely friends',
     ];
 
     public static function preferredTopic(string $title): bool
@@ -55,9 +61,10 @@ POLICY;
         return (bool) preg_match('/\b(?:new species|newly discovered species|nieuwe (?:dier)?soort|rescued|rehabilitated|gered|released into the wild|returned to the wild|terug in het wild|restored habitats?|nature restoration|natuurherstel|community gardens?|buurttuinen?|repair caf[eé]|food banks?|voedselbanken?|volunteers?|vrijwilligers)\b/iu',$title);
     }
 
-    public static function prioritizeSourceTitles($query)
+    public static function prioritizeSourceTitles($query, bool $feed=false)
     {
-        $matches=implode(' OR ',array_fill(0,count(self::WARM_STORY_TOPICS),'LOWER(source_title) LIKE ?'));
+        $column=$feed?'title':'source_title';
+        $matches=implode(' OR ',array_fill(0,count(self::WARM_STORY_TOPICS),"LOWER($column) LIKE ?"));
         return $query->orderByRaw("CASE WHEN $matches THEN 0 ELSE 1 END",
             array_map(fn(string $term)=>'%'.$term.'%',self::WARM_STORY_TOPICS));
     }
