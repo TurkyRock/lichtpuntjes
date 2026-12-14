@@ -13,6 +13,7 @@ class Pool
     public function collect():void {
         $closed=config('news_stock.enabled')?app(\App\Services\DailyNewsStock::class)->closedCategories():[];
         if (count($closed)===count(\App\Services\NewsCategoryBalance::CATEGORIES)) return;
+        $this->refreshDutchCategories();
         foreach(config('news-feeds.sources',[]) as $key=>$source){
             if (!($source['automatic']??false)) continue;
             if (in_array($source['category']??null,$closed,true)) continue;
@@ -95,13 +96,40 @@ class Pool
         }
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
+    private function refreshDutchCategories(): void
+    {
+        $sources=collect(config('news-feeds.sources',[]))->filter(fn($source)=>
+            preg_match('/^nl(?:[-_]|$)/i',$source['language']??'') && empty($source['category']) && $this->approved($source));
+        if ($sources->isEmpty()) return;
+        DB::table('news_feed_entries')->whereIn('source_key',$sources->keys())->where('status','queued')
+            ->select(['id','source_key','title','category'])->chunkById(100,function($entries){
+                foreach ($entries as $entry) {
+                    $category=$this->localTopic($entry->title);
+                    if (!$category || $category===$entry->category) continue;
+                    DB::table('news_feed_entries')->where('id',$entry->id)->where('status','queued')
+                        ->where('category',$entry->category)->update(['category'=>$category,'updated_at'=>now()]);
+                }
+            });
+    }
+
+    private function localTopic(string $title): ?string
+    {
+        return match (true) {
+            (bool)preg_match('/\b(?:gamejam|gamebeurs|gamefestival|gameontwikkelaar|gameclub|computerspel|videospel|game-engine|gamingtoernooi|esport)s?\b/iu',$title) => 'games',
+            (bool)preg_match('/\b(?:sportpark|sportclub|sporthal|sportvereniging|sportdag|sportveld|sporttoernooi|schaatsbaan|wielerronde|wielrennen|voetbalclub|hockeyclub|tennisclub|zwemles|zwemdiploma|marathon|atletiek|volleybal|handbal|korfbal|ijshockey|huldiging van sporters)(?:en|s|pen|den|sen)?\b/iu',$title) => 'sport',
+            (bool)preg_match('/\b(?:cabaret|komedie|toneelstuk|filmfestival|bioscoop|bibliotheek|bibliotheken|concert|orkest|koor|zangkoor|tentoonstelling|expositie|voorleesfeest|boekpresentatie|openluchtconcert|dansvoorstelling|podcast|stripboek|cultuurprijs)(?:en|s)?\b/iu',$title) => 'media',
+            (bool)preg_match('/\b(?:maatjesproject|buurtfeest|vriendschap|vrijwilligersactie|voedselbank|burenhulp|ontmoetingsplek|wensambulance|lachworkshop|stichting jarige job)(?:en|s)?\b/iu',$title) => 'people',
+            default=>null,
+        };
+    }
+
     public function categoryForSource(string $source,string $title,string $body):string {
         $category=config('news-feeds.sources.'.$source.'.category');
         if ($category) return $category;
         if(in_array($source,['gamesphere','game-preservation-society'],true))return 'games';
         if(in_array($source,['nsw-office-of-sport','uk-sport','sport-england'],true))return 'sport';
         if($source==='creative-commons-open-culture')return 'media';
-        return $this->category($title)??$this->category($body)??match($source){
+        return $this->localTopic($title)??$this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
             'raad-voor-cultuur','arts-council-england','historic-england','library-of-congress','scottish-government'=>'media',
             'natural-england'=>'nature',
@@ -114,7 +142,7 @@ class Pool
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid|\b(?:green buildings?|low.carbon construction|material reuse|repair caf[eé]s?|waste reduction|afvalpreventie|circulair bouwen|biobased bouwen)\b/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
-        if(preg_match('/sport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
+        if(preg_match('/\bsport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
         if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';
         return null;
     }

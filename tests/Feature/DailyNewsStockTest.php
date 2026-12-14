@@ -101,6 +101,25 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame('news_ready',$readyArticle->fresh()->status);
     }
 
+    public function test_source_round_reclassifies_only_unselected_dutch_tips(): void
+    {
+        $rights=['automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/rights','reviewed'=>now()->toDateString()];
+        config(['news-feeds.sources'=>['local'=>['language'=>'nl-NL']+$rights]]);
+        foreach(['queued','selected'] as $status){
+            $url='https://example.test/'.$status;
+            DB::table('news_feed_entries')->insert([
+                'source_key'=>'local','url'=>$url,'url_hash'=>hash('sha256',$url),
+                'title'=>'Vrijwilligers openen sportpark','body'=>'Buren komen kijken.','category'=>'nature',
+                'regions'=>'[]','places'=>'[]','published_at'=>now()->subHour(),
+                'status'=>$status,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        app(\App\Services\NewsFeeds\Pool::class)->collect();
+        $this->assertDatabaseHas('news_feed_entries',['status'=>'queued','category'=>'sport']);
+        $this->assertDatabaseHas('news_feed_entries',['status'=>'selected','category'=>'nature']);
+        Http::assertNothingSent();
+    }
+
     public function test_international_shortfall_surfaces_foreign_sources_before_the_candidate_limit(): void {
         $rights=['automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/rights','reviewed'=>now()->toDateString()];
         config(['news-feeds.sources'=>[
@@ -327,6 +346,18 @@ class DailyNewsStockTest extends TestCase
         $this->assertStringStartsWith('en: lange letterlijke passage uit de brontekst in alinea 2',$issues[1]);
     }
 
+    public function test_audit_supplies_specific_repair_targets_even_without_a_reason(): void
+    {
+        $this->mock(LocalAi::class,fn($m)=>$m->shouldReceive('ask')->once()->andReturn([
+            'facts_supported'=>false,'same_facts_in_both_languages'=>false,'natural_language'=>true,'reason'=>'',
+        ]));
+        $a=$this->article(checked:false);
+        $this->assertFalse(app(NewsTextAudit::class)->checkStored($a));
+        $this->assertStringContainsString('feiten onvoldoende onderbouwd',$a->reason);
+        $this->assertStringContainsString('verschillen in feiten',$a->reason);
+        $this->assertStringNotContainsString('taal of uitleg onvoldoende',$a->reason);
+    }
+
     public function test_failed_fact_or_language_check_cannot_enter_the_stock(): void {
         foreach(['facts_supported','same_facts_in_both_languages','natural_language'] as $failed){
             $a=$this->article('games','gamesphere',true,false);
@@ -480,6 +511,10 @@ class DailyNewsStockTest extends TestCase
     public function test_untagged_sources_route_sustainability_and_game_development_stories_to_the_right_stock(): void
     {
         $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $this->assertSame('sport',$pool->categoryForSource('utrecht','Vrijwilligers openen sportpark',''));
+        $this->assertSame('media',$pool->categoryForSource('utrecht','Buurt geniet van cabaret in de bibliotheek',''));
+        $this->assertSame('games',$pool->categoryForSource('utrecht','Gamefestival in het park',''));
+        $this->assertSame('people',$pool->categoryForSource('utrecht','Maatjesproject voor jongeren',''));
         $this->assertSame('energy',$pool->categoryForSource('untagged','Repair cafés help neighbours fix old appliances',''));
         $this->assertSame('energy',$pool->categoryForSource('untagged','Low-carbon construction turns demolition waste into new walls',''));
         $this->assertSame('games',$pool->categoryForSource('untagged','New game engine improves access for independent developers',''));

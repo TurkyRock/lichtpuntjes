@@ -44,8 +44,17 @@ PROMPT;
                 }
             }
         }
-        foreach(['facts_supported','same_facts_in_both_languages','natural_language'] as $check){
-            if(($result[$check]??null)!==true)return ['Eindcontrole: '.mb_substr(trim($result['reason']??'')?:'brongetrouwheid of taal onvoldoende bevestigd',0,400)];
+        $failed=[];
+        foreach([
+            'facts_supported'=>'feiten onvoldoende onderbouwd door de bron',
+            'same_facts_in_both_languages'=>'Nederlandse en Engelse versie verschillen in feiten',
+            'natural_language'=>'taal of uitleg onvoldoende',
+        ] as $check=>$issue){
+            if(($result[$check]??null)!==true)$failed[]=$issue;
+        }
+        if($failed){
+            $reason=mb_substr(trim($result['reason']??''),0,400);
+            return ['Eindcontrole: '.implode('; ',$failed).($reason!==''?' — '.$reason:'')];
         }
         if(trim($result['reason']??'')!=='')return ['Eindcontrole bevat een voorbehoud: '.mb_substr($result['reason'],0,400)];
         return [];
