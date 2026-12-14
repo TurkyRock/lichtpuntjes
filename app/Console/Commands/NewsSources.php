@@ -22,7 +22,7 @@ class NewsSources extends Command
         if(!app(\App\Services\Maintenance\StorageUsage::class)->importsAllowed()){$this->warn('Aanvulling gepauzeerd: opslaglimiet.');return self::SUCCESS;}
         $lock=Cache::lock('lichtpunt-feed-'.($this->option('collect')?'collect':'tick'),180);if(!$lock->get())return self::SUCCESS;
         try{
-            if($this->option('collect')){$pool->collect();$this->info('Bronnen gecontroleerd; zie news:sources --status.');}
+            if($this->option('collect')){app(\App\Services\NewsFeeds\LocalTips::class)->refresh(app(\App\Services\NewsFeeds\FeedReader::class));$pool->collect();$this->info('Bronnen gecontroleerd; zie news:sources --status.');}
             if($this->option('tick')){
                 // Index an existing chunk as metadata only, without rewriting old stories.
                 $cursor=(int)Cache::get('lichtpunt-region-index',0);

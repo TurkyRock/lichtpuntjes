@@ -158,11 +158,14 @@ class Pool
                 $counts=DB::table('article_regions')->join('articles','articles.id','=','article_regions.article_id')->where('articles.status','published')->whereNull('articles.hidden_at')->where('articles.published_at','>=',now()->subDays(7))->groupBy('region')->selectRaw('region,count(*) as total')->pluck('total','region');
                 $rows=$rows->sortBy(fn($r)=>min(array_map(fn($region)=>(int)($counts[$region]??0),json_decode($r->regions,true))));
             }else{
+                $tips=app(LocalTips::class);
+                $topics=$preferredGeography==='national'
+                    ? array_map(fn($tip)=>$tips->keywords($tip['title']),$tips->all()) : [];
                 // Rotate publishers to stop a busy source swallowing all supplement slots.
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
                 $rows=$rows->sortBy(fn($r)=>(
                     \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
-                )+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
+                )-($topics && $tips->matches($r->title,$topics)?3:0)+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
                     +($preferredSources && !in_array($r->source_key,$preferredSources,true)?4:0));
             }
             $deadline=microtime(true)+30;

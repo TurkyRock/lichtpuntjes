@@ -124,6 +124,7 @@ final class PipelineStatus
                 'time'=>\Carbon\CarbonImmutable::parse($row->checked_at)->timezone($timezone)->format('H:i:s'),
                 'message'=>$row->message,
             ])->all();
+        $checks=array_merge($checks,Cache::get('news-local-checks',[]));
         $active=Cache::get('news-source-active');
         if ($active) $checks[]=['source'=>$sources[$active['key']]['name']??$active['key'],
             'time'=>\Carbon\CarbonImmutable::parse($active['started_at'])->timezone($timezone)->format('H:i:s'),'message'=>'Wordt nu gecontroleerd'];
