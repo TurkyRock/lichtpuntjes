@@ -55,12 +55,14 @@ final class DailyNewsStock
 
     public function remainingByGeography(string $category, ?string $date=null): array
     {
-        $published=Article::whereIn('id',DB::table('news_publication_slots')->where('publication_date',$date??$this->day())
-            ->where('category',$category)->select('article_id'))->get(['story_country']);
-        $counts=$published->countBy(fn(Article $article)=>$this->geography($article)??'unknown');
-        $national=intdiv((int)config('news_stock.per_category'),2);
-        return ['national'=>max(0,$national-$counts->get('national',0)),
-            'international'=>max(0,(int)config('news_stock.per_category')-$national-$counts->get('international',0))];
+        $published=DB::table('news_publication_slots as slots')->leftJoin('articles','articles.id','=','slots.article_id')
+            ->where('slots.publication_date',$date??$this->day())->where('slots.category',$category)->get(['articles.story_country']);
+        $target=(int)config('news_stock.per_category');
+        $left=max(0,$target-$published->count());
+        if ($category==='games') return ['any'=>$left];
+        $national=min($target,(int)config('news_stock.national',7));
+        $nl=min($left,max(0,$national-$published->where('story_country','NL')->count()));
+        return ['national'=>$nl,'international'=>$left-$nl];
     }
 
     public function closedCategories(): array
@@ -110,9 +112,13 @@ final class DailyNewsStock
         $retroLimitReached=$category==='games' && DB::table('news_publication_slots')->join('articles','articles.id','=','news_publication_slots.article_id')
             ->where('publication_date',$this->day())->where('news_publication_slots.category','games')
             ->where('articles.source_attribution->retro_game_feature',true)->count()>=2;
-        $eligible=$this->ready($category)->filter(fn($a)=>($remaining[$this->geography($a)]??0)>0
+        $eligible=$this->ready($category)->filter(fn($a)=>($remaining['any']??$remaining[$this->geography($a)]??0)>0
             && (!$retroLimitReached || empty($a->source_attribution['retro_game_feature'])))
-            ->sortBy(fn($a)=>2*($counts[$a->source_attribution['source_key']??$a->source_name]??0)+(int)(($a->source_attribution['editorial_format']??null)==='background'));
+            ->sortBy(fn($a)=>[
+                (int)($counts[$a->source_attribution['source_key']??$a->source_name]??0),
+                (int)(($a->source_attribution['editorial_format']??null)==='background'),
+                NewsEditorialQuality::preferredTopic((string)$a->source_title)?0:1,
+            ]);
         $first=$eligible->first();
         if($first===null || $this->geography($first)==='national')return $first;
 
@@ -131,18 +137,20 @@ final class DailyNewsStock
             $toPrepare=$preparationDate===$this->day()?$remaining:$this->remainingByGeography($category,$preparationDate);
             $groups=$prepared->groupBy(fn(Article $article)=>$this->geography($article));
             $readyByGeography=[];
+            foreach(['national','international'] as $geography){
+                $readyByGeography[$geography]=$groups->get($geography,collect())->count();
+            }
             foreach($toPrepare as $geography=>$amount){
-                $readyByGeography[$geography]=$this->mixedCount($groups->get($geography,collect()));
-                $toPrepare[$geography]=max(0,$amount-$readyByGeography[$geography]);
+                $toPrepare[$geography]=max(0,$amount-($readyByGeography[$geography]??$count));
             }
             $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
-            $categories[$category]=['ready'=>$count,'published_today'=>$published,'target'=>$target,
+            $categories[$category]=['label'=>StorySeo::CATEGORIES[$category][0],'ready'=>$count,'published_today'=>$published,'target'=>$target,
                 'remaining_by_geography'=>$remaining,'ready_by_geography'=>$readyByGeography,'needed_for_preparation'=>$toPrepare,
                 'background_ready'=>$prepared->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
                 'sources'=>count($this->sourceCounts($prepared)),'mixed_ready'=>$this->mixedCount($prepared),
-                'needed'=>max(0,$target-$published-$this->mixedCount($prepared)),'processing'=>max(0,$waiting-$count)];
+                'needed'=>array_sum($toPrepare),'processing'=>max(0,$waiting-$count)];
         }
-        return ['date'=>$this->day(),'preparation_date'=>$preparationDate,'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
+        return ['date'=>$this->day(),'hour'=>now(config('news_stock.timezone'))->format('Y-m-d H:00'),'preparation_date'=>$preparationDate,'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
             'target'=>$target*count(NewsCategoryBalance::CATEGORIES),'categories'=>$categories];
     }
 }

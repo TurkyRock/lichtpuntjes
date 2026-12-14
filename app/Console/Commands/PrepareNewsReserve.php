@@ -31,6 +31,10 @@ class PrepareNewsReserve extends Command
                 foreach($snapshot['categories'] as $name=>$counts){
                     $ready=$counts['ready_by_geography'];
                     $needed=$counts['needed_for_preparation'];
+                    if (isset($needed['any'])) {
+                        $this->line('Games: klaar '.$counts['ready'].'. Nog nodig: '.$needed['any'].' ongeacht land.');
+                        continue;
+                    }
                     $this->line(StorySeo::CATEGORIES[$name][0].': klaar '.$ready['national'].' nationaal en '.$ready['international']
                         .' internationaal. Nog nodig: '.$needed['national'].' nationaal en '.$needed['international'].' internationaal.');
                 }
@@ -85,14 +89,14 @@ class PrepareNewsReserve extends Command
                     if ($categoryTarget===0 && $articleId===null) continue;
                     $missing=$dailyStock->remainingByGeography($category,$dailyStock->preparationDay());
                     foreach($missing as $geography=>$amount) {
-                        $missing[$geography]=$amount-$dailyStock->mixedCount(($prepared??collect())->filter(fn(Article $a)=>$dailyStock->geography($a)===$geography));
+                        $missing[$geography]=$amount-($prepared??collect())->filter(fn(Article $a)=>$geography==='any' || $dailyStock->geography($a)===$geography)->count();
                     }
                     arsort($missing);
                     if (reset($missing)<=0 && $articleId===null) continue;
-                    $preferredGeography=array_key_first($missing);
+                    if (!isset($missing['any'])) $preferredGeography=array_key_first($missing);
                 } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
-                $fullSources=$daily?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=6)):[];
-                $onlyNeededGeography=$daily && $articleId===null && min($missing)<=0;
+                $fullSources=$daily && $category!=='games'?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=7)):[];
+                $onlyNeededGeography=$preferredGeography!==null && $articleId===null && min($missing)<=0;
 
                 $article = $this->candidates()->where('category',$category)
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))

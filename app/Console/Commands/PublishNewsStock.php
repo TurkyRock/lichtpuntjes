@@ -15,6 +15,11 @@ class PublishNewsStock extends Command
         $category=$this->option('category');
         if($category!==null && !in_array($category,NewsCategoryBalance::CATEGORIES,true))return self::INVALID;
         foreach($category===null?NewsCategoryBalance::CATEGORIES:[$category] as $category){
+            // Leave the category lock available for preparation once this hour is filled.
+            $now=now(config('news_stock.timezone'));
+            if(DB::table('news_publication_slots')->where([
+                'publication_date'=>$now->toDateString(),'publication_hour'=>$now->hour,'category'=>$category,
+            ])->exists())continue;
             $lock=new NewsImportLock(120,$category);if(!$lock->get())continue;
             try {
                 $at=now(config('news_stock.timezone'));

@@ -101,6 +101,54 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame('news_ready',$readyArticle->fresh()->status);
     }
 
+    public function test_international_shortfall_surfaces_foreign_sources_before_the_candidate_limit(): void {
+        $rights=['automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/rights','reviewed'=>now()->toDateString()];
+        config(['news-feeds.sources'=>[
+            'local'=>['language'=>'nl-NL','name'=>'Local']+$rights,
+            'foreign'=>['language'=>'en','name'=>'Foreign']+$rights,
+        ]]);
+        foreach(range(0,100) as $index){
+            $url='https://example.test/'.$index;
+            DB::table('news_feed_entries')->insert([
+                'source_key'=>$index===100?'foreign':'local','url'=>$url,'url_hash'=>hash('sha256',$url),
+                'title'=>'Community garden','body'=>'Volunteers plant trees together.','category'=>'people',
+                'regions'=>'[]','places'=>'[]','published_at'=>now()->subMinutes($index),
+                'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        app(\App\Services\NewsFeeds\Rights::class)->shouldReceive('original')->once()->with($url,'foreign')
+            ->andReturn(['title'=>'Community garden','body'=>'Volunteers plant trees together.',
+                'published_at'=>now()->subMinutes(100),'attribution'=>['source_key'=>'foreign']]);
+        app(\App\Services\NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
+        $article=app(\App\Services\NewsFeeds\Pool::class)->select(null,'people',[],'international');
+        $this->assertSame('Foreign',$article->source_name);
+        $this->assertNull($article->story_country);
+    }
+
+    public function test_short_two_paragraph_story_needs_a_heading_in_each_language(): void {
+        $article=new Article(['origin'=>'news']);
+        $text=[
+            'nl'=>['title'=>'Buren helpen elkaar','body'=>['Buren koken samen.','Iedere vrijdag schuiven nieuwe gasten aan.'],'headings'=>['','Samen aan tafel']],
+            'en'=>['title'=>'Neighbours help each other','body'=>['Neighbours cook together.','New guests join every Friday.'],'headings'=>['','Meals for everyone']],
+        ];
+        $quality=app(\App\Services\NewsEditorialQuality::class);
+        foreach (['nl','en'] as $language) {
+            $issue=$language.': geef een latere alinea een kort, inhoudelijk tussenkopje';
+            $this->assertNotContains($issue,$quality->issues($text,$article));
+            $missing=$text;
+            $missing[$language]['headings']=[];
+            $this->assertContains($issue,$quality->issues($missing,$article));
+        }
+    }
+
+    public function test_worker_reports_stale_text_before_image_preparation(): void {
+        $article=$this->article();
+        $article->update(['news_quality_hash'=>null]);
+        $rows=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];
+        $this->assertSame(3,$rows[0]['step']);
+        $this->assertSame('Tekstcontrole ontbreekt of is verouderd',$rows[0]['reason']);
+    }
+
     public function test_worker_progress_shows_news_rejection_reason_without_community_content(): void {
         config(['news.gemini_enabled'=>false,'news.gemini_key'=>'old-key']);
         $news = $this->article();
@@ -160,8 +208,26 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(2,$recent->fresh()->attempts);
     }
 
+    public function test_missed_morning_slots_can_be_recovered_until_ten_pm(): void {
+        foreach (['GB'] as $country) {
+            for ($i=0; $i<10; $i++) {
+                $this->article('games',$country==='NL'?'gamesphere':'govuk',country:$country);
+            }
+        }
+        foreach (range(12,21) as $hour) {
+            $this->travelTo(now('Europe/Amsterdam')->setTime($hour,5));
+            for ($attempt=0; $attempt<2; $attempt++) {
+                $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
+                $this->assertDatabaseCount('news_publication_slots',$hour-11);
+            }
+        }
+        foreach (['GB'] as $country) {
+            $this->assertSame(10,Article::where('status','published')->where('story_country',$country)->count());
+        }
+    }
+
     public function test_publication_uses_ten_hourly_slots_per_category(): void {
-        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk',country:$i<6?'NL':'GB');
+        foreach(NewsCategoryBalance::CATEGORIES as $category)for($i=0;$i<11;$i++)$this->article($category,$i<6?'gamesphere':'govuk',country:$category!=='games' && $i<7?'NL':'GB');
         $this->travelTo(now()->setTimezone('Europe/Amsterdam')->setTime(2,0));
         $this->artisan('news:publish-stock')->assertSuccessful();
         $this->assertDatabaseCount('news_publication_slots',0);
@@ -179,8 +245,8 @@ class DailyNewsStockTest extends TestCase
             'category'=>$existingSlot->category,'scheduled_hour'=>true,'created_at'=>now(),
         ]));
         $this->assertSame(70,Article::where('status','published')->count());
-        $this->assertSame(35,Article::where('status','published')->where('story_country','NL')->count());
-        $this->assertSame(35,Article::where('status','published')->where('story_country','GB')->count());
+        $this->assertSame(42,Article::where('status','published')->where('story_country','NL')->count());
+        $this->assertSame(28,Article::where('status','published')->where('story_country','GB')->count());
         $this->assertSame(7,Article::where('status','news_ready')->count());
         $this->assertCount(7,app(DailyNewsStock::class)->closedCategories());
         app(\App\Services\NewsFeeds\Pool::class)->collect();
@@ -280,7 +346,7 @@ class DailyNewsStockTest extends TestCase
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->twice()->andReturn(true));
         Http::fake(['newsdata.io/*'=>Http::response([],429,['Retry-After'=>'600'])]);
         $pool=$this->mock(\App\Services\NewsFeeds\Pool::class);
-        $pool->shouldReceive('select')->with(null,'games',[],'national')->once()->andReturnNull();
+        $pool->shouldReceive('select')->with(null,'games',[],null)->once()->andReturnNull();
         $pool->shouldReceive('select')->with(false,'games')->once()->andReturnNull();
         $pool->shouldReceive('select')->with(null,'sport',[],'national')->once()->andReturnNull();
 
@@ -347,35 +413,35 @@ class DailyNewsStockTest extends TestCase
     {
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));
         $day=app(DailyNewsStock::class)->day();
-        foreach (range(0,4) as $hour) {
-            $published=$this->article(country:'GB');
+        foreach (range(0,2) as $hour) {
+            $published=$this->article('sport',country:'GB');
             DB::table('news_publication_slots')->insert(['publication_date'=>$day,
-                'publication_hour'=>$hour,'category'=>'games','article_id'=>$published->id,'created_at'=>now()]);
+                'publication_hour'=>$hour,'category'=>'sport','article_id'=>$published->id,'created_at'=>now()]);
             $published->update(['status'=>'published']);
         }
-        $needed=$this->article(country:'NL');
-        $unneeded=$this->article(country:'GB');
+        $needed=$this->article('sport',country:'NL');
+        $unneeded=$this->article('sport',country:'GB');
         $needed->update(['status'=>'pending']);
         $unneeded->update(['status'=>'pending']);
         $this->mock(\App\Services\NewsImporter::class,fn($mock)=>$mock->shouldReceive('assess')->once()
             ->withArgs(fn($article)=>$article->is($needed))->andThrow(new LocalAiPending()));
-        $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+        $this->artisan('news:reserve',['--category'=>'sport','--refill'=>true])->assertSuccessful();
     }
 
     public function test_refill_prioritises_the_largest_geographic_shortfall_when_both_groups_need_stock(): void
     {
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));
-        $published=$this->article(country:'GB');
+        $published=$this->article('sport',country:'GB');
         $published->update(['status'=>'published']);
         DB::table('news_publication_slots')->insert(['publication_date'=>app(DailyNewsStock::class)->day(),
-            'publication_hour'=>8,'category'=>'games','article_id'=>$published->id,'created_at'=>now()]);
-        $national=$this->article(country:'NL');
+            'publication_hour'=>8,'category'=>'sport','article_id'=>$published->id,'created_at'=>now()]);
+        $national=$this->article('sport',country:'NL');
         $national->update(['status'=>'pending']);
-        $this->article(country:'GB')->update(['status'=>'pending']);
+        $this->article('sport',country:'GB')->update(['status'=>'pending']);
 
         $this->mock(\App\Services\NewsImporter::class,fn($mock)=>$mock->shouldReceive('assess')->once()
             ->withArgs(fn($article)=>$article->is($national))->andThrow(new LocalAiPending()));
-        $this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+        $this->artisan('news:reserve',['--category'=>'sport','--refill'=>true])->assertSuccessful();
     }
 
     public function test_untagged_sources_route_sustainability_and_game_development_stories_to_the_right_stock(): void
@@ -394,7 +460,7 @@ class DailyNewsStockTest extends TestCase
         $snapshot=app(DailyNewsStock::class)->snapshot();
         $this->assertSame('2026-12-06',$snapshot['preparation_date']);
         $this->assertSame(['national'=>0,'international'=>6],$snapshot['categories']['games']['ready_by_geography']);
-        $this->assertSame(['national'=>5,'international'=>0],$snapshot['categories']['games']['needed_for_preparation']);
+        $this->assertSame(['any'=>4],$snapshot['categories']['games']['needed_for_preparation']);
     }
 
     public function test_production_report_counts_live_countries_and_elapsed_slots(): void
@@ -429,13 +495,15 @@ class DailyNewsStockTest extends TestCase
         foreach (range(0,23) as $hour) {
             $at=now('Europe/Amsterdam')->setTime($hour,0);
             foreach ($publish as $event) {
-                $this->assertSame($hour>=7 && $hour<=16,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
+                $this->assertSame($hour>=7 && $hour<=21,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
             }
             foreach ($prepare as $event) {
                 $this->assertSame($hour>=22 || $hour<7,(new \Cron\CronExpression($event->expression))->isDue($at,$event->timezone));
             }
             foreach ($refill as $event) {
-                $this->assertSame($hour>=7 && $hour<=16,(new \Cron\CronExpression($event->expression))->isDue($at->copy()->addMinutes(2),$event->timezone));
+                foreach ([0,1,2] as $minute) {
+                    $this->assertSame($hour>=7 && $hour<=21,(new \Cron\CronExpression($event->expression))->isDue($at->copy()->addMinutes($minute),$event->timezone));
+                }
             }
         }
         $this->assertFalse($events->contains(fn($e)=>str_contains($e->command??'','news:hourly')));

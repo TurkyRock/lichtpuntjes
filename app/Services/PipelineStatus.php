@@ -102,7 +102,7 @@ final class PipelineStatus
         foreach (NewsCategoryBalance::CATEGORIES as $category) {
             $categories[]=['label'=>\App\Support\StorySeo::CATEGORIES[$category][0],
                 'published'=>$stock->published($category),'target'=>$target,
-                'remaining'=>$stock->remainingByGeography($category)];
+                'remaining'=>$stock->remainingByGeography($category)+['national'=>0,'international'=>0]];
         }
         $provider=config('openai.enabled')?'OpenAI':(config('news.gemini_enabled')||!config('news.use_local_text_ai')?'Gemini':'Ollama');
         $pause=$provider==='Gemini'?app(AiAvailability::class)->activePause():null;
@@ -180,13 +180,16 @@ final class PipelineStatus
                 ? ($job->result['visual_review']['reason']??$job->failure_code):null;
             $clean=fn($value)=>is_string($value)?\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($value)),300):null;
             $blocker=null;
-            if ($article->status==='news_ready' && $job?->status==='applied' && !$article->hidden_at) {
+            if ($article->status==='news_ready' && !$article->hidden_at) {
                 $blocker=$inStockWindow->has($article->id)?$stock->readinessBlocker($article):'Buiten het publicatievenster van de nieuwsvoorraad';
-                $reason=$blocker??$reason;
+                if (!$job || $job->status==='applied') $reason=$blocker;
             }
             [$step,$label]=match (true) {
                 (bool)$article->hidden_at => [0,'Verborgen'],
                 $article->status==='published' => [6,'Gepubliceerd'],
+                $article->status==='news_ready' && (!$job || $job->status==='applied') && $inStockWindow->has($article->id)
+                    && (!\App\Support\StorySeo::readable($article) || !app(NewsTextAudit::class)->current($article)) => [3,'Wacht op eindcontrole van de tekst'],
+                $article->status==='news_ready' && !$job && !$inStockWindow->has($article->id) => [4,'Buiten het publicatievenster'],
                 $article->status==='news_ready' && $job?->status==='applied' => $blocker===null?[5,'Klaar voor publicatie']:[4,'Wacht op publicatiecontrole'],
                 $article->status==='news_ready' => [4,match($job?->status){
                     'queued'=>'Beeld wacht op ComfyUI', 'processing'=>'ComfyUI maakt het beeld',
