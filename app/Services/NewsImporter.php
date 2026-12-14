@@ -262,6 +262,23 @@ PROMPT;
                     $result=null;
                 }
             }
+            if ($a->origin==='news' && $this->canReviewLocally()
+                && ($a->editorial_review['decision']??null)!=='rejected'
+                && in_array($result['decision']??null,['insufficient','rejected'],true)) {
+                Cache::put($progressKey,[1,'Qwen 14B beoordeelt de afwijzing van 8B'],180);
+                $secondPrompt=$compactSystem."\nGive an independent second opinion. Check for a documented positive intention even without completed results. Allow harmless humour and small personal or neighbourhood initiatives. Do not infer a benefit just because an academic study exists. Preserve all editorial safeguards. Reject scandals, tragedy, violence and humiliation. Keep the reason under 40 Dutch words. For rejected or insufficient stories also leave headings, explanations and optional lists empty.";
+                try {
+                    try {
+                        $result=app(LocalAi::class)->askOnLaptop($secondPrompt,$source,$schema,null,'news_repair',$a->id);
+                    } catch (NewsServiceException $error) {
+                        if ($error->getMessage()!==LocalAi::CONTEXT_LIMIT) throw $error;
+                        $result=app(LocalAi::class)->askOnLaptop($secondPrompt."\nUse only the excerpt. Limit summaries to 80 words each.",$shortSource,$schema,null,'news_repair',$a->id);
+                    }
+                } catch (LocalAiPending|AiWaitException $e) {
+                    $a->decrement('attempts');
+                    throw $e;
+                }
+            }
             if ($a->origin==='news' && (config('openai.enabled') || (config('news.gemini_enabled') && config('news.gemini_key'))) && ($result===null || in_array($result['decision']??null,['insufficient','rejected'],true))) {
                 try {
                     $result=$this->geminiSecondOpinion($a,$system,$schema)??$result;
@@ -399,9 +416,7 @@ PROMPT;
                     $issues[]='AI-herstel of eindcontrole leverde geen bruikbare tekst';
                 }
             }
-            if ($issues && $a->origin==='news' && config('news.use_local_text_ai')
-                && config('local-ai.enabled') && config('local-ai.news_repair') && config('local-ai.model')==='qwen3:8b'
-                && !config('openai.enabled') && !config('news.gemini_enabled') && Cache::has('local-ai-news-repair-worker')) {
+            if ($issues && $a->origin==='news' && $this->canReviewLocally()) {
                 Cache::put($progressKey,[2,'Qwen 14B herstelt taal, opmaak en vertaling'],90);
                 try {
                     $edit=$this->repairWithLargerModel($a,$translation,$issues,$quality->copiedPassages($a->source_description??'',$result));
@@ -478,6 +493,13 @@ PROMPT;
         }
         // AI-generated Dutch/English titles can reveal a duplicate from another language.
         if($result['decision']==='suitable'&&app(NewsDuplicates::class)->hideIfDuplicate($a))$a->save();
+    }
+
+    private function canReviewLocally(): bool
+    {
+        return config('news.use_local_text_ai') && config('local-ai.enabled') && config('local-ai.news_repair')
+            && config('local-ai.model')==='qwen3:8b' && !config('openai.enabled') && !config('news.gemini_enabled')
+            && Cache::has('local-ai-news-repair-worker');
     }
 
     private function geminiSecondOpinion(Article $article,string $system,array $schema): ?array

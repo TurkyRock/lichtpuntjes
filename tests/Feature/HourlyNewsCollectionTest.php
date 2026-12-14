@@ -347,6 +347,43 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($nl,$candidate->fresh()->nl);
     }
 
+    public function test_local_second_opinion_reconsiders_rejection_before_editing_and_audit(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        cache()->put('local-ai-news-repair-worker',true,900);
+        $nl=['title'=>'Samen aan tafel','teaser'=>'Buren gaan samen koken.','body'=>['Buurtbewoners willen nieuwe mensen leren kennen tijdens een gezamenlijke maaltijd.']];
+        $en=['title'=>'Sharing a meal','teaser'=>'Neighbours plan to cook together.','body'=>['Residents hope to meet new people over a shared meal.']];
+        foreach (['suitable','rejected','insufficient','pending'] as $decision) {
+            $article=$this->story('people','pending');
+            $this->mock(NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
+            $this->mock(\App\Services\LocalAi::class,function($m)use($article,$nl,$en,$decision){
+                $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'rejected','category'=>'people','reason'=>'Geen uitkomst']);
+                $second=$m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>
+                    $kind==='news_repair' && $id===$article->id && isset($schema['properties']['decision'])
+                    && $data['title']===$article->source_title && !isset($data['prior_review']));
+                if ($decision==='pending') {
+                    $second->andThrow(new \App\Services\LocalAiPending(123));
+                    return;
+                }
+                $second->andReturn(['decision'=>$decision,'category'=>'people','reason'=>'Tweede oordeel','nl'=>$nl,'en'=>$en]);
+                if ($decision==='suitable') {
+                    $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+                    $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>isset($data['candidate'],$data['source']))
+                        ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+                }
+            });
+            try {
+                app(NewsImporter::class)->assess($article,true,'news_ready');
+                $this->assertNotSame('pending',$decision);
+            } catch (\App\Services\LocalAiPending $e) {
+                $this->assertSame('pending',$decision);
+                $this->assertSame(0,$article->fresh()->attempts);
+            }
+            $this->assertSame($decision==='suitable'?'news_ready':$decision,$article->fresh()->status);
+        }
+    }
+
     public function test_footnote_repair_changes_only_missing_anchors_and_requires_an_audit(): void
     {
         config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,

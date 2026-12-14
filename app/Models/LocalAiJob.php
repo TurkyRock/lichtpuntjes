@@ -16,7 +16,7 @@ class LocalAiJob extends Model {
    $file=new \SplFileObject($path);
    foreach($file as $line){
     $entry=json_decode($line,true);
-    if(($entry['status']??null)==='failed' && isset($entry['job_id'],$entry['reason']) && in_array($entry['event']??null,['ollama','tekstherstel'],true)){
+    if(($entry['status']??null)==='failed' && isset($entry['job_id'],$entry['reason']) && in_array($entry['event']??null,['ollama','tekstherstel','herbeoordeling'],true)){
      $historical[$entry['job_id']]=$entry['reason'];
     }
    }

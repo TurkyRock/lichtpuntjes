@@ -63,6 +63,29 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($draft['nl'],$article->fresh()->nl);
     }
 
+    public function test_second_opinion_uses_14b_and_logs_the_decision_separately(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $ai=app(LocalAi::class);
+        $schema=['type'=>'OBJECT','properties'=>['decision'=>['type'=>'STRING']],'required'=>['decision']];
+        try {
+            $ai->askOnLaptop('Oordeel',['title'=>'Buurtfeest','description'=>'Samen koken'],$schema,null,'news_repair',42);
+            $this->fail('Opdracht ontbreekt');
+        } catch (LocalAiPending) {
+        }
+        $this->assertNull($ai->claim());
+        $job=$ai->claim(newsRepair:true);
+        $this->assertSame('qwen3:14b',$job['model']);
+        $this->assertTrue($job['news_repair']);
+        $this->assertSame(['saved'=>true],$ai->complete($job['id'],$job['lease'],['decision'=>'suitable'],1200));
+        $log=app(\App\Services\NewsProductionLog::class);
+        $lines=file($log->path('2026-12-05'),FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES);
+        $entry=json_decode(end($lines),true);
+        $this->assertSame('herbeoordeling',$entry['event']);
+        $this->assertSame('suitable',$entry['decision']);
+        $this->assertSame(1200,$entry['extra_ms']);
+    }
+
     public function test_short_repair_without_previous_review_can_be_saved_and_resumed(): void
     {
         config(['local-ai.model'=>'qwen3:8b','news.gemini_enabled'=>false,'openai.enabled'=>false]);

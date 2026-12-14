@@ -138,10 +138,11 @@ class LocalAi {
  private function logNewsRepair(LocalAiJob $job,?int $elapsedMs,?string $reason):void {
   $payload=$job->payload;
   if(($payload['job_kind']??null)!=='news_repair')return;
-  app(NewsProductionLog::class)->record('tekstherstel',[
+  $second=isset($payload['schema']['properties']['decision']);
+  app(NewsProductionLog::class)->record($second?'herbeoordeling':'tekstherstel',[
    'article_id'=>$payload['article_id'],'job_id'=>$job->id,'model'=>$job->model,
    'status'=>$job->status,'extra_ms'=>$elapsedMs,'eerste_controle'=>$payload['data']['prior_review']??[],
-   'reason'=>$reason,
+   'reason'=>$reason,'decision'=>$second?($job->result['decision']??null):null,
   ]);
  }
 }

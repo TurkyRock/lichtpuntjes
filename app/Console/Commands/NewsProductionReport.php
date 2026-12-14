@@ -53,10 +53,11 @@ final class NewsProductionReport extends Command
             $event = json_decode($line, true);
             if (!is_array($event)) continue;
             $this->line(rtrim($line), null, 'v');
-            if (!$this->output->isVerbose() && in_array($event['event'] ?? null,['schaduwcontrole','tekstherstel'],true)) {
+            if (!$this->output->isVerbose() && in_array($event['event'] ?? null,['schaduwcontrole','tekstherstel','herbeoordeling'],true)) {
                 $this->line(sprintf('%s · artikel #%s · %s · %s · %s',
                     ucfirst($event['event']), $event['article_id'], $event['model'], $event['status'],
                     isset($event['extra_ms']) ? number_format($event['extra_ms'] / 1000, 1, ',', '').' s extra rekentijd' : 'duur onbekend'));
+                if (isset($event['decision'])) $this->line('  Tweede oordeel · '.$event['decision']);
                 foreach ($event['eerste_controle'] ?? [] as $note) {
                     $this->line('  Eerste controle · '.str_replace(["\r","\n"],' ',$note));
                 }
