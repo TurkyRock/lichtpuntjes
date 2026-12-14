@@ -300,6 +300,29 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame(['https://www.gov.uk'.$barbel],app(\App\Services\NewsFeeds\PublisherArticles::class)->discover(config('news-feeds.sources.govuk')));
     }
 
+    public function test_long_local_prompt_retries_with_a_distinct_compact_request(): void
+    {
+        config(['news.use_local_text_ai'=>true,'openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        $candidate=$this->story('nature','pending');
+        $source=str_repeat("Volunteers helped to rescue animals from the river and brought them to the wildlife centre. ",70);
+        $candidate->update(['source_description'=>$source,'source_attribution'=>array_replace($candidate->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $requests=[];
+        $this->mock(\App\Services\LocalAi::class,function($m)use(&$requests){
+            $m->shouldReceive('ask')->twice()->andReturnUsing(function($prompt,$data,$schema)use(&$requests){
+                $requests[]=[$prompt,$data,$schema];
+                if(count($requests)===1)throw new \App\Services\NewsServiceException(\App\Services\LocalAi::CONTEXT_LIMIT);
+                throw new \App\Services\LocalAiPending();
+            });
+        });
+        try {app(NewsImporter::class)->assess($candidate,true,'news_ready');$this->fail();}
+        catch(\App\Services\LocalAiPending) {}
+        $this->assertLessThan(mb_strlen($requests[0][1]['description']),mb_strlen($requests[1][1]['description']));
+        $this->assertSame($requests[0][2],$requests[1][2]);
+        $this->assertStringContainsString('story_country',$requests[1][0]);
+        $this->assertStringContainsString('Fallback:', $requests[1][0]);
+        $this->assertLessThan(24000,mb_strlen(json_encode($requests[1])));
+    }
+
     public function test_local_news_recovers_from_a_failed_answer_and_rewrites_copied_text():void {
         config(['news.use_local_text_ai'=>true,'news.gemini_model'=>'gemini-test']);
         $candidate=$this->story('nature','pending');
