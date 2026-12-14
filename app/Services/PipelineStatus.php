@@ -25,6 +25,30 @@ final class PipelineStatus
 
     public function hourly(): array
     {
+        if (config('news_stock.enabled')) {
+            $at=now(config('news_stock.timezone'));
+            $open=in_array($at->hour,config('news_stock.publication_hours'),true);
+            $slots=DB::table('news_publication_slots')->where('publication_date',$at->toDateString())
+                ->where('publication_hour',$at->hour)->get(['category','article_id','created_at']);
+            $visible=Article::visible()->whereIn('id',$slots->pluck('article_id'))->pluck('id')->flip();
+            $result=[];
+            foreach (NewsCategoryBalance::CATEGORIES as $category) {
+                $rows=$slots->where('category',$category);
+                $published=$rows->pluck('article_id')->unique()->filter(fn($id)=>$visible->has($id))->count();
+                $result[$category]=[
+                    'hour'=>$at->format('Y-m-d-H'),'published'=>$published,'target'=>1,
+                    'status'=>$published?'complete':($rows->isNotEmpty()?'occupied':($open?'waiting':'not_started')),
+                    'updated_at'=>$rows->max('created_at'),
+                    'waiting_reason'=>match(true) {
+                        $published>0=>null,
+                        $rows->isNotEmpty()=>'Uurvak bezet, artikel niet meer zichtbaar',
+                        !$open=>'Buiten de publicatieuren',
+                        default=>null,
+                    },
+                ];
+            }
+            return $result;
+        }
         $hour=now('UTC')->format('Y-m-d-H');
         $base=(string)config('news_hourly.state_file');
         $result=[];
@@ -92,9 +116,10 @@ final class PipelineStatus
             try{$batch=json_decode(File::get($path),true,512,JSON_THROW_ON_ERROR);if(!($batch['finished']??false)&&!empty($batch['retry_at']))$retry=\Carbon\CarbonImmutable::parse($batch['retry_at'])->timezone('Europe/Amsterdam')->format('d-m H:i:s');}
             catch(\Throwable $e){$alerts[]='ACTIE: batchvoortgang kon niet worden gelezen. Bewaar het bestand en controleer het serverlogboek.';}
         }
-        return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null,'hourly'=>$this->hourly(),'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
+        $hourly=$this->hourly();
+        return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null,'hourly'=>$hourly,'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
             'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts]
-            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles(),
+            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles($hourly),
                 'failed_text_jobs'=>LocalAiJob::failureDetails(),
                 'rejected_news_24h'=>Article::where('origin','news')->whereIn('status',['rejected','insufficient'])->where('updated_at','>=',now()->subDay())->count(),
             ]:[]);
@@ -160,7 +185,7 @@ final class PipelineStatus
         return ['date'=>$today->toDateString(),'checks'=>$checks];
     }
 
-    private function recentNewsArticles(): array
+    private function recentNewsArticles(array $hourly): array
     {
         $articles=Article::where('origin','news')
             ->where(fn($query)=>$query->where('updated_at','>=',now()->subMinutes(30))
@@ -180,7 +205,7 @@ final class PipelineStatus
         $stock=app(DailyNewsStock::class);
         $inStockWindow=$stock->candidates()->whereIn('id',$articles->modelKeys())->pluck('id')->flip();
 
-        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions,$stages,$stock,$inStockWindow) {
+        return $articles->reverse()->map(function ($article) use ($jobs,$secondOpinions,$stages,$stock,$inStockWindow,$hourly) {
             $job=$jobs->get($article->id);
             $reason=in_array($article->status,['rejected','insufficient','draft','error'],true)
                 || ($article->status==='pending' && $article->attempts>=3) ? $article->reason : null;
@@ -212,6 +237,13 @@ final class PipelineStatus
                 $article->attempts>=3 => [0,'Poginglimiet bereikt'],
                 default => $stages['news-pipeline-stage:'.$article->id]??[1,'Wacht op bron- en nieuwsbeoordeling'],
             };
+            if ($step===5 && config('news_stock.enabled')) {
+                $reason=match ($hourly[$article->category]['status']??null) {
+                    'complete','occupied'=>'Dit uur is al gebruikt voor deze categorie',
+                    'not_started'=>'Buiten de publicatieuren',
+                    default=>null,
+                };
+            }
             return [
                 'id'=>$article->id,'status'=>$article->hidden_at?'hidden':$article->status,'attempts'=>$article->attempts,
                 'reason'=>$clean($reason),'gemini'=>$secondOpinions['news-pipeline-gemini:'.$article->id]??null,
