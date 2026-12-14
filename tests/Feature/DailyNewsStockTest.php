@@ -661,8 +661,26 @@ class DailyNewsStockTest extends TestCase
             DB::table('news_publication_slots')->insert(['publication_date'=>'2026-12-05',
                 'publication_hour'=>$i===2?8:7,'category'=>'games','article_id'=>$article->id,'created_at'=>now()]);
         }
+        $storage = sys_get_temp_dir().'/news-report-'.bin2hex(random_bytes(8));
+        mkdir($storage.'/logs', 0700, true);
+        $this->app->useStoragePath($storage);
+        $file = app(\App\Services\NewsProductionLog::class)->path('2026-12-05');
+        $this->beforeApplicationDestroyed(function () use ($file, $storage) {
+            unlink($file);
+            rmdir($storage.'/logs');
+            rmdir($storage);
+        });
+        foreach ([$national,$hidden] as $article) {
+            foreach ([1,1,2,null] as $job) {
+                file_put_contents($file, json_encode(['event'=>'tekstherstel','article_id'=>$article->id,
+                    'job_id'=>$job ? $article->id*10+$job : null,'status'=>$job?'completed':'approved']).PHP_EOL, FILE_APPEND);
+            }
+        }
         $this->artisan('news:production-report',['date'=>'2026-12-05','--summary'=>true])
             ->expectsOutputToContain('2/70 live')
+            ->expectsOutputToContain('4 afgeronde opdrachten voor 2 artikelen')
+            ->expectsOutputToContain('2 artikelen, waarvan 1 die dag live')
+            ->expectsOutputToContain("Herhaald herstel #{$national->id} · 2 opdrachten · live")
             ->expectsTable(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],
                 collect(NewsCategoryBalance::CATEGORIES)->map(fn($category)=>$category==='games'
                     ? [$category,2,1,1,0,8,'08:00','07:00'] : [$category,0,0,0,0,10,'07:00, 08:00','–'])->all())

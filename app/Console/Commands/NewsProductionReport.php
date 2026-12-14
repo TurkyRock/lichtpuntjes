@@ -42,16 +42,25 @@ final class NewsProductionReport extends Command
         });
         $this->info(sprintf('%s · %d/%d live', $date, $categories->sum(1), $target * count(NewsCategoryBalance::CATEGORIES)));
         $this->table(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],$categories);
-        if ($this->option('summary')) return self::SUCCESS;
-
         $path = $log->path($date);
         if (!is_file($path)) {
             $this->line('Voor deze datum zijn geen gebeurtenissen vastgelegd.');
             return self::SUCCESS;
         }
+        $jobs = $approved = $failed = [];
         foreach (new \SplFileObject($path) as $line) {
             $event = json_decode($line, true);
             if (!is_array($event)) continue;
+            if (($event['event'] ?? null) === 'tekstherstel' && isset($event['article_id'])) {
+                $id = $event['article_id'];
+                $status = $event['status'] ?? null;
+                if ($status === 'approved') $approved[$id] = true;
+                if ($status === 'failed') $failed[$id] = true;
+                if ($status === 'completed' && isset($event['job_id'])) {
+                    $jobs[$id][$event['job_id']] = true;
+                }
+            }
+            if ($this->option('summary')) continue;
             $this->line(rtrim($line), null, 'v');
             if (!$this->output->isVerbose() && in_array($event['event'] ?? null,['schaduwcontrole','tekstherstel','herbeoordeling'],true)) {
                 $this->line(sprintf('%s · artikel #%s · %s · %s · %s',
@@ -71,6 +80,18 @@ final class NewsProductionReport extends Command
                 $this->line(sprintf('%s · %s · artikel #%s · %s · %s', $event['time'], $event['event'],
                     $event['article_id'], $event['status'], str_replace(["\r","\n"],' ', $event['reason'] ?? 'Geen reden geregistreerd.')));
             }
+        }
+        $live = $slots->collapse()->pluck('article_id')->flip()->all();
+        $counts = array_map('count', $jobs);
+        $this->line(sprintf('14B-tekstherstel op %s · %d afgeronde opdrachten voor %d artikelen · %d artikelen met technische fouten',
+            $date, array_sum($counts), count($jobs), count($failed)));
+        $this->line(sprintf('Die dag gekozen na taal- en broncontrole · %d artikelen, waarvan %d die dag live',
+            count($approved), count(array_intersect_key($approved, $live))));
+        arsort($counts);
+        foreach ($counts as $id => $count) {
+            if ($count < 2) break;
+            $this->line(sprintf('Herhaald herstel #%d · %d opdrachten · %s', $id, $count,
+                isset($live[$id]) ? 'live' : (isset($approved[$id]) ? 'herstel gekozen' : 'geen keuze voor herstel gelogd op deze dag')));
         }
         return self::SUCCESS;
     }
