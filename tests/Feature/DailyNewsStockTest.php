@@ -196,6 +196,29 @@ class DailyNewsStockTest extends TestCase
         }
     }
 
+    public function test_reserve_alerts_distinguish_empty_source_selection_from_missing_runs_and_storage(): void
+    {
+        config(['news-feeds.enabled'=>false,'news.newsdata_key'=>null]);
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($m)=>$m->shouldReceive('importsAllowed')->andReturn(true));
+        $status=app(\App\Services\PipelineStatus::class);
+        $alerts=function()use($status){
+            cache()->put('lichtpunt-pipeline-scheduler-seen',now()->timestamp,600);
+            return implode(' ',$status->snapshot()['alerts']);
+        };
+        for ($i=0;$i<=10;$i++) {
+            $this->artisan('news:reserve',['--category'=>'sport','--refill'=>true])->assertSuccessful();
+            if ($i===0) $this->assertStringNotContainsString('geen beschikbare kandidaat',$alerts());
+            if ($i<10) $this->travel(1)->minute();
+        }
+        $this->assertStringContainsString('geen beschikbare kandidaat voor Sport',$alerts());
+        cache()->put('site-storage-report',['paused'=>true],120);
+        $this->assertStringContainsString('opslagruimte',$alerts());
+        $this->assertStringNotContainsString('geen beschikbare kandidaat',$alerts());
+        $this->travel(6)->minutes();
+        $this->assertStringContainsString('niet gezien voor Sport',$alerts());
+        $this->assertStringNotContainsString('geen beschikbare kandidaat',$alerts());
+    }
+
     public function test_both_workers_use_current_dutch_publication_slot(): void {
         config(['news-feeds.strict_publisher_rights'=>false]);
         $article=$this->article();

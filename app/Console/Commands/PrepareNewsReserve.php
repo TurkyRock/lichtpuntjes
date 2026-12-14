@@ -63,6 +63,9 @@ class PrepareNewsReserve extends Command
             return self::SUCCESS;
         }
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
+        if ($daily && $category!==null && $articleId===null) {
+            Cache::put('news-reserve-seen:'.$category,now()->timestamp,now()->addDay());
+        }
         if (!app(StorageUsage::class)->importsAllowed()) {
             $this->warn('Nieuwsvoorraad gepauzeerd: opslaglimiet. Zie /beheer/opslag.');
             return self::SUCCESS;
@@ -156,6 +159,14 @@ class PrepareNewsReserve extends Command
                             Cache::put($key,$page['next']??null,now()->addHours(2));
                             return Article::whereIn('id',$page['created'])->where('category',$category)->first();
                         }) ?: null;
+                    }
+                    if ($daily && $articleId===null) {
+                        $emptyKey='news-reserve-empty:'.$category;
+                        if ($article || !$textAvailable || $skip) Cache::forget($emptyKey);
+                        else {
+                            $empty=Cache::get($emptyKey);
+                            Cache::put($emptyKey,$empty??now()->timestamp,now()->addMinutes(4));
+                        }
                     }
                     if (!$article) continue;
                     if (!$rights->permitted($article)) {

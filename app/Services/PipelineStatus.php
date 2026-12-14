@@ -117,7 +117,22 @@ final class PipelineStatus
             catch(\Throwable $e){$alerts[]='ACTIE: batchvoortgang kon niet worden gelezen. Bewaar het bestand en controleer het serverlogboek.';}
         }
         $hourly=$this->hourly();
-        return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null,'hourly'=>$hourly,'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
+        $stock=config('news_stock.enabled')?app(DailyNewsStock::class)->snapshot():null;
+        if ($stock && ($minutes??5)<5) {
+            $missing=$empty=[];
+            $storagePaused=Cache::get('site-storage-report')['paused']??false;
+            foreach ($stock['categories'] as $category=>$row) {
+                if (!$row['needed']) continue;
+                $seen=Cache::get('news-reserve-seen:'.$category);
+                $since=Cache::get('news-reserve-empty:'.$category);
+                if (is_int($seen) && $seen<=now()->subMinutes(5)->timestamp) $missing[]=$row['label'];
+                if (is_int($since) && $since<=now()->subMinutes(10)->timestamp) $empty[]=$row['label'];
+            }
+            if ($storagePaused) $alerts[]='ACTIE: nieuwsimport gepauzeerd wegens opslagruimte. Controleer /beheer/opslag.';
+            if ($missing) $alerts[]='ACTIE: minuutplanner actief, maar voorraadtaak minstens vijf minuten niet gezien voor '.implode(', ',$missing).'.';
+            if ($empty && !$storagePaused) $alerts[]='LET OP: voorraadtaak vindt minstens tien minuten geen beschikbare kandidaat voor '.implode(', ',$empty).'. Controleer bronaanbod en uitgestelde artikelen.';
+        }
+        return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>$stock,'hourly'=>$hourly,'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
             'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts]
             + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles($hourly),
                 'failed_text_jobs'=>LocalAiJob::failureDetails(),
