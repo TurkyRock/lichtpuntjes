@@ -30,7 +30,7 @@ final class PipelineStatus
             $open=in_array($at->hour,config('news_stock.publication_hours'),true);
             $slots=DB::table('news_publication_slots')->where('publication_date',$at->toDateString())
                 ->where('publication_hour',$at->hour)->get(['category','article_id','created_at']);
-            $visible=Article::visible()->whereIn('id',$slots->pluck('article_id'))->pluck('id')->flip();
+            $visible=$slots->isEmpty()?collect():Article::visible()->whereIn('id',$slots->pluck('article_id'))->pluck('id')->flip();
             $result=[];
             foreach (NewsCategoryBalance::CATEGORIES as $category) {
                 $rows=$slots->where('category',$category);
@@ -142,7 +142,7 @@ final class PipelineStatus
             'gemini_pause'=>$pause?['reason'=>$pause->reason,'retry_at'=>$pause->retryAt->timezone(config('news_stock.timezone'))->format('d-m H:i'),
                 'fallback'=>app(AiAvailability::class)->usingGeminiFallback()?'Ollama':null]:null,
             'hour'=>$at->format('Y-m-d H:00 P'),'stock_enabled'=>(bool)config('news_stock.enabled'),
-            'categories'=>$categories,'articles'=>$this->recentNewsArticles()];
+            'categories'=>$categories,'articles'=>$this->recentNewsArticles($this->hourly())];
     }
 
     public function sourceProgress(): array

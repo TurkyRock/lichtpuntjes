@@ -196,6 +196,22 @@ class DailyNewsStockTest extends TestCase
         }
     }
 
+    public function test_both_workers_use_current_dutch_publication_slot(): void {
+        config(['news-feeds.strict_publisher_rights'=>false]);
+        $article=$this->article();
+        $this->artisan('news:publish-stock',['--category'=>'games'])->assertSuccessful();
+        $pipeline=app(\App\Services\PipelineStatus::class);
+        $this->assertSame(6,$pipeline->imageWorkerProgress()['articles'][0]['step']);
+        $status=$pipeline->snapshot(includeNewsArticles:true);
+        $this->assertSame('2026-12-05-09',$status['hourly']['games']['hour']);
+        $this->assertSame(1,$status['hourly']['games']['published']);
+        $this->assertSame('complete',$status['hourly']['games']['status']);
+        $article->update(['hidden_at'=>now()]);
+        $this->assertSame('occupied',$pipeline->hourly()['games']['status']);
+        $this->travel(1)->hours();
+        $this->assertSame('waiting',$pipeline->hourly()['games']['status']);
+    }
+
     public function test_worker_reports_missing_country_before_image_preparation(): void {
         $this->article('sport',image:false,country:'');
         $rows=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];
