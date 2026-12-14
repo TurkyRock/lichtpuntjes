@@ -377,6 +377,39 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(now()->timestamp,$article->fresh()->published_at->timestamp);
     }
 
+    public function test_refill_waits_for_real_jobs_and_resumes_completed_answers_before_new_work(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($m)=>$m->shouldReceive('importsAllowed')->andReturn(true));
+        $this->mock(\App\Services\NewsFeeds\Pool::class,fn($m)=>$m->shouldNotReceive('select'));
+        $ai=app(LocalAi::class);
+        $seen=[];
+        $this->mock(\App\Services\NewsImporter::class,function($m)use(&$seen,$ai){
+            $m->shouldReceive('assess')->andReturnUsing(function($article)use(&$seen,$ai){
+                $seen[]=$article->id;
+                $ai->askOnLaptop('Controleer bron',['id'=>$article->id],['type'=>'OBJECT','properties'=>[]],null,'news',$article->id);
+                $article->update(['status'=>'rejected']);
+            });
+        });
+        $ids=[];
+        foreach(range(1,4) as $i) {
+            $a=$this->article();
+            $a->update(['status'=>'pending']);
+            $ids[]=$a->id;
+        }
+        $tick=fn()=>$this->artisan('news:reserve',['--category'=>'games','--refill'=>true])->assertSuccessful();
+        for($i=0;$i<4;$i++) {$tick();$this->travel(4)->minutes();}
+        $this->assertSame([$ids[3],$ids[2],$ids[1]],$seen);
+        $job=$ai->claim();
+        $ai->complete($job['id'],$job['lease'],[]);
+        $this->travel(4)->minutes();
+        $alerts=app(\App\Services\PipelineStatus::class)->snapshot()['alerts'];
+        $this->assertStringContainsString('achterstand',implode(' ',$alerts));
+        $tick();
+        $this->assertSame([$ids[3],$ids[2],$ids[1],$ids[3]],$seen);
+        $this->assertSame(0,app(DailyNewsStock::class)->published('games'));
+    }
+
     public function test_daytime_refill_stages_a_candidate_without_publishing_it(): void
     {
         $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($mock)=>$mock->shouldReceive('importsAllowed')->once()->andReturn(true));

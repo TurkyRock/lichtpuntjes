@@ -59,7 +59,14 @@ final class PipelineStatus
             if($q['failed'])$alerts[]='ACTIE: '.$name.' heeft '.$q['failed'].' mislukte opdracht(en). '.($name==='Tekst'?'Bekijk local-ai:status; herhaal niet voortdurend mislukte opdrachten.':'Bekijk news:image-status en de laptopmeldingen.');
             if($q['expired_leases'])$alerts[]='LET OP: '.$name.' heeft '.$q['expired_leases'].' verlopen verwerking(en). Controleer of de laptopworker nog verbinding heeft; opdrachten kunnen opnieuw worden opgehaald.';
             $active=$text['processing']+$images['processing']-$text['expired_leases']-$images['expired_leases'];
-            if($q['ready']&&$active===0&&$q['oldest_ready_minutes']>=15)$alerts[]='ACTIE: '.$name.' wacht al '.$q['oldest_ready_minutes'].' minuten zonder actieve verwerking. Controleer de laptopworker, verbinding en ComfyUI; verwijder de wachtrij niet.';
+            if($q['ready']&&$active===0&&$q['oldest_ready_minutes']>=15){
+                // The worker polls between jobs. Queue age alone is not downtime.
+                $recentWork=LocalAiJob::shadow(false)->where('status','completed')->where('updated_at','>=',now()->subMinutes(5))->exists()
+                    || LaptopImageJob::whereIn('status',['generated','completed','applied'])->where('updated_at','>=',now()->subMinutes(5))->exists();
+                $alerts[]=$recentWork
+                    ? 'LET OP: '.$name.' heeft een achterstand. Oudste opdracht wacht '.$q['oldest_ready_minutes'].' minuten. De worker heeft onlangs werk afgerond.'
+                    : 'ACTIE: '.$name.' wacht al '.$q['oldest_ready_minutes'].' minuten. Geen recente voortgang gezien. Controleer de laptopworker, verbinding en ComfyUI; verwijder de wachtrij niet.';
+            }
         }
         if($images['generated']&&$images['oldest_generated_minutes']>=10)$alerts[]='LET OP: '.$images['generated'].' beeld(en) wachten op controle; oudste '.$images['oldest_generated_minutes'].' minuten. Controleer minuutplanner en lokale tekst-/beeldcontrole.';
         if (config('local-ai.enabled')) {

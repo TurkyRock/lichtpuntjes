@@ -52,7 +52,7 @@ class LocalAi {
    if(($job->payload['failure_code']??null)==='context_limit')throw new NewsServiceException(self::CONTEXT_LIMIT);
    throw new NewsServiceException('Lokale AI-opdracht mislukt. Controleer de laptop of laat handmatig beoordelen.');
   }
-  throw new LocalAiPending;
+  throw new LocalAiPending($job->id);
  }
  public function claim(bool $shadow=false,bool $newsRepair=false):?array {
   if(config('openai.enabled') || (config('news.gemini_enabled') && !app(AiAvailability::class)->usingGeminiFallback()))return null;

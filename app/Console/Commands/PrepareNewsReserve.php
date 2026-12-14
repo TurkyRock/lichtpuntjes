@@ -97,10 +97,33 @@ class PrepareNewsReserve extends Command
                 } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
                 $fullSources=$daily && $category!=='games'?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=7)):[];
                 $onlyNeededGeography=$preferredGeography!==null && $articleId===null && min($missing)<=0;
+                $waitKey='news-reserve-waiting:'.$category;
+                $waiting=$daily?Cache::get($waitKey,[]):[];
+                $resume=$skip=[];
+                if ($waiting && $articleId===null) {
+                    // Track just IDs under the existing category lock. The importer still validates
+                    // the source, request fingerprint and all checks before using a result.
+                    $jobs=\App\Models\LocalAiJob::whereIn('id',array_column($waiting,'job'))
+                        ->where('expires_at','>',now())->pluck('status','id');
+                    foreach ($waiting as $id=>$item) {
+                        $status=$jobs->get($item['job']);
+                        if (!$status || $item['until']<=now()->timestamp) {
+                            unset($waiting[$id]);
+                        } elseif (in_array($status,['queued','processing'],true)) {
+                            $skip[]=$id;
+                        } else {
+                            $resume[]=$id;
+                        }
+                    }
+                }
 
+                // Leave room for other categories on the shared laptop.
+                $busy=count($skip)>=3;
                 $article = $this->candidates()->where('category',$category)
+                    ->when($busy,fn($query)=>$query->whereIn('id',$resume))
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
+                    ->whereNotIn('id',$skip)
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
                     ->when($onlyNeededGeography,fn($q)=>$q->where(fn($geo)=>$geo->where('story_country',$preferredGeography==='national'?'=':'!=','NL')
                         ->orWhereNull('story_country')->orWhere('story_country','')))
@@ -109,6 +132,7 @@ class PrepareNewsReserve extends Command
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))
+                    ->when($resume,fn($query)=>$query->orderByRaw('CASE WHEN id IN ('.implode(',',array_fill(0,count($resume),'?')).') THEN 0 ELSE 1 END',$resume))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
@@ -116,6 +140,11 @@ class PrepareNewsReserve extends Command
                     ->when($articleId===null,fn($query)=>\App\Services\NewsEditorialQuality::prioritizeSourceTitles($query))
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
+                if ($busy && !$article) continue;
+                if ($article && isset($waiting[$article->id])) {
+                    unset($waiting[$article->id]);
+                    Cache::put($waitKey,$waiting,now()->addHour());
+                }
                 try {
                     if ($articleId===null && !$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
                         ? $pool->select(null,$category,$fullSources,$preferredGeography) : $pool->select(null,$category);
@@ -156,8 +185,13 @@ class PrepareNewsReserve extends Command
                     }
                 } catch (NewsDataRateLimitException $error) {
                     $this->line('NewsData gepauzeerd tot '.$error->retryAt->timezone(config('news_stock.timezone'))->format('d-m H:i').'. Andere bronnen blijven actief.');
-                } catch (ImagePendingException|LocalAiPending) {
-                    if ($daily && $article) Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(2));
+                } catch (ImagePendingException|LocalAiPending $pending) {
+                    if ($daily && $article && $pending instanceof LocalAiPending && $pending->jobId) {
+                        $waiting[$article->id]=['job'=>$pending->jobId,'until'=>now()->addMinutes(30)->timestamp];
+                        Cache::put($waitKey,$waiting,now()->addHour());
+                    } elseif ($daily && $article) {
+                        Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(2));
+                    }
                     continue;
                 } catch (GeminiTemporaryException $error) {
                     $retry = $availability->deferNewsText($error);
