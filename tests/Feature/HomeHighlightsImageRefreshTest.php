@@ -21,7 +21,7 @@ class HomeHighlightsImageRefreshTest extends TestCase {
   DB::table('user_article_likes')->insert(['article_id'=>$liked->id,'user_id'=>$user->id,'created_at'=>now()]);
   $finder=app(ArticlePhotoFinder::class);$this->assertFalse($finder->current($daily));$this->assertTrue($finder->available($daily));
   $cards=app(DailySpotlight::class)->highlights();$this->assertSame(['daily','reads','likes'],array_column($cards,'kind'));$this->assertSame([$daily->id,$read->id,$liked->id],array_map(fn($c)=>$c['article']->id,$cards));
-  foreach(['/' => ['Lichtpuntje van de dag','Meest gelezen · 7 dagen','Meeste likes · 7 dagen'],'/en'=>['Bright spot of the day','Most read · 7 days','Most liked · 7 days']] as $url=>$labels){$r=$this->get($url)->assertOk()->assertSee('id="dailyHighlights"',false);foreach($labels as $label)$r->assertSee($label);foreach([$daily,$read,$liked] as $a)$r->assertSee('data-feature-card="'.$a->id.'"',false);}
+  foreach(['/' => ['Lichtpuntje van de dag','Meest gelezen · 7 dagen','Meeste lichtpuntjes · 7 dagen'],'/en'=>['Bright spot of the day','Most read · 7 days','Most bright points · 7 days']] as $url=>$labels){$r=$this->get($url)->assertOk()->assertSee('id="dailyHighlights"',false);foreach($labels as $label)$r->assertSee($label);foreach([$daily,$read,$liked] as $a)$r->assertSee('data-feature-card="'.$a->id.'"',false);}
   $this->assertFalse($finder->current($daily->fresh()));Http::assertNothingSent();
  }
  public function test_failed_refresh_and_changed_provider_do_not_remove_existing_daily_edition():void {

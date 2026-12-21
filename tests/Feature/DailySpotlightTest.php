@@ -11,7 +11,7 @@ class DailySpotlightTest extends TestCase {
  protected function setUp():void {parent::setUp();config(['news-feeds.sources.fixture'=>['hosts'=>['example.com','example.test'],'paths'=>['/'],'automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/policy','reviewed'=>'2026-10-01']]);config(['cache.default'=>'array']);$this->travelTo(\Carbon\Carbon::parse('2026-10-14 10:00:00','Europe/Amsterdam'));$this->mock(ArticlePhotoFinder::class,fn($m)=>$m->shouldReceive('available')->andReturn(true));Http::preventStrayRequests();Sleep::fake();}
  protected function tearDown():void {$this->travelBack();parent::tearDown();}
  private function user(bool $admin=true):User{return User::forceCreate(['name'=>'Sunny','email'=>bin2hex(random_bytes(6)).'@example.com','password'=>'TestPassword123','email_verified_at'=>now(),'community_accepted_at'=>now(),'is_admin'=>$admin]);}
- private function story(array $extra=[]):Article {return Article::create($extra+['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Happy news','source_name'=>'Source','source_attribution'=>['source_key'=>'fixture','verified_item'=>true,'author'=>'Test','text_hash'=>hash('sha256',''),'original_url'=>'https://example.com/news'],'source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now()->subHours(2),'daily_score'=>85,'daily_reason'=>['nl'=>'Breed en hoopvol','en'=>'Broad and hopeful'],'daily_scored_at'=>now(),'photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true],'nl'=>['title'=>'Een zonnig verhaal','teaser'=>'Een mooie ontwikkeling','body'=>['Een betrouwbaar positief verhaal.']],'en'=>['title'=>'A sunny story','teaser'=>'A lovely development','body'=>['A reliable uplifting story.']]]);}
+ private function story(array $extra=[]):Article {$suffix=" ".bin2hex(random_bytes(5));return Article::create($extra+['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Happy news'.$suffix,'source_name'=>'Source','source_attribution'=>['source_key'=>'fixture','verified_item'=>true,'author'=>'Test','text_hash'=>hash('sha256',$extra['source_description']??''),'original_url'=>'https://example.com/news'],'source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now()->subHours(2),'daily_score'=>85,'daily_reason'=>['nl'=>'Breed en hoopvol','en'=>'Broad and hopeful'],'daily_scored_at'=>now(),'photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true],'nl'=>['title'=>'Een zonnig verhaal'.$suffix,'teaser'=>'Een mooie ontwikkeling','body'=>['Een betrouwbaar positief verhaal.']],'en'=>['title'=>'A sunny story'.$suffix,'teaser'=>'A lovely development','body'=>['A reliable uplifting story.']]]);}
  private function edition(Article $a,string $day='2026-10-13'):void {DB::table('daily_spotlights')->insert(['edition_date'=>$day,'article_id'=>$a->id,'category'=>$a->origin==='community'?'community':$a->category,'is_daily'=>true,'manual'=>false,'created_at'=>now(),'updated_at'=>now()]);}
  public function test_choice_is_stable_and_prefers_recent_broad_quality_without_ai_calls():void {
   $fresh=$this->story(['daily_score'=>85]);$old=$this->story(['daily_score'=>99,'published_at'=>now()->subDays(3)]);$this->story(['daily_score'=>100,'status'=>'pending']);
@@ -67,7 +67,7 @@ class DailySpotlightTest extends TestCase {
   $cards=app(DailySpotlight::class)->highlights();
   $this->assertSame(['daily','reads','likes_total'],array_column($cards,'kind'));
   $this->assertSame($liked->id,$cards[2]['article']->id);
-  $this->get('/')->assertOk()->assertSee('Meeste likes')->assertSee('20 likes in totaal');
+  $this->get('/')->assertOk()->assertSee('Meeste lichtpuntjes')->assertSee('data-feature-card="'.$liked->id.'"',false);
  }
  public function test_manual_override_is_admin_only_and_cannot_feature_hidden_story():void {
   $first=$this->story();$next=$this->story(['category'=>'people','daily_score'=>90]);
@@ -82,7 +82,7 @@ class DailySpotlightTest extends TestCase {
   $this->artisan('news:spotlight-score',['--limit'=>1])->assertExitCode(0);$this->assertSame(92,$a->fresh()->daily_score);
   $this->get('/')->assertOk()->assertSee('Lichtpuntje van de dag')->assertSee('data-feature-story="'.$a->id.'"',false)->assertSee('Jouw Lichtpuntje')->assertDontSee('id="earnTitle"',false);
   $this->get('/en')->assertOk()->assertSee('Bright spot of the day')->assertSee('A sunny story');
-  $this->get('/nl/onderwerp/nature')->assertOk()->assertDontSee('id="dailyHighlights"',false);
+  $this->get('/nl/onderwerp/nature')->assertOk()->assertSee('data-feature-card="'.$a->id.'"',false)->assertDontSee('class="card" data-read="'.$a->id.'"',false);
  }
  public function test_scoring_invalid_result_does_not_modify_publication_or_translations():void {
   $a=$this->story(['daily_score'=>null,'daily_scored_at'=>null]);$before=$a->nl;
@@ -90,11 +90,17 @@ class DailySpotlightTest extends TestCase {
   $this->artisan('news:spotlight-score',['--limit'=>1])->assertExitCode(1);$a->refresh();$this->assertSame('published',$a->status);$this->assertSame($before,$a->nl);$this->assertNull($a->daily_score);
  }
  public function test_new_news_gets_its_score_in_the_same_ai_request_without_extra_calls():void {
-  config(['news.gemini_key'=>'test-key','news.gemini_model'=>'test-model']);
+  config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'news.gemini_enabled'=>false,'openai.enabled'=>false]);
   $a=$this->story(['status'=>'pending','daily_score'=>null,'daily_scored_at'=>null,'source_description'=>str_repeat('A reliable positive development. ',10)]);
   $text=['title'=>'Goed nieuws','teaser'=>'Een mooie ontwikkeling','body'=>['Een betrouwbare samenvatting.']];
-  Http::fake(['generativelanguage.googleapis.com/*'=>Http::response(['candidates'=>[['finishReason'=>'STOP','content'=>['parts'=>[['text'=>json_encode(['decision'=>'suitable','reason'=>'Positief','category'=>'nature','nl'=>$text,'en'=>$text,'daily_score'=>93,'daily_reason_nl'=>'Breed en hoopvol','daily_reason_en'=>'Broad and hopeful'])]]]]]])]);
-  app(NewsImporter::class)->assess($a);$a->refresh();$this->assertSame('published',$a->status);$this->assertSame(93,$a->daily_score);Http::assertSentCount(1);
+  $en=['title'=>'Good news','teaser'=>'A welcome change','body'=>['A reliable summary.']];
+  $this->mock(\App\Services\LocalAi::class,function($m)use($text,$en){
+   $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data,$schema)=>isset($schema['properties']['daily_score']))
+     ->andReturn(['decision'=>'suitable','reason'=>'Positief','category'=>'nature','nl'=>$text,'en'=>$en,'daily_score'=>93,'daily_focus'=>'nature_animals','daily_reason_nl'=>'Breed en hoopvol','daily_reason_en'=>'Broad and hopeful']);
+   $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$text,'en'=>$en]);
+   $m->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+  });
+  app(NewsImporter::class)->assess($a);$a->refresh();$this->assertSame('published',$a->status);$this->assertSame(93,$a->daily_score);Http::assertNothingSent();
  }
  public function test_invalid_optional_score_does_not_turn_approved_news_into_a_moderation_failure():void {
   $fields=DailyStoryScore::optionalFields(['daily_score'=>120]);$this->assertNull($fields['daily_score']);$this->assertNull($fields['daily_scored_at']);
@@ -103,14 +109,14 @@ class DailySpotlightTest extends TestCase {
  public function test_drawn_illustrations_have_no_repeated_caption_but_other_generated_images_keep_theirs():void {
   $a=$this->story(['photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true,'style'=>'lichtpunt-paper-v1']]);
   $html=$this->get('/')->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));
-  $this->assertStringNotContainsString('AI-gegenereerde illustratie',$body);$this->assertStringContainsString('Onze afbeeldingen worden gemaakt met AI',$body);
+  $this->assertStringNotContainsString('AI-gegenereerde illustratie',$body);$this->assertStringContainsString('Ik maak de afbeeldingen met AI',$body);
   $html=$this->get(\App\Support\StorySeo::path($a))->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));$this->assertStringNotContainsString('AI-gegenereerde illustratie',$body);$this->assertStringNotContainsString('Met AI gemaakte samenvatting',$body);
   $a->update(['photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true,'style'=>'older-realistic-style']]);
-  $html=$this->get(\App\Support\StorySeo::path($a))->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));$this->assertStringContainsString('AI-gegenereerde illustratie',$body);
+  $html=$this->get(\App\Support\StorySeo::path($a))->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));$this->assertStringContainsString('AI-beeld: lees hoe we AI gebruiken',$body);
  }
 
  public function test_paper_moment_strip_follows_first_three_articles_and_contains_only_shared_approved_moments():void {
-  for($i=0;$i<5;$i++)$this->story();
+  for($i=0;$i<7;$i++)$this->story();
   $u=$this->user(false);
   foreach([
    ['body'=>'PUBLIC_PAPER_MOMENT','visibility'=>'public','status'=>'approved'],
