@@ -254,6 +254,31 @@ class DailyNewsStockTest extends TestCase
         $this->assertNull($article->story_country);
     }
 
+    public function test_game_event_reaches_review_ahead_of_a_full_page_of_journal_articles(): void
+    {
+        $rights=['automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/rights','reviewed'=>now()->toDateString()];
+        config(['news-feeds.sources'=>[
+            'journal'=>['name'=>'Journal','language'=>'en','editorial_markup'=>'open-journal-systems']+$rights,
+            'studio'=>['name'=>'Studio','language'=>'en','editorial_markup'=>'godot-news']+$rights,
+        ]]);
+        foreach (range(0,100) as $index) {
+            $url='https://example.test/'.$index;
+            DB::table('news_feed_entries')->insert([
+                'source_key'=>$index===100?'studio':'journal','url'=>$url,'url_hash'=>hash('sha256',$url),
+                'title'=>$index===100?'Godot Wild Jam #100':'Game jam research','body'=>'A group of friends.','category'=>'games',
+                'regions'=>'[]','places'=>'[]','published_at'=>now()->subMinutes($index),
+                'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        app(\App\Services\NewsFeeds\Rights::class)->shouldReceive('original')->once()->with($url,'studio')
+            ->andReturn(['title'=>'Godot Wild Jam #100','body'=>'Teams create games together.',
+                'published_at'=>now()->subMinutes(100),'attribution'=>['source_key'=>'studio']]);
+        app(\App\Services\NewsDuplicates::class)->shouldReceive('find')->once()->andReturnNull();
+        $article=app(\App\Services\NewsFeeds\Pool::class)->select(null,'games');
+        $this->assertSame('Studio',$article->source_name);
+        $this->assertSame('pending',$article->status);
+    }
+
     public function test_short_two_paragraph_story_needs_a_heading_in_each_language(): void {
         $article=new Article(['origin'=>'news']);
         $text=[

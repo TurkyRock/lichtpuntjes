@@ -40,6 +40,9 @@ POLICY;
     public const MISSING_ANCHOR = 'koppel elke uitleg aan een eigen woord of korte passage in de tekst';
 
     private const DELIGHT = [
+        'game jam', 'gamejam', 'wild jam', 'bevy jam', 'game showcase', 'indie showcase',
+        'playable demo', 'speelbare demo', 'co-op adventure', 'co-op game', 'gamefestival',
+        'cozy game', 'cosy game', 'nieuwe game', 'new indie game', 'game festival',
         'aan het lachen', 'schaterlach', 'lachsalvo', 'grappige', 'komische', 'hilarisch',
         'ondeugende', 'onverwachte bezoeker', 'bijzondere vriendschap', 'onwaarschijnlijke vrienden',
         'made everyone laugh', 'burst out laughing', 'harmless prank', 'playful surprise',
@@ -58,6 +61,8 @@ POLICY;
     ];
 
     private const SPECIALIST = [
+        'game-based learning', 'game based learning', 'effectiveness of', 'gamification in education',
+        'release candidate:', 'maintenance release',
         'meta-analysis', 'systematic review', 'randomized trial', 'cohort study', 'statistical model',
         'meta-analyse', 'literatuuronderzoek', 'cohortstudie', 'moleculair mechanisme', 'onderzoek naar',
     ];

@@ -350,6 +350,35 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($nl,$candidate->fresh()->nl);
     }
 
+    public function test_short_game_story_can_gain_a_sourced_detail_only_after_bilingual_audit(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>false,
+            'openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        foreach ([true,false] as $supported) {
+            $article=$this->story('games','pending');
+            $source='Tijdens een spelletjesweekend in Utrecht werken teams aan een nieuw spel. Iedere groep krijgt twee dagen om het spel te maken en te laten zien.';
+            $article->update(['source_title'=>'Samen games maken','source_description'=>$source,
+                'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+            $nl=['title'=>'Samen een spel bedenken','teaser'=>'Teams komen naar Utrecht.','body'=>['In Utrecht bedenken spelers dit weekend samen een game.']];
+            $en=['title'=>'Designing a game together','teaser'=>'Teams meet in Utrecht.','body'=>['Players in Utrecht are making a game together this weekend.']];
+            $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$supported,$source){
+                $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt)=>str_contains($prompt,'playable demos'))
+                    ->andReturn(['decision'=>'suitable','category'=>'games','reason'=>'Samen spelen','nl'=>$nl,'en'=>$en]);
+                $nl['body'][]=$supported?'Na twee dagen toont ieder team zijn spel.':'De winnaars krijgen een reis naar Japan.';
+                $en['body'][]=$supported?'Each team shows its game after two days.':'The winners get a trip to Japan.';
+                $nl['headings']=['','De uitdaging'];$en['headings']=['','The challenge'];
+                $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                    str_contains($prompt,'one additional fun fact') && str_contains($prompt,'keep one paragraph') && $data['source']['description']===$source)
+                    ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+                $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                    $data['candidate']['nl']===$nl && $data['candidate']['en']===$en && $data['source']['description']===$source)
+                    ->andReturn(['facts_supported'=>$supported,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>$supported?'':'De reis staat niet in de bron.']);
+            });
+            app(NewsImporter::class)->assess($article,true,'news_ready');
+            $this->assertSame($supported?'news_ready':'error',$article->fresh()->status);
+        }
+    }
+
     public function test_local_second_opinion_reconsiders_rejection_before_editing_and_audit(): void
     {
         config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,

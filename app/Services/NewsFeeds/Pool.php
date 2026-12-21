@@ -190,10 +190,15 @@ class Pool
                 $placeholders=implode(',',array_fill(0,count($preferredSources),'?'));
                 $rows->orderByRaw("CASE WHEN source_key IN ($placeholders) THEN 0 ELSE 1 END",$preferredSources);
             }
+            $gameJournals=$category==='games' ? $approvedSources->where('editorial_markup','open-journal-systems')->keys()->all() : [];
             if ($regional===null && config('news_stock.enabled')) {
                 // Keep fresh candidates ahead of background pieces within the preferred geography.
                 $rows->orderByRaw('CASE WHEN published_at >= ? THEN 0 ELSE 1 END',
                     [now()->subDays((int)config('news_stock.source_days',60))]);
+                if ($gameJournals) {
+                    $placeholders=implode(',',array_fill(0,count($gameJournals),'?'));
+                    $rows->orderByRaw("CASE WHEN source_key IN ($placeholders) THEN 1 ELSE 0 END",$gameJournals);
+                }
                 \App\Services\NewsEditorialQuality::prioritizeSourceTitles($rows,feed:true);
             }
             $rows=$rows->latest('published_at')->limit(100)->get();
@@ -208,6 +213,7 @@ class Pool
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
                 $rows=$rows->sortBy(fn($r)=>(
                     \App\Services\NewsEditorialQuality::topicRank($r->title,$r->body)/2
+                    +(in_array($r->source_key,$gameJournals,true)?4:0)
                 )-($topics && $tips->matches($r->title,$topics)?3:0)+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
                     +($preferredSources && !in_array($r->source_key,$preferredSources,true)?4:0));
             }
