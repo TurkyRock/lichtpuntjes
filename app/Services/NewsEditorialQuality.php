@@ -52,6 +52,8 @@ POLICY;
     ];
 
     private const EVERYDAY_JOY = [
+        'serious request', 'inzamelingsactie', 'benefietactie', 'vrijwilligersprijs',
+        'gratis reparatie', 'buren helpen elkaar', 'geld op voor', 'vrijwilligers in het zonnetje',
         'vrienden voor het leven', 'vriendschap', 'buren verrassen', 'verrast met', 'maatjesproject',
         'samen eten', 'samen koken', 'buurtmaaltijd', 'wandelen met', 'samen wandelen', 'wandelgroep',
         'een klein gebaar', 'maakt de dag', 'een glimlach', 'vrienden maken', 'omkijken naar elkaar',

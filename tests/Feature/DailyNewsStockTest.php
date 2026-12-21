@@ -53,6 +53,12 @@ class DailyNewsStockTest extends TestCase
     public function test_light_stories_surface_before_the_feed_cutoff_in_both_languages(): void
     {
         $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $this->assertSame('people',$pool->categoryForSource('rotterdam','Serious Request: Rotterdam komt in actie voor kinderen',''));
+        $this->assertSame('people',$pool->categoryForSource('rotterdam','Gratis reparatie van fietslampjes','Tijdens het festival.'));
+        $this->assertSame('people',$pool->categoryForSource('utrecht','Stedelijke onderscheiding voor een vrijwilliger','Een cultureel project.'));
+        $this->assertSame('energy',$pool->categoryForSource('rotterdam','Afval rond de feestdagen','Het milieupark is natuurlijk open.'));
+        $this->assertNotSame('nature',$pool->categoryForSource('rotterdam','Controle bij bedrijven','Dat kan natuurlijk ook.'));
+        $this->assertSame('nature',$pool->categoryForSource('rotterdam','In het stadspark',''));
         $this->assertSame('nature',$pool->categoryForSource('untagged','Nieuwe vlindersoort ontdekt',''));
         $this->assertSame('people',$pool->categoryForSource('untagged','A shared meal','An unexpected friendship began here.'));
         $entries=[];

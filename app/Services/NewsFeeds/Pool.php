@@ -118,6 +118,7 @@ class Pool
     private function localTopic(string $title): ?string
     {
         return match (true) {
+            (bool)preg_match('/\b(?:serious request|inzamelingsactie|benefietactie|komt in actie voor|komen in actie voor|geld op voor|vrijwilligersprijs|stedelijke onderscheiding voor|gratis reparatie|buren helpen elkaar)\b/iu',$title) => 'people',
             (bool)preg_match('/\b(?:gamejam|gamebeurs|gamefestival|gameontwikkelaar|gameclub|computerspel|videospel|game-engine|gamingtoernooi|esport)s?\b/iu',$title) => 'games',
             (bool)preg_match('/\b(?:sportpark|sportclub|sporthal|sportvereniging|sportdag|sportveld|sporttoernooi|schaatsbaan|wielerronde|wielrennen|voetbalclub|hockeyclub|tennisclub|zwemles|zwemdiploma|marathon|atletiek|volleybal|handbal|korfbal|ijshockey|huldiging van sporters)(?:en|s|pen|den|sen)?\b/iu',$title) => 'sport',
             (bool)preg_match('/\b(?:cabaret|komedie|toneelstuk|filmfestival|bioscoop|bibliotheek|bibliotheken|concert|orkest|koor|zangkoor|tentoonstelling|expositie|voorleesfeest|boekpresentatie|openluchtconcert|dansvoorstelling|podcast|stripboek|cultuurprijs)(?:en|s)?\b/iu',$title) => 'media',
@@ -148,7 +149,8 @@ class Pool
 
     private function category(string $text):?string {
         if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities|events?)|game[ -](?:preservation|accessibility|developers?|engines?|jams?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
-        if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
+        if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur(?!lijk|kunde)|dieren|bloemen|\b(?:stads|wijk|buurt|dieren|nationaal )?park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
+        if(preg_match('/\b(?:milieupark|milieustraat|afvalscheiding)\b/iu',$text))return 'energy';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid|\b(?:green buildings?|low.carbon construction|material reuse|repair caf[eé]s?|waste reduction|afvalpreventie|circulair bouwen|biobased bouwen)\b/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/\bsport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
