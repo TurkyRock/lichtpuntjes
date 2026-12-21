@@ -25,7 +25,8 @@ class DailySpotlight {
     $used=DB::table('daily_spotlights')->where('edition_date','>=',now('Europe/Amsterdam')->subDays(30)->toDateString())->whereNotNull('article_id')->pluck('article_id')->all();
     $query=Article::visible()->where('daily_score','>=',75)->whereBetween('published_at',[now()->subDays(7),now()])->whereNotIn('id',$used);
     if($previous?->category)$query->where(function($q)use($previous){if($previous->category==='community')$q->where('origin','!=','community');else $q->where('origin','community')->orWhere('category','!=',$previous->category);});
-    $query->orderByRaw('CASE WHEN published_at >= ? THEN 0 ELSE 1 END',[now()->subHours(48)])->orderByDesc('daily_score')->orderByDesc('published_at')->orderByDesc('id');
+    $query->orderByRaw('CASE WHEN published_at >= ? THEN 0 ELSE 1 END',[now()->subHours(48)]);
+    NewsEditorialQuality::prioritizeSourceTitles($query)->orderByDesc('daily_score')->orderByDesc('published_at')->orderByDesc('id');
     foreach($query->cursor() as $candidate)if($this->dailyUsable($candidate)){$chosen=$candidate;break;}
    }
    if(!$chosen){

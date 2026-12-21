@@ -26,6 +26,7 @@ class DailyFeaturePolicy
         }
         // Older scores are not evidence of the new editorial focus. Require a concrete
         // warm/nature cue; an ambiguous old article stays in the ordinary feed instead.
+        if (preg_match('/\b(?:aan het lachen|schaterlach|lachsalvo|komische verrassing|made everyone laugh|burst out laughing|unlikely friends|nieuwe diersoort|new species)\b/u',$head)) return true;
         return (bool) preg_match('~\b(?:buurt(?:tuin|bewoners|feest|initiatief)?|vrijwilliger\w*|vriend(?:elijk\w*|schap|en)?|glimlach\w*|liefde|lief(?:s|devol)?|zonnig\w*|klein(?:e)? geluk\w*|natuur(?:herstel|gebied)?|biodiversiteit|bos(?:sen)?|bloemen?|bloesem|tuin(?:en)?|dieren?|dierentuin|vogel\w*|zeehond\w*|schildpad\w*|eekhoorn\w*|gered|redding|terugkeer|herstelt|herstel|samen genieten|speel(?:tuin|plezier)|muziek|kunst|creatief|creativiteit|neighbou?r\w*|volunteer\w*|kindness|friendship|smil\w*|sunny|garden\w*|flowers?|wildlife|animals?|birds?|forest\w*|rescue\w*|recover\w*|nature|playground|creativity)\b~u', $head);
     }
 

@@ -8,15 +8,28 @@ use Illuminate\Support\Facades\{DB,Http};
 use Illuminate\Support\Sleep;
 class DailySpotlightTest extends TestCase {
  use RefreshDatabase;
- protected function setUp():void {parent::setUp();config(['cache.default'=>'array']);$this->travelTo(\Carbon\Carbon::parse('2026-10-14 10:00:00','Europe/Amsterdam'));$this->mock(ArticlePhotoFinder::class,fn($m)=>$m->shouldReceive('available')->andReturn(true));Http::preventStrayRequests();Sleep::fake();}
+ protected function setUp():void {parent::setUp();config(['news-feeds.sources.fixture'=>['hosts'=>['example.com','example.test'],'paths'=>['/'],'automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.test/policy','reviewed'=>'2026-10-01']]);config(['cache.default'=>'array']);$this->travelTo(\Carbon\Carbon::parse('2026-10-14 10:00:00','Europe/Amsterdam'));$this->mock(ArticlePhotoFinder::class,fn($m)=>$m->shouldReceive('available')->andReturn(true));Http::preventStrayRequests();Sleep::fake();}
  protected function tearDown():void {$this->travelBack();parent::tearDown();}
  private function user(bool $admin=true):User{return User::forceCreate(['name'=>'Sunny','email'=>bin2hex(random_bytes(6)).'@example.com','password'=>'TestPassword123','email_verified_at'=>now(),'community_accepted_at'=>now(),'is_admin'=>$admin]);}
- private function story(array $extra=[]):Article {return Article::create($extra+['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Happy news','source_name'=>'Source','source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now()->subHours(2),'daily_score'=>85,'daily_reason'=>['nl'=>'Breed en hoopvol','en'=>'Broad and hopeful'],'daily_scored_at'=>now(),'photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true],'nl'=>['title'=>'Een zonnig verhaal','teaser'=>'Een mooie ontwikkeling','body'=>['Een betrouwbaar positief verhaal.']],'en'=>['title'=>'A sunny story','teaser'=>'A lovely development','body'=>['A reliable uplifting story.']]]);}
+ private function story(array $extra=[]):Article {return Article::create($extra+['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Happy news','source_name'=>'Source','source_attribution'=>['source_key'=>'fixture','verified_item'=>true,'author'=>'Test','text_hash'=>hash('sha256',''),'original_url'=>'https://example.com/news'],'source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now()->subHours(2),'daily_score'=>85,'daily_reason'=>['nl'=>'Breed en hoopvol','en'=>'Broad and hopeful'],'daily_scored_at'=>now(),'photo'=>['url'=>'/news-images/'.str_repeat('a',64).'.png','generated'=>true],'nl'=>['title'=>'Een zonnig verhaal','teaser'=>'Een mooie ontwikkeling','body'=>['Een betrouwbaar positief verhaal.']],'en'=>['title'=>'A sunny story','teaser'=>'A lovely development','body'=>['A reliable uplifting story.']]]);}
  private function edition(Article $a,string $day='2026-10-13'):void {DB::table('daily_spotlights')->insert(['edition_date'=>$day,'article_id'=>$a->id,'category'=>$a->origin==='community'?'community':$a->category,'is_daily'=>true,'manual'=>false,'created_at'=>now(),'updated_at'=>now()]);}
  public function test_choice_is_stable_and_prefers_recent_broad_quality_without_ai_calls():void {
   $fresh=$this->story(['daily_score'=>85]);$old=$this->story(['daily_score'=>99,'published_at'=>now()->subDays(3)]);$this->story(['daily_score'=>100,'status'=>'pending']);
   $service=app(DailySpotlight::class);$this->assertSame($fresh->id,$service->choose()->article_id);
   $this->story(['daily_score'=>100]);$this->assertSame($fresh->id,$service->choose()->article_id);$this->assertSame(1,DB::table('daily_spotlights')->count());Http::assertNothingSent();
+ }
+ public function test_funny_story_wins_among_recent_eligible_features_without_overriding_manual_choice():void {
+  $study=$this->story(['daily_score'=>98,'source_title'=>'Systematic review of friendship']);
+  $this->story(['daily_score'=>74,'source_title'=>'An unlikely friendship']);
+  $this->story(['daily_score'=>99,'source_title'=>'An unlikely friendship','hidden_at'=>now()]);
+  $light=$this->story(['daily_score'=>83,'source_title'=>'Een geit krijgt de hele straat aan het lachen',
+   'nl'=>['title'=>'Een geit op visite','teaser'=>'Ze kwam onverwacht op bezoek.','body'=>['Een geit liep de winkel binnen.']],
+   'en'=>['title'=>'A visiting goat','teaser'=>'An unexpected guest.','body'=>['A goat walked into the shop.']]]);
+  $service=app(DailySpotlight::class);
+  $this->assertSame($light->id,$service->choose()->article_id);
+  $this->assertSame($study->id,$service->choose(true,$study)->article_id);
+  $this->assertSame($study->id,$service->choose()->article_id);
+  Http::assertNothingSent();
  }
  public function test_rotation_excludes_recent_repeats_and_yesterdays_category():void {
   $yesterday=$this->story(['daily_score'=>100]);$this->edition($yesterday);$this->story(['daily_score'=>99,'category'=>'nature']);$other=$this->story(['daily_score'=>80,'category'=>'people']);
