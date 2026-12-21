@@ -213,7 +213,18 @@ class DailyNewsStockTest extends TestCase
                 'status'=>$status,'created_at'=>now(),'updated_at'=>now(),
             ]);
         }
+        foreach (['Nieuwe vlindersoort in de tuin','Een wandelgroep brengt buren samen'] as $lead) {
+            $url='https://example.test/'.md5($lead);
+            DB::table('news_feed_entries')->insert([
+                'source_key'=>'local','url'=>$url,'url_hash'=>hash('sha256',$url),
+                'title'=>'Nieuws uit het dorp','body'=>$lead,'category'=>'science',
+                'regions'=>'[]','places'=>'[]','published_at'=>now()->subHour(),
+                'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
         app(\App\Services\NewsFeeds\Pool::class)->collect();
+        $this->assertDatabaseHas('news_feed_entries',['status'=>'queued','category'=>'nature','body'=>'Nieuwe vlindersoort in de tuin']);
+        $this->assertDatabaseHas('news_feed_entries',['status'=>'queued','category'=>'people','body'=>'Een wandelgroep brengt buren samen']);
         $this->assertDatabaseHas('news_feed_entries',['status'=>'queued','category'=>'sport']);
         $this->assertDatabaseHas('news_feed_entries',['status'=>'selected','category'=>'nature']);
         Http::assertNothingSent();

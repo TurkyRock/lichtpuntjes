@@ -102,9 +102,12 @@ class Pool
             preg_match('/^nl(?:[-_]|$)/i',$source['language']??'') && empty($source['category']) && $this->approved($source));
         if ($sources->isEmpty()) return;
         DB::table('news_feed_entries')->whereIn('source_key',$sources->keys())->where('status','queued')
-            ->select(['id','source_key','title','category'])->chunkById(100,function($entries){
+            ->select(['id','source_key','title','category'])->selectRaw('SUBSTR(body,1,320) AS lead')->chunkById(100,function($entries){
                 foreach ($entries as $entry) {
                     $category=$this->localTopic($entry->title);
+                    if (!$category && $entry->category==='science') {
+                        $category=$this->lightTopic($entry->title) ?? $this->lightTopic((string)$entry->lead);
+                    }
                     if (!$category || $category===$entry->category) continue;
                     DB::table('news_feed_entries')->where('id',$entry->id)->where('status','queued')
                         ->where('category',$entry->category)->update(['category'=>$category,'updated_at'=>now()]);
@@ -137,15 +140,20 @@ class Pool
         };
     }
 
-    private function category(string $text):?string {
+    private function lightTopic(string $text):?string {
         if(preg_match('/\b(?:new (?:animal |bird |frog |fish )?species|newly discovered species|nieuwe (?:dier|vogel|vlinder|kever|kikker|vis)soort|dierenopvang|animal rescue)\b/iu',$text))return 'nature';
+        if(preg_match('/\b(?:vriendschap|friendship|maatjesproject|burenhulp|wandelgroep|walking group|samen eten|buren verrassen|vrienden maken|making friends|klein gebaar)\b/iu',$text))return 'people';
+        return null;
+    }
+
+    private function category(string $text):?string {
         if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities|events?)|game[ -](?:preservation|accessibility|developers?|engines?|jams?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid|\b(?:green buildings?|low.carbon construction|material reuse|repair caf[eé]s?|waste reduction|afvalpreventie|circulair bouwen|biobased bouwen)\b/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/\bsport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
-        if(preg_match('/vrijwillig|buurt|community|kindness|volunteer|vriendschap|friendship|maatjesproject|burenhulp|wandelgroep|walking group|samen eten|buren verrassen|vrienden maken|making friends|klein gebaar/iu',$text))return 'people';
-        return null;
+        if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';
+        return $this->lightTopic($text);
     }
     public function paused():bool {
         $s=app(\App\Services\PipelineStatus::class)->snapshot();

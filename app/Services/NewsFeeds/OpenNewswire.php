@@ -8,19 +8,26 @@ final class OpenNewswire
 {
     public const ENDPOINT = 'https://feed.opennewswire.org/api/articles';
     public const SEARCHES = [
-        'games'=>'gaming', 'sport'=>'sport', 'media'=>'museum', 'nature'=>'wildlife',
-        'energy'=>'sustainability', 'people'=>'volunteers', 'science'=>'research',
+        'games'=>['game jam','samen spelen','gaming','cooperative games','spelletjes','funny game','gamefestival','accessible games'],
+        'sport'=>['sportmaatjes','fun run','sport','wandelgroep','sportsmanship','vriendenteam','charity match','walking football'],
+        'media'=>['comedy','cabaret','museum','laughter','humor','street art','buurtfeest','comedy festival'],
+        'nature'=>['new species','dierenopvang','wildlife','playful','animal rescue','nieuwe diersoort','funny animals','terug in het wild'],
+        'energy'=>['repair café','community garden','sustainability','buurtmoestuin','upcycling','ruilwinkel','recycling','hergebruik'],
+        'people'=>['friendship','burenhulp','volunteers','vriendschap','kindness','maatjesproject','unexpected friends','glimlach'],
+        'science'=>['curious animals','beter slapen','citizen science','happiness','animal behaviour','geluk','everyday science','laughter'],
     ];
 
     public function collect(): array
     {
         $counts = ['found'=>0,'queued'=>0,'errors'=>0,'last_http_error'=>null,'unverified_hosts'=>[]];
         $closed=app(\App\Services\DailyNewsStock::class)->closedCategories();
-        foreach (self::SEARCHES as $category=>$term) {
+        $hour=intdiv(now()->timestamp,3600);
+        foreach (self::SEARCHES as $category=>$terms) {
             if (in_array($category,$closed,true)) continue;
+            $term=$terms[$hour % count($terms)];
             Cache::put('news-source-wire:'.$category,['at'=>now()->toIso8601String(),'term'=>$term],now()->addDay());
             try {
-                $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(7)
+                $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(12)
                     ->get(self::ENDPOINT,['search'=>$term,'languages'=>'en,nl','page'=>1,'pageSize'=>25]);
                 $results = $response->json('results');
                 if (!$response->successful() || !is_array($results)) {

@@ -10,6 +10,28 @@ class OpenNewswireTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_hourly_round_rotates_light_topics_and_reports_the_actual_query(): void
+    {
+        config(['cache.default'=>'array']);
+        Http::fake([OpenNewswire::ENDPOINT.'*'=>Http::response(['results'=>[]])]);
+        $this->travelTo(now()->startOfDay());
+        $seen=[];
+        for ($round=0; $round<8; $round++) {
+            app(OpenNewswire::class)->collect();
+            foreach (OpenNewswire::SEARCHES as $category=>$terms) {
+                $term=cache('news-source-wire:'.$category)['term'];
+                $seen[$category][]=$term;
+                Http::assertSent(fn($request)=>$request['search']===$term && $request['languages']==='en,nl');
+            }
+            $this->travel(1)->hours();
+        }
+        Http::assertSentCount(8*count(OpenNewswire::SEARCHES));
+        foreach ($seen as $terms) $this->assertCount(8,array_unique($terms));
+        $this->assertContains('vriendschap',$seen['people']);
+        $this->assertContains('funny animals',$seen['nature']);
+        $this->assertContains('beter slapen',$seen['science']);
+    }
+
     public function test_wire_labels_cannot_approve_an_unknown_publisher_or_replace_original_text(): void
     {
         $url='https://www.utrecht.nl/nieuws/nieuwsbericht-gemeente-utrecht/test-wire';
