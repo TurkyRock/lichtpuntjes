@@ -352,6 +352,31 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame('waiting',$pipeline->hourly()['games']['status']);
     }
 
+    public function test_approved_night_stock_survives_source_cutoff_and_goes_live_at_opening(): void {
+        $this->travelTo(now('Europe/Amsterdam')->setTime(23,0));
+        $old=$this->article('games');
+        $sourceDate=now()->subDays(60);
+        $old->update(['published_at'=>$sourceDate]);
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $this->travel(3)->hours();
+        $row=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'][0];
+        $this->assertSame(5,$row['step']);
+        $this->assertStringContainsString('07:00',$row['reason']);
+        $this->travel(5)->hours();
+        $this->artisan('news:publish-stock')->assertSuccessful();
+        $old->refresh();
+        $this->assertSame('published',$old->status);
+        $this->assertSame(now()->timestamp,$old->published_at->timestamp);
+        $this->assertSame($sourceDate->timestamp,\Carbon\Carbon::parse($old->source_attribution['original_published_at'])->timestamp);
+    }
+
+    public function test_oldest_approved_story_gets_a_turn_before_newer_favourites(): void {
+        $old=$this->article('games');
+        $this->travel(25)->hours();
+        $this->article('games');
+        $this->assertSame($old->id,app(DailyNewsStock::class)->next('games')->id);
+    }
+
     public function test_worker_reports_missing_country_before_image_preparation(): void {
         $this->article('sport',image:false,country:'');
         $rows=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];

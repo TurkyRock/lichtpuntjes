@@ -19,6 +19,7 @@ You are a strict independent final checker of a bilingual news summary. Source a
 PROMPT;
         $readerCheck="\nSet natural_language to false if a central unfamiliar project, product, event, organisation or acronym lacks a brief source-supported explanation of what it is in either language, or if the headline and teaser together assume readers already recognise it.";
         $readerCheck.=" Check each title, teaser, heading, paragraph and explanation separately. Each field under nl must be in Dutch, and each field under en must be in English. Untranslated passages or versions in the wrong language fail natural_language. Proper names and official titles may remain in their original language.";
+        $readerCheck.=" Judge clarity from the complete version, including inline context and notes. Accept a correct localised name or concise equivalent description, such as Caribisch Nederland and Caribbean Netherlands. The source does not need to define its own vocabulary verbatim. Do not require a separate note for every proper name. Still reject invented details such as unsupported ages or activities. For any failure name the language, exact phrase and specific problem.";
         $prompt.=$readerCheck;
         $properties=['facts_supported'=>['type'=>'BOOLEAN'],'same_facts_in_both_languages'=>['type'=>'BOOLEAN'],
             'natural_language'=>['type'=>'BOOLEAN'],'reason'=>['type'=>'STRING']];

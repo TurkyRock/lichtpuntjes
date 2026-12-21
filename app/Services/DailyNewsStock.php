@@ -22,6 +22,7 @@ final class DailyNewsStock
     {
         return $query->where('published_at','<=',now())->where(fn($window)=>$window
             ->where('published_at','>=',now()->subDays((int)config('news_stock.source_days',60)))
+            ->orWhere(fn($approved)=>$approved->where('status','news_ready')->whereNotNull('news_quality_hash'))
             ->orWhere('source_attribution->editorial_format','background'));
     }
     public function candidates(?string $category=null) {
@@ -125,6 +126,10 @@ final class DailyNewsStock
                 (int)(($a->source_attribution['editorial_format']??null)==='background'),
                 NewsEditorialQuality::topicRank((string)$a->source_title,$a->source_description),
             ]);
+        // Give older approvals their turn even when fresh stories keep arriving.
+        $overdue=$eligible->filter(fn($a)=>$a->updated_at?->lte(now()->subDay()))
+            ->sortBy(fn($a)=>[$a->updated_at->timestamp,$a->id])->first();
+        if($overdue)return $overdue;
         $first=$eligible->first();
         if($first===null || $this->geography($first)!=='international')return $first;
 

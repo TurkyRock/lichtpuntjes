@@ -33,14 +33,15 @@ class PublishNewsStock extends Command
                 if(app(NewsDuplicates::class)->hideIfDuplicate($article)){$article->save();continue;}
                 DB::transaction(function()use($article,$slot,$stock,$category){
                     $locked=Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
-                    if($locked->status!=='news_ready' || $locked->hidden_at)return;
+                    if($locked->status!=='news_ready' || $locked->hidden_at || $locked->category!==$category
+                        || $stock->readinessBlocker($locked)!==null)return;
                     $at=now(config('news_stock.timezone'));
                     if($at->toDateString()!==$slot['publication_date'] || $at->hour!==$slot['publication_hour'] || $stock->remaining($category)===0)return;
                     if(DB::table('news_publication_slots')->where($slot)->exists())return;
                     if(!DB::table('news_publication_slots')->insertOrIgnore($slot+['scheduled_hour'=>true,'article_id'=>$locked->id,'created_at'=>now()]))return;
-                    $changes=['status'=>'published'];
-                    if (($locked->source_attribution['editorial_format']??null)==='background') $changes['published_at']=now();
-                    $locked->update($changes);
+                    $attribution=$locked->source_attribution??[];
+                    $attribution['original_published_at']??=$locked->published_at?->toIso8601String();
+                    $locked->update(['status'=>'published','published_at'=>now(),'source_attribution'=>$attribution]);
                     if($locked->fresh()->status!=='published')throw new \RuntimeException('Publicatiecontrole hield artikel tegen.');
                 });
             } finally {$lock->release();}

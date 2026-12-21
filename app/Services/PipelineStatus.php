@@ -239,7 +239,7 @@ final class PipelineStatus
                     && (!\App\Support\StorySeo::readable($article) || !app(NewsTextAudit::class)->current($article)) => [3,'Wacht op eindcontrole van de tekst'],
                 $article->status==='news_ready' && !$job && !$inStockWindow->has($article->id) => [4,'Buiten het publicatievenster'],
                 $article->status==='news_ready' && $blocker===DailyNewsStock::MISSING_COUNTRY => [1,'Wacht op landbepaling voor de nieuwsverdeling'],
-                $article->status==='news_ready' && $job?->status==='applied' => $blocker===null?[5,'Klaar voor publicatie']:[4,'Wacht op publicatiecontrole'],
+                $article->status==='news_ready' && ($blocker===null || $job?->status==='applied') => $blocker===null?[5,'Klaar voor publicatie']:[4,'Wacht op publicatiecontrole'],
                 $article->status==='news_ready' => [4,match($job?->status){
                     'queued'=>'Beeld wacht op ComfyUI', 'processing'=>'ComfyUI maakt het beeld',
                     'generated','completed'=>'Beeld wordt gecontroleerd of gekoppeld',
@@ -255,7 +255,7 @@ final class PipelineStatus
             if ($step===5 && config('news_stock.enabled')) {
                 $reason=match ($hourly[$article->category]['status']??null) {
                     'complete','occupied'=>'Dit uur is al gebruikt voor deze categorie',
-                    'not_started'=>'Buiten de publicatieuren',
+                    'not_started'=>sprintf('Nachtvoorraad, publicatierondes vanaf %02d:00 (Nederlandse tijd)',min(config('news_stock.publication_hours'))),
                     default=>null,
                 };
             }
