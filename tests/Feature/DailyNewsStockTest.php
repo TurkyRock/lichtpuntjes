@@ -50,6 +50,18 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($ids[3],app(DailyNewsStock::class)->next('games')?->id);
     }
 
+    public function test_discovery_keeps_fresh_links_and_finds_new_animal_stories_deep_in_the_archive(): void
+    {
+        $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $urls=array_map(fn($i)=>'https://example.test/news/item-'.$i,range(0,185));
+        $urls[18]='https://example.test/news/first-fledgling';
+        $urls[69]='https://example.test/news/an-unexpected-visitor';
+        $urls[184]='https://example.test/news/frogs-rediscovered-in-backyard';
+        $selected=$pool->discoveryOrder($urls,fn($url)=>!in_array($url,[$urls[0],$urls[18]],true));
+        $this->assertSame([$urls[1],$urls[2],$urls[3],$urls[69],$urls[184]],$selected);
+        $this->assertSame(array_slice($urls,0,5),$pool->discoveryOrder(array_slice($urls,0,10),fn()=>true));
+    }
+
     public function test_light_stories_surface_before_the_feed_cutoff_in_both_languages(): void
     {
         $pool=app(\App\Services\NewsFeeds\Pool::class);

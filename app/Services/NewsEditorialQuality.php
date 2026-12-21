@@ -40,6 +40,9 @@ POLICY;
     public const MISSING_ANCHOR = 'koppel elke uitleg aan een eigen woord of korte passage in de tekst';
 
     private const DELIGHT = [
+        'rediscovered in', 'first fledgling', 'chick hatches', 'years hatches', 'back in the wild',
+        'wildlife haven', 'voor het eerst uitgevlogen', 'uit het ei gekropen', 'jonge otters',
+        'teruggevonden in', 'onverwacht bezoek', 'dierenvrienden', 'bijzondere ontmoeting',
         'game jam', 'gamejam', 'wild jam', 'bevy jam', 'game showcase', 'indie showcase',
         'playable demo', 'speelbare demo', 'co-op adventure', 'co-op game', 'gamefestival',
         'cozy game', 'cosy game', 'nieuwe game', 'new indie game', 'game festival',

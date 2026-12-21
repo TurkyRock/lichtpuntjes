@@ -28,17 +28,19 @@ class Pool
                 $entries=[];
                 if (isset($source['landing'])) {
                     $publisher=app(PublisherArticles::class);
-                    $checked=0;
                     try {$urls=$publisher->discover($source);}
                     catch (\Exception $e) {
                         if (!isset($source['feed'])) throw $e;
                         $urls=[];
                     }
-                    foreach ($urls as $url) {
+                    $available=function(string $url) use ($key): bool {
+                        $hash=hash('sha256',$url);
+                        return !Cache::has('news-source-link-recheck:'.$key.':'.$hash)
+                            && !DB::table('news_feed_entries')->where('url_hash',$hash)->exists();
+                    };
+                    foreach ($this->discoveryOrder($urls,$available) as $url) {
                         $hash=hash('sha256',$url);
                         $deferred='news-source-link-recheck:'.$key.':'.$hash;
-                        if (Cache::has($deferred) || DB::table('news_feed_entries')->where('url_hash',$hash)->exists()) continue;
-                        if ($checked++>=5) break;
                         try {$item=$publisher->read($url,$source);}
                         catch (\Exception) {Cache::put($deferred,true,now()->addHours(4));continue;}
                         if (!$item || $item['published_at']->isFuture() || $item['published_at']->lt(now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))) {
@@ -96,6 +98,28 @@ class Pool
         }
         DB::table('news_feed_entries')->where('published_at','<',now()->subDays(config('news_stock.enabled')?(int)config('news_stock.background_source_days',365):30))->where('status','queued')->delete();
     }
+    // Keep the first three fresh links. Give two later stories a chance before
+    // the five-page budget runs out. The original page still determines eligibility.
+    public function discoveryOrder(array $urls, callable $available): array
+    {
+        $fresh=$priority=$fallback=[];
+        foreach (array_unique($urls) as $url) {
+            if (count($fresh)<3) {
+                if ($available($url)) $fresh[]=$url;
+                continue;
+            }
+            $slug=basename((string)parse_url($url,PHP_URL_PATH));
+            $title=str_replace(['-','_'],' ',rawurldecode($slug));
+            $preferred=\App\Services\NewsEditorialQuality::topicRank($title)<=1;
+            if (!$preferred && count($fallback)>=2) continue;
+            if (!$available($url)) continue;
+            if ($preferred) $priority[]=$url;
+            else $fallback[]=$url;
+            if (count($priority)===2) break;
+        }
+        return array_slice(array_merge($fresh,$priority,$fallback),0,5);
+    }
+
     private function refreshDutchCategories(): void
     {
         $sources=collect(config('news-feeds.sources',[]))->filter(fn($source)=>
