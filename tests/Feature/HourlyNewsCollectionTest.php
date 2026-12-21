@@ -361,9 +361,11 @@ class HourlyNewsCollectionTest extends TestCase
             $article=$this->story('people','pending');
             $this->mock(NewsDuplicates::class,fn($m)=>$m->shouldReceive('hideIfDuplicate')->andReturn(false));
             $this->mock(\App\Services\LocalAi::class,function($m)use($article,$nl,$en,$decision){
-                $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'rejected','category'=>'people','reason'=>'Geen uitkomst']);
+                $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt)=>str_contains($prompt,'one short paragraph per language is enough'))
+                    ->andReturn(['decision'=>'rejected','category'=>'people','reason'=>'Geen uitkomst']);
                 $second=$m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind,$id)=>
                     $kind==='news_repair' && $id===$article->id && isset($schema['properties']['decision'])
+                    && str_contains($prompt,'specific missing fact in Dutch') && str_contains($prompt,'one short paragraph per language is enough')
                     && $data['title']===$article->source_title && !isset($data['prior_review']));
                 if ($decision==='pending') {
                     $second->andThrow(new \App\Services\LocalAiPending(123));
