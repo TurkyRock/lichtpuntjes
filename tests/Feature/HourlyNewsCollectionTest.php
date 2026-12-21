@@ -289,6 +289,18 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame('nature',$pool->categoryForSource('pbl','Wetlands revived',''));
     }
 
+    public function test_game_discovery_includes_official_showcases_and_events_outside_the_latest_feed():void {
+        $source=config('news-feeds.sources.godot-engine-news');
+        $this->assertSame('https://godotengine.org/rss.xml',$source['feed']);
+        Http::fake([
+            'godotengine.org/blog/events/'=>Http::response('<a href="/article/godot-wild-jam-100/">Jam</a><a href="https://example.test/article/other/">Other</a>'),
+            'godotengine.org/blog/showcase/'=>Http::response('<a href="/article/godot-wild-jam-100/">Jam</a><a href="/article/godot-showreel-2026/">Games</a><a href="/download/">Download</a>'),
+        ]);
+        $this->assertSame(['https://godotengine.org/article/godot-wild-jam-100/','https://godotengine.org/article/godot-showreel-2026/'],
+            app(\App\Services\NewsFeeds\PublisherArticles::class)->discover($source));
+        Http::assertSentCount(2);
+    }
+
     public function test_govuk_discovery_filters_old_search_results_before_fetching_article_pages():void {
         $barbel='/government/news/a-christmas-stocking-with-scales-400-barbel-released-into-thames';
         Http::fake(['www.gov.uk/api/search.json*'=>function($request)use($barbel){

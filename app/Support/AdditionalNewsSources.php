@@ -395,6 +395,8 @@ $sources['luanti-blog']=[
 $sources['godot-engine-news']=[
     'automatic'=>true,'name'=>'Godot Engine','hosts'=>['godotengine.org'],'paths'=>['/article/'],
     'feed_hosts'=>['raw.githubusercontent.com'],'feed'=>'https://godotengine.org/rss.xml',
+    'landing'=>'https://godotengine.org/blog/showcase/',
+    'topic_landings'=>['https://godotengine.org/blog/events/'],'topic_landing_limit'=>5,
     'editorial_markup'=>'godot-news','category'=>'games',
     'policy'=>'https://contributing.godotengine.org/en/latest/development/other/website.html',
     'license'=>'MIT','license_url'=>'https://github.com/godotengine/godot-website/blob/master/LICENSE.txt',
