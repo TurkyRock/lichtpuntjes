@@ -138,12 +138,13 @@ class Pool
     }
 
     private function category(string $text):?string {
+        if(preg_match('/\b(?:new (?:animal |bird |frog |fish )?species|newly discovered species|nieuwe (?:dier|vogel|vlinder|kever|kikker|vis)soort|dierenopvang|animal rescue)\b/iu',$text))return 'nature';
         if(preg_match('/\b(?:video[ -]?gam(?:e|es|ing)|videospellen|computerspellen|e-?sports|(?:digital|PC|console|retro|in.person) gaming|gaming (?:clubs?|accessibility|communities|events?)|game[ -](?:preservation|accessibility|developers?|engines?|jams?)|minecraft|videojuegos|jeux vid[eé]o|videogames)\b/iu',$text))return 'games';
         if(preg_match('/wildlife|biodiversity|animals|birds|forest|natuur|dieren|bloemen|park\b|bomen|biodiversiteit|ecosystem|conservation|river restoration|\bwetlands?\b|\bbarbel\b|\bfish (?:released|restocking)\b|\brestock(?:ed|ing)\b/iu',$text))return 'nature';
         if(preg_match('/renewable|solar|clean energy|recycl|hergebruik|duurzaam|zonne.energie|windenergie|biofuels?|biobrandstof|circular economy|circulaire economie|energy transition|energietransitie|textile waste|electric trucks?|energy.efficient|power grid|\b(?:green buildings?|low.carbon construction|material reuse|repair caf[eé]s?|waste reduction|afvalpreventie|circulair bouwen|biobased bouwen)\b/iu',$text))return 'energy';
         if(preg_match('/festival|museum|music|muziek|kunst|theater|culture/iu',$text))return 'media';
         if(preg_match('/\bsport|football|voetbal|athlet|hardloop|basketbal|zwemwedstrijd/iu',$text))return 'sport';
-        if(preg_match('/vrijwillig|buurt|community|kindness|volunteer/iu',$text))return 'people';
+        if(preg_match('/vrijwillig|buurt|community|kindness|volunteer|vriendschap|friendship|maatjesproject|burenhulp|wandelgroep|walking group|samen eten|buren verrassen|vrienden maken|making friends|klein gebaar/iu',$text))return 'people';
         return null;
     }
     public function paused():bool {
@@ -198,7 +199,7 @@ class Pool
                 // Rotate publishers to stop a busy source swallowing all supplement slots.
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
                 $rows=$rows->sortBy(fn($r)=>(
-                    \App\Services\NewsEditorialQuality::preferredTopic($r->title)?0:2
+                    \App\Services\NewsEditorialQuality::topicRank($r->title,$r->body)/2
                 )-($topics && $tips->matches($r->title,$topics)?3:0)+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
                     +($preferredSources && !in_array($r->source_key,$preferredSources,true)?4:0));
             }

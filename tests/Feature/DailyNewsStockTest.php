@@ -32,6 +32,46 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
+    public function test_playful_lead_and_everyday_kindness_beat_a_technical_headline_at_selection_and_publication(): void
+    {
+        $ids=[];
+        foreach ([
+            ['Cohortstudie naar vriendschap','Vrijwilligers vulden vragenlijsten in.'],
+            ['De bibliotheek gaat weer open','De opening is op woensdag.'],
+            ['Een nieuwe wandelgroep','Buren maken samen een wandeling.'],
+            ['Een bijzonder bezoek aan de club','Een loslopende geit kreeg de spelers aan het lachen.'],
+        ] as [$title,$description]) {
+            $a=$this->article();
+            $a->update(['source_title'=>$title,'source_description'=>$description]);
+            $a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
+            $ids[]=$a->id;
+        }
+        $this->assertSame(array_reverse($ids),\App\Services\NewsEditorialQuality::prioritizeSourceTitles(Article::query())->pluck('id')->all());
+        $this->assertSame($ids[3],app(DailyNewsStock::class)->next('games')?->id);
+    }
+
+    public function test_light_stories_surface_before_the_feed_cutoff_in_both_languages(): void
+    {
+        $pool=app(\App\Services\NewsFeeds\Pool::class);
+        $this->assertSame('nature',$pool->categoryForSource('untagged','Nieuwe vlindersoort ontdekt',''));
+        $this->assertSame('people',$pool->categoryForSource('untagged','A shared meal','An unexpected friendship began here.'));
+        $entries=[];
+        foreach (array_merge(array_fill(0,101,'Systematic review of friendship'),[
+            'Een nieuwe vlindersoort op het eiland','An unlikely friendship','Buren verrassen hun buurvrouw',
+            'Simple habits for busy days','Een maatjesproject voor de buurt','A new species of frog',
+        ]) as $index=>$title) {
+            $url='https://example.test/'.$index;
+            $entries[]=['source_key'=>'local','url'=>$url,'url_hash'=>hash('sha256',$url),
+                'title'=>$title,'body'=>'','category'=>'people','regions'=>'[]','places'=>'[]',
+                'published_at'=>now()->subMinutes($index),'status'=>'queued','created_at'=>now(),'updated_at'=>now()];
+        }
+        foreach (array_chunk($entries,50) as $chunk) DB::table('news_feed_entries')->insert($chunk);
+        $first=\App\Services\NewsEditorialQuality::prioritizeSourceTitles(DB::table('news_feed_entries'),feed:true)
+            ->latest('published_at')->limit(6)->pluck('title')->all();
+        $this->assertSame(['Een nieuwe vlindersoort op het eiland','An unlikely friendship','A new species of frog',
+            'Buren verrassen hun buurvrouw','Simple habits for busy days','Een maatjesproject voor de buurt'],$first);
+    }
+
     public function test_shadow_review_stays_out_of_publication_and_yields_to_production(): void
     {
         config(['local-ai.enabled'=>true,'local-ai.news_shadow'=>true,'local-ai.model'=>'qwen3:8b',

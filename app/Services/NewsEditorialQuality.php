@@ -8,8 +8,9 @@ final class NewsEditorialQuality
 {
     public const READER_CONTEXT = 'On first mention, explain what any unfamiliar project, product, organisation, event or acronym is and why it matters here, using a short plain-language description supported by the source. If an unfamiliar name is central, give readers enough context in the headline or teaser to understand the news without recognising the name. Use the same approach in both languages and never guess what a name refers to.';
     public const EXPLANATIONS = 'Keep the main text understandable on its own. For a necessary difficult term or passage, add up to three explanations under explanations in the corresponding language. Each term must be an exact short word or phrase present in a body paragraph; explanation gives the meaning in one plain, short sentence without adding facts about the story. Ordinary amounts, currencies, dates, percentages and familiar units do not need notes. Explain a specialised financial concept only if it is essential to understanding the story. Do not insert asterisks or Markdown yourself. Use an empty explanations array when none is needed.';
-    public const READABILITY = <<<'POLICY'
-Write for curious adult readers with no specialist knowledge. Make the headline and teaser understandable on their own. Lead with the concrete finding in familiar words and explain what the researchers actually observed. Replace unnecessary jargon and keep specialist terms out of the headline and teaser whenever a plain alternative is accurate. Never explain one unfamiliar term with another. Use the same approach in Dutch and English. Use "hing samen met" or "was linked to" for an observed correlation and preserve uncertainty. If the source is too unclear to explain accurately, request review or mark the item insufficient, according to the response schema.
+    public const TONE = 'Lead with the most vivid sourced detail: a kind gesture, an unexpected friendship, what makes a new animal remarkable, or a small idea people can use. Keep the funny turn in both languages when present. Let the scene carry the humour. Never invent jokes, reactions, advice or dialogue, or laugh at someone else’s expense.';
+    public const READABILITY = self::TONE."\n".<<<'POLICY'
+Write for curious adult readers with no specialist knowledge. Make the headline and teaser understandable on their own. For research, explain the observation in familiar words. Replace unnecessary jargon and keep specialist terms out of the headline and teaser whenever a plain alternative is accurate. Never explain one unfamiliar term with another. Use the same approach in Dutch and English. Use "hing samen met" or "was linked to" for an observed correlation and preserve uncertainty. If the source is too unclear to explain accurately, request review or mark the item insufficient, according to the response schema.
 POLICY."\n".self::READER_CONTEXT."\n".self::EXPLANATIONS;
 
     public const POLICY = <<<'POLICY'
@@ -38,6 +39,29 @@ POLICY;
     public const MISSING_HEADING = 'geef een latere alinea een kort, inhoudelijk tussenkopje';
     public const MISSING_ANCHOR = 'koppel elke uitleg aan een eigen woord of korte passage in de tekst';
 
+    private const DELIGHT = [
+        'aan het lachen', 'schaterlach', 'lachsalvo', 'grappige', 'komische', 'hilarisch',
+        'ondeugende', 'onverwachte bezoeker', 'bijzondere vriendschap', 'onwaarschijnlijke vrienden',
+        'made everyone laugh', 'burst out laughing', 'harmless prank', 'playful surprise',
+        'unexpected visitor', 'unlikely friends', 'funny moment', 'cheeky penguin', 'playful otter',
+        'new species', 'newly discovered species', 'nieuwe diersoort', 'nieuwe vogelsoort',
+        'nieuwe kikkersoort', 'nieuwe vissoort', 'nieuwe vlindersoort', 'nieuwe keversoort',
+    ];
+
+    private const EVERYDAY_JOY = [
+        'vrienden voor het leven', 'vriendschap', 'buren verrassen', 'verrast met', 'maatjesproject',
+        'samen eten', 'samen koken', 'buurtmaaltijd', 'wandelen met', 'samen wandelen', 'wandelgroep',
+        'een klein gebaar', 'maakt de dag', 'een glimlach', 'vrienden maken', 'omkijken naar elkaar',
+        'zo maak je', 'tips voor meer rust', 'beter slapen', 'kleine gewoontes', 'samen bewegen',
+        'friendship', 'made their day', 'random act of kindness', 'walking group', 'community dinner',
+        'making friends', 'simple habits', 'sleep better', 'small act of kindness', 'reunited with',
+    ];
+
+    private const SPECIALIST = [
+        'meta-analysis', 'systematic review', 'randomized trial', 'cohort study', 'statistical model',
+        'meta-analyse', 'literatuuronderzoek', 'cohortstudie', 'moleculair mechanisme', 'onderzoek naar',
+    ];
+
     private const WARM_STORY_TOPICS = [
         'new species', 'newly discovered species', 'nieuwe soort', 'nieuwe diersoort',
         'animal rescue', 'rescued', 'released into the wild', 'terug in het wild', 'gered',
@@ -46,30 +70,54 @@ POLICY;
         'volunteer', 'vrijwilliger', 'friendship', 'vriendschap', 'kindness',
         'mutual aid', 'maaltijden delen', 'helps neighbours', 'helps neighbors',
         'buurtinitiatief', 'community clubhouse', 'buurthuis', 'tegen eenzaamheid',
-        'made everyone laugh', 'got a laugh', 'playful surprise', 'harmless prank',
-        'onverwacht grappig', 'schaterlach', 'hilarisch', 'grappige ontmoeting',
-        'aan het lachen', 'op de lachspieren', 'lach op het gezicht', 'lach op hun gezicht',
+        'got a laugh', 'onverwacht grappig', 'op de lachspieren', 'lach op het gezicht', 'lach op hun gezicht',
         'speelse actie', 'komische verrassing', 'brengt een glimlach', 'maakt de dag',
         'burenhulp', 'maatjesproject', 'sportmaatjes', 'vriendenteam', 'samen bewegen',
         'in het zonnetje', 'droom komt uit', 'wens in vervulling', 'weer herenigd',
         'dierenopvang', 'nieuwe vogelsoort', 'nieuwe kikkersoort', 'nieuwe vissoort',
-        'burst out laughing', 'made them smile', 'acts of kindness', 'unlikely friends',
+        'made them smile', 'acts of kindness',
     ];
 
     public static function preferredTopic(string $title): bool
     {
-        foreach (self::WARM_STORY_TOPICS as $topic) {
-            if (str_contains(mb_strtolower($title),$topic)) return true;
-        }
+        if (self::topicRank($title)<3) return true;
         return (bool) preg_match('/\b(?:new species|newly discovered species|nieuwe (?:dier)?soort|rescued|rehabilitated|gered|released into the wild|returned to the wild|terug in het wild|restored habitats?|nature restoration|natuurherstel|community gardens?|buurttuinen?|repair caf[eé]|food banks?|voedselbanken?|volunteers?|vrijwilligers)\b/iu',$title);
+    }
+
+    public static function topicRank(string $title, ?string $body=null): int
+    {
+        $headline=mb_strtolower($title);
+        $lead=mb_strtolower(mb_substr($body??'',0,320));
+        foreach (self::SPECIALIST as $term) {
+            if (str_contains($headline,$term)) return 4;
+        }
+        foreach ([self::DELIGHT,self::EVERYDAY_JOY,self::WARM_STORY_TOPICS] as $rank=>$terms) {
+            foreach ($terms as $term) {
+                if (str_contains($headline,$term) || str_contains($lead,$term)) return $rank;
+            }
+        }
+        return 3;
     }
 
     public static function prioritizeSourceTitles($query, bool $feed=false)
     {
         $column=$feed?'title':'source_title';
-        $matches=implode(' OR ',array_fill(0,count(self::WARM_STORY_TOPICS),"LOWER($column) LIKE ?"));
-        return $query->orderByRaw("CASE WHEN $matches THEN 0 ELSE 1 END",
-            array_map(fn(string $term)=>'%'.$term.'%',self::WARM_STORY_TOPICS));
+        $body=$feed?'body':'source_description';
+        $sql='CASE';
+        $bindings=[];
+        foreach ([4=>self::SPECIALIST,0=>self::DELIGHT,1=>self::EVERYDAY_JOY,2=>self::WARM_STORY_TOPICS] as $rank=>$terms) {
+            $conditions=[];
+            foreach ($terms as $term) {
+                $conditions[]="LOWER($column) LIKE ?";
+                $bindings[]='%'.$term.'%';
+                if ($rank<3) {
+                    $conditions[]="LOWER(SUBSTR($body,1,320)) LIKE ?";
+                    $bindings[]='%'.$term.'%';
+                }
+            }
+            $sql.=' WHEN '.implode(' OR ',$conditions)." THEN $rank";
+        }
+        return $query->orderByRaw($sql.' ELSE 3 END',$bindings);
     }
 
     public function sourceRejection(Article $article): ?string

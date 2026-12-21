@@ -29,7 +29,8 @@ final class LocalTips
                 foreach ($reader->parse($xml, $source) as $entry) {
                     $title = $entry['title'];
                     if ($entry['published_at']->lt(now()->subDays(3))) continue;
-                    if (!NewsEditorialQuality::preferredTopic($title)
+                    if (NewsEditorialQuality::topicRank($title,$entry['body']??null)>1
+                        && !NewsEditorialQuality::preferredTopic($title)
                         && !preg_match('/buurtfeest|inzamelingsactie|benefiet|jubileum|samenwerking|overwinning|kampioen|winterwereld|lichtjesfeest|speeltuin|opgeknapt|buurtbewoners|feestelijk|goede doel|adoptie|bloeit/iu', $title)) continue;
                     $url = explode('?', $entry['url'])[0];
                     $found[$url] = ['title'=>$title, 'outlet'=>$name, 'url'=>$url, 'timestamp'=>$entry['published_at']->timestamp];

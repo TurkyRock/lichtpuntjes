@@ -123,7 +123,7 @@ final class DailyNewsStock
             ->sortBy(fn($a)=>[
                 (int)($counts[$a->source_attribution['source_key']??$a->source_name]??0),
                 (int)(($a->source_attribution['editorial_format']??null)==='background'),
-                NewsEditorialQuality::preferredTopic((string)$a->source_title)?0:1,
+                NewsEditorialQuality::topicRank((string)$a->source_title,$a->source_description),
             ]);
         $first=$eligible->first();
         if($first===null || $this->geography($first)!=='international')return $first;
