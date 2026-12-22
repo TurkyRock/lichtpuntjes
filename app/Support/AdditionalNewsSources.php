@@ -1494,4 +1494,13 @@ foreach (['enkhuizen'=>'Enkhuizen', 'drechterland'=>'Drechterland', 'stedebroec'
         'credit'=>'Gemeente '.$place.' · Samenvatting door Jouw Lichtpuntjes', 'no_endorsement'=>true,
     ];
 }
+$sources['nederlandse-sportraad'] = [
+    'automatic'=>true, 'name'=>'Nederlandse Sportraad', 'hosts'=>['www.nederlandse-sportraad.nl'],
+    'paths'=>['/actueel/nieuws/'], 'landing'=>'https://www.nederlandse-sportraad.nl/actueel',
+    'editorial_markup'=>'government', 'require_cc0_metadata'=>true, 'category'=>'sport',
+    'policy'=>'https://www.nederlandse-sportraad.nl/service/copyright',
+    'license'=>'CC0 1.0', 'license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+    'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-12-22', 'language'=>'nl',
+    'author_required'=>true, 'no_endorsement'=>true,
+];
 return $sources;

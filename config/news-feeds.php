@@ -42,6 +42,8 @@ return [
                 'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/herstel-gaswinning-groningen-en-noord-drenthe',
                 'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/natuur-en-biodiversiteit',
                 'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/energie-thuis',
+                'https://www.rijksoverheid.nl/themas/familie-zorg-en-gezondheid/sport-en-bewegen',
+                'https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/duurzame-economie/circulaire-economie-in-2050',
                 'https://www.rijksoverheid.nl/themas/economie/staatsdeelnemingen',
                 'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/stikstof',
             ],

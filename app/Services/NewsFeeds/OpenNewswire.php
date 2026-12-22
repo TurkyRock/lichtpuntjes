@@ -9,7 +9,7 @@ final class OpenNewswire
     public const ENDPOINT = 'https://feed.opennewswire.org/api/articles';
     public const SEARCHES = [
         'games'=>['game jam','samen spelen','gaming','cooperative games','spelletjes','funny game','gamefestival','accessible games','indie studio','indiegame','Nederlandse gamestudio','playable demo','student game','co-op game'],
-        'sport'=>['sportmaatjes','fun run','sport','wandelgroep','sportsmanship','vriendenteam','charity match','walking football','sportvereniging','jeugdsport','vrijwilligers sportclub','clubhuis','buurttoernooi'],
+        'sport'=>['sportmaatjes','fun run','sport','wandelgroep','sportsmanship','vriendenteam','charity match','walking football','sportvereniging','jeugdsport','vrijwilligers sportclub','clubhuis','buurttoernooi','voetbal sportiviteit','football comeback','schaatsen','speed skating','tennis','basketbal','basketball milestone','sportheld'],
         'media'=>['comedy','cabaret','museum','laughter','humor','street art','buurtfeest','comedy festival','lokaal theater','filmclub','buurtbioscoop','amateurtheater','museumvrijwilligers'],
         'nature'=>['new species','dierenopvang','wildlife','playful','animal rescue','nieuwe diersoort','funny animals','terug in het wild','dierenasiel','egelopvang','vogelopvang','dier gered','dierenambulance','wildlife rehabilitation'],
         'energy'=>['repair café','community garden','sustainability','buurtmoestuin','upcycling','ruilwinkel','recycling','hergebruik','repaircafé','deelbibliotheek','buurtinitiatief','kledingruil','voedsel delen'],
