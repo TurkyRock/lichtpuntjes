@@ -1468,4 +1468,18 @@ $sources['inspectie-gezondheidszorg-jeugd']=[
     'commercial_reuse'=>true,'adaptations'=>true,'reviewed'=>'2026-12-09',
     'author_required'=>true,'language'=>'nl','no_endorsement'=>true,
 ];
+foreach ([
+    'charity-commission'=>['Charity Commission','volunteers','people'],
+    'department-for-education'=>['Department for Education','school sport','sport'],
+    'department-for-transport'=>['Department for Transport','active travel','energy'],
+    'forestry-commission'=>['Forestry Commission','woodland restoration','nature'],
+    'the-national-archives'=>['The National Archives','community archives','media'],
+    'the-national-lottery-community-fund'=>['National Lottery Community Fund','community projects','people'],
+    'homes-england'=>['Homes England','community led housing','people'],
+] as $organisation=>[$name,$term,$category]) {
+    $sources['govuk-initiative-'.$organisation]=array_replace($sources['govuk'],[
+        'name'=>$name,'organisations'=>[$organisation],'gaming_organisation'=>null,
+        'search_term'=>$term,'category'=>$category,'reviewed'=>'2026-12-22',
+    ]);
+}
 return $sources;

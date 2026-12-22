@@ -16,7 +16,8 @@ class OpenNewswireTest extends TestCase
         Http::fake([OpenNewswire::ENDPOINT.'*'=>Http::response(['results'=>[]])]);
         $this->travelTo(now()->startOfDay());
         $seen=[];
-        for ($round=0; $round<8; $round++) {
+        $rounds=max(array_map('count',OpenNewswire::SEARCHES));
+        for ($round=0; $round<$rounds; $round++) {
             app(OpenNewswire::class)->collect();
             foreach (OpenNewswire::SEARCHES as $category=>$terms) {
                 $term=cache('news-source-wire:'.$category)['term'];
@@ -25,8 +26,8 @@ class OpenNewswireTest extends TestCase
             }
             $this->travel(1)->hours();
         }
-        Http::assertSentCount(8*count(OpenNewswire::SEARCHES));
-        foreach ($seen as $terms) $this->assertCount(8,array_unique($terms));
+        Http::assertSentCount($rounds*count(OpenNewswire::SEARCHES));
+        foreach (OpenNewswire::SEARCHES as $category=>$terms) $this->assertEqualsCanonicalizing($terms,array_values(array_unique($seen[$category])));
         $this->assertContains('vriendschap',$seen['people']);
         $this->assertContains('funny animals',$seen['nature']);
         $this->assertContains('beter slapen',$seen['science']);

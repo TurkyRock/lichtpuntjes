@@ -47,10 +47,13 @@ final class NewsProductionReport extends Command
             $this->line('Voor deze datum zijn geen gebeurtenissen vastgelegd.');
             return self::SUCCESS;
         }
-        $jobs = $approved = $failed = [];
+        $jobs = $approved = $failed = $suitable = [];
         foreach (new \SplFileObject($path) as $line) {
             $event = json_decode($line, true);
             if (!is_array($event)) continue;
+            if (($event['event'] ?? null) === 'inhoudelijk_geschikt' && isset($event['article_id'], $event['category'])) {
+                $suitable[$event['article_id']] = $event['category'];
+            }
             if (($event['event'] ?? null) === 'tekstherstel' && isset($event['article_id'])) {
                 $id = $event['article_id'];
                 $status = $event['status'] ?? null;
@@ -93,6 +96,12 @@ final class NewsProductionReport extends Command
             $this->line(sprintf('Herhaald herstel #%d · %d opdrachten · %s', $id, $count,
                 isset($live[$id]) ? 'live' : (isset($approved[$id]) ? 'herstel gekozen' : 'geen keuze voor herstel gelogd op deze dag')));
         }
+        $this->info(sprintf('%d/140 unieke artikelen inhoudelijk geschikt bevonden', count($suitable)));
+        $byCategory = array_count_values($suitable);
+        $this->table(['Categorie', 'Inhoudelijk geschikt'], array_map(
+            fn (string $category) => [$category, $byCategory[$category] ?? 0],
+            NewsCategoryBalance::CATEGORIES
+        ));
         return self::SUCCESS;
     }
 }

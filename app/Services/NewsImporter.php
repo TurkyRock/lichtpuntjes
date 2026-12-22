@@ -230,7 +230,7 @@ PROMPT;
             $compactSystem.="\n".NewsEditorialQuality::READABILITY.substr($system,strlen($editorialInstructions));
             $briefStoryRule=<<<'PROMPT'
 
-Small stories can stand alone. Check whether the source identifies who or what is involved, what happened or is planned, and one specific detail that makes it kind, funny, surprising or useful. If supported and otherwise eligible, one short paragraph per language is enough. Never require statistics, a measured outcome or a research finding. Do not pad the story or invent a benefit. For insufficient evidence, name the subject and identify the specific missing fact in Dutch. For rejection, name the subject and the conflicting editorial criterion. Avoid generic reasons like "te weinig feiten".
+Small stories can stand alone. Check whether the source identifies who or what is involved, what happened or is planned, and one specific detail that makes it kind, funny, surprising or useful. If supported and otherwise eligible, one short paragraph per language is enough. Never require statistics, a measured outcome or a research finding. A specific plan, pilot, invitation or funding announcement qualifies when the source identifies who will do what and whom or what it aims to help. Missing results, participant counts or proof of effect alone are never a reason to decline. A vague aspiration or a promotional claim without a concrete action does not qualify. Do not pad the story or invent a benefit. For insufficient evidence, name the subject and identify the specific missing fact in Dutch. For rejection, name the subject and the conflicting editorial criterion. Avoid generic reasons like "te weinig feiten".
 PROMPT;
             if ($a->category==='games') {
                 $briefStoryRule.="\nFor Games, welcome confirmed new games, playable demos, co-op adventures, creative game jams, community events and engine advances that help players or creators. Explain what people can play, make or do together. Explain a game jam as a short event where people make games. Use plain language and avoid advertising. Routine patches and dry classroom studies alone do not qualify. Mark nostalgic retrospectives retro_game_feature=true.";
@@ -362,6 +362,12 @@ PROMPT;
             }
         }
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
+        if ($a->origin === 'news' && $result['decision'] === 'suitable') {
+            app(NewsProductionLog::class)->record('inhoudelijk_geschikt', [
+                'article_id' => $a->id,
+                'category' => $result['category'],
+            ]);
+        }
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
             Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
