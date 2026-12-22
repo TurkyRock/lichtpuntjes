@@ -397,6 +397,31 @@ class DailyNewsStockTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_source_collection_starts_with_publishers_that_waited_longest(): void
+    {
+        $base = config('news-feeds.sources.govuk');
+        $sources = [];
+        foreach (['recent', 'old', 'new'] as $name) {
+            $host = $name.'.example.test';
+            $sources[$name] = array_replace($base, [
+                'name'=>$name, 'hosts'=>[$host], 'landing'=>'https://'.$host.'/news',
+                'editorial_markup'=>'government', 'reviewed'=>now()->toDateString(),
+            ]);
+        }
+        config(['news-feeds.sources'=>$sources]);
+        DB::table('news_feed_checks')->insert([
+            ['status'=>'ok','source_key'=>'recent','checked_at'=>now()->subHours(2),'new_entries'=>0],
+            ['status'=>'ok','source_key'=>'old','checked_at'=>now()->subHours(4),'new_entries'=>0],
+        ]);
+        Http::fake(['*.example.test/*'=>Http::response('<html></html>')]);
+
+        app(\App\Services\NewsFeeds\Pool::class)->collect();
+
+        $this->assertSame(
+            ['new.example.test','old.example.test','recent.example.test'],
+            Http::recorded()->map(fn ($pair) => parse_url($pair[0]->url(), PHP_URL_HOST))->all(),
+        );
+    }
     public function test_worker_reports_missing_country_before_image_preparation(): void {
         $this->article('sport',image:false,country:'');
         $rows=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];

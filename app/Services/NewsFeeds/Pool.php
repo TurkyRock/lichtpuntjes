@@ -14,12 +14,20 @@ class Pool
         $closed=config('news_stock.enabled')?app(\App\Services\DailyNewsStock::class)->closedCategories():[];
         if (count($closed)===count(\App\Services\NewsCategoryBalance::CATEGORIES)) return;
         $this->refreshDutchCategories();
-        foreach(config('news-feeds.sources',[]) as $key=>$source){
+        $sources = config('news-feeds.sources', []);
+        $lastChecks = DB::table('news_feed_checks')->whereIn('source_key', array_keys($sources))
+            ->pluck('checked_at', 'source_key');
+        // If a round is interrupted, begin the next one with publishers that waited longest.
+        $sourceKeys = array_keys($sources);
+        usort($sourceKeys, fn (string $left, string $right) =>
+            ($lastChecks[$left] ?? '') <=> ($lastChecks[$right] ?? ''));
+        foreach ($sourceKeys as $key) {
+            $source = $sources[$key];
             if (!($source['automatic']??false)) continue;
             if (in_array($source['category']??null,$closed,true)) continue;
             if(!config('news_stock.enabled') && !\App\Support\NewsImportWindow::isOpen())return;
-            $last=DB::table('news_feed_checks')->where('source_key',$key)->first();
-            if($last?->checked_at && \Carbon\CarbonImmutable::parse($last->checked_at)->gt(now()->subMinutes(55)))continue;
+            $lastChecked = $lastChecks[$key] ?? null;
+            if ($lastChecked && \Carbon\CarbonImmutable::parse($lastChecked)->gt(now()->subMinutes(55))) continue;
             $check=['checked_at'=>now(),'new_entries'=>0];
             try{
                 if(!$this->approved($source))throw new \RuntimeException('Rechtencontrole verlopen; bron gepauzeerd.');
