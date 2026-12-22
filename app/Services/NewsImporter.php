@@ -359,7 +359,8 @@ PROMPT;
                 $validator=Validator::make($result,$result['decision']==='suitable'?$draftRules:$decisionRules);
             }
         }
-        if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
+        $decisionValidator = Validator::make($result, $decisionRules);
+        if ($decisionValidator->fails()) throw new RuntimeException('AI-formaatfout: '.$decisionValidator->errors()->toJson());
         if ($a->origin === 'news' && $result['decision'] === 'suitable') {
             $firstApproval = Article::whereKey($a->id)->whereNull('news_first_approved_at')->update([
                 'news_first_approved_at' => now()->utc(),
@@ -372,6 +373,7 @@ PROMPT;
                 ]);
             }
         }
+        if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
             Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
