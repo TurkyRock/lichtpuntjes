@@ -447,8 +447,13 @@ class HourlyNewsCollectionTest extends TestCase
             $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$term){
                 $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Bloemen','nl'=>$nl,'en'=>$en]);
                 $edit=['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en];
-                $m->shouldReceive('ask')->twice()->ordered()->andReturn($edit);
-                $m->shouldReceive('askOnLaptop')->once()->ordered()->andReturn($edit);
+                $m->shouldReceive('ask')->once()->ordered()->andReturn($edit);
+                if ($term!=='Inheemse bloemen') {
+                    $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema)=>
+                        $schema['required']===['nl0','nl1'])->andReturn(['nl0'=>'wilde bijen','nl1'=>$term]);
+                    $m->shouldReceive('ask')->once()->ordered()->andReturn($edit);
+                    $m->shouldReceive('askOnLaptop')->once()->ordered()->andReturn($edit);
+                }
                 $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind)=>
                     $kind==='news_repair' && $schema['required']===['nl0','nl1'] && isset($data['prior_review']))
                     ->andReturn(['nl0'=>'wilde bijen','nl1'=>$term]);
@@ -461,6 +466,39 @@ class HourlyNewsCollectionTest extends TestCase
             app(NewsImporter::class)->assess($article,true,'news_ready');
             $this->assertSame($term==='Inheemse bloemen'?'news_ready':'error',$article->fresh()->status);
         }
+    }
+
+    public function test_both_game_notes_are_added_without_rewriting_the_story_and_checked_again(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        cache()->put('local-ai-news-repair-worker',true,900);
+        $article=$this->story('games','pending');
+        $source='Godot Wild Jam is a monthly event for game developers. Participants create a game together in a limited time and share it with others.';
+        $article->update(['source_title'=>'Godot Wild Jam','source_description'=>$source,
+            'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $nl=['title'=>'Samen een game maken','teaser'=>'Spelmakers werken tegen de klok.','body'=>['Bij de Godot Wild Jam maken deelnemers in korte tijd samen een spel.']];
+        $en=['title'=>'Making games together','teaser'=>'Game makers race the clock.','body'=>['Teams have a short time to make a game at the Godot Wild Jam.'],
+            'explanations'=>[['term'=>'Godot Wild Jam','explanation'=>'A monthly event for game makers.']]];
+        unset($en['explanations']); $translation='Een maandelijkse bijeenkomst voor spelmakers.';
+        $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$translation){
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'games','reason'=>'Samen spelen','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,
+                'natural_language'=>false,'reason'=>'"Godot Wild Jam" is in beide talen niet uitgelegd.']);
+            $m->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn($prompt,$data,$schema,$image,$kind)=>
+                $kind==='news_repair' && $data['term']==='Godot Wild Jam')
+                ->andReturn(['nl'=>$translation,'en'=>'A monthly event for game makers.']);
+            $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                $data['candidate']['en']['explanations'][0]['term']==='Godot Wild Jam' && $data['candidate']['nl']['body']===$nl['body']
+                && $data['candidate']['nl']['explanations'][0]['explanation']===$translation)
+                ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $shown=\App\Support\StorySeo::readerText($article->fresh()->nl);
+        $this->assertStringContainsString('Godot Wild Jam*',$shown['body'][0]);
+        $this->assertSame($translation,$shown['explanations'][0]['explanation']);
     }
 
     public function test_missing_game_note_is_translated_without_rewriting_the_story_and_checked_again(): void
