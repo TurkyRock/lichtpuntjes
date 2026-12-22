@@ -377,6 +377,26 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame($old->id,app(DailyNewsStock::class)->next('games')->id);
     }
 
+    public function test_first_approvals_use_the_amsterdam_day_and_the_original_category(): void
+    {
+        $included = $this->article('games');
+        $excluded = $this->article('games');
+        DB::table('articles')->where('id', $included->id)->update([
+            'news_first_approved_at'=>'2026-12-04 23:00:00',
+            'news_first_approved_category'=>'media',
+        ]);
+        DB::table('articles')->where('id', $excluded->id)->update([
+            'news_first_approved_at'=>'2026-12-05 23:00:00',
+            'news_first_approved_category'=>'games',
+        ]);
+        $log = app(\App\Services\NewsProductionLog::class);
+        $this->assertSame(['media'=>1], $log->suitableByCategory('2026-12-05'));
+        $this->assertSame(['games'=>1], $log->suitableByCategory('2026-12-06'));
+        $this->artisan('news:production-report', ['date'=>'2026-12-05', '--summary'=>true])
+            ->expectsOutput('1/140 unieke artikelen voor het eerst inhoudelijk geschikt bevonden')
+            ->assertSuccessful();
+    }
+
     public function test_worker_reports_missing_country_before_image_preparation(): void {
         $this->article('sport',image:false,country:'');
         $rows=app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'];
