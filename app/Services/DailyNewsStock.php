@@ -74,10 +74,12 @@ final class DailyNewsStock
 
     public function closedCategories(): array
     {
-        if($this->preparationDay()!==$this->day())return [];
-        return DB::table('news_publication_slots')->where('publication_date',$this->day())
-            ->groupBy('category')->havingRaw('COUNT(*) >= ?',[(int)config('news_stock.per_category',10)])
-            ->pluck('category')->all();
+        if ($this->preparationDay() !== $this->day()) return [];
+        $counts = app(NewsProductionLog::class)->suitableByCategory($this->day());
+        $target = (int) config('news_stock.suitable_per_category', 20);
+        return DB::table('news_publication_slots')->where('publication_date', $this->day())
+            ->groupBy('category')->havingRaw('COUNT(*) >= ?', [(int) config('news_stock.per_category', 10)])
+            ->pluck('category')->filter(fn ($category) => ($counts[$category] ?? 0) >= $target)->values()->all();
     }
 
     public function sourceCounts($articles): array

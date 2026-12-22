@@ -28,6 +28,22 @@ final class NewsProductionLog
         }
     }
 
+    public function suitableByCategory(string $date): array
+    {
+        $path = $this->path($date);
+        if (!is_file($path)) return [];
+
+        $articles = [];
+        foreach (new \SplFileObject($path) as $line) {
+            $entry = json_decode($line, true);
+            if (($entry['event'] ?? null) === 'inhoudelijk_geschikt'
+                && isset($entry['article_id'], $entry['category'])) {
+                $articles[$entry['article_id']] = $entry['category'];
+            }
+        }
+        return array_count_values($articles);
+    }
+
     public function path(string $date): string
     {
         return storage_path('logs/news-production-'.$date.'.jsonl');

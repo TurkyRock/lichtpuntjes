@@ -3,6 +3,7 @@ return [
     'enabled'=>(bool)env('NEWS_DAILY_STOCK_ENABLED',true),
     'per_category'=>10,
     'national'=>7,
+    'suitable_per_category'=>20,
     'source_days'=>60,
     'background_source_days'=>365,
     // Five spare hours for missed slots before overnight preparation starts.

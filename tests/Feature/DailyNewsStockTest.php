@@ -491,6 +491,8 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(42,Article::where('status','published')->where('story_country','NL')->count());
         $this->assertSame(28,Article::where('status','published')->where('story_country','GB')->count());
         $this->assertSame(7,Article::where('status','news_ready')->count());
+        $this->assertSame([],app(DailyNewsStock::class)->closedCategories());
+        config(['news_stock.suitable_per_category'=>0]);
         $this->assertCount(7,app(DailyNewsStock::class)->closedCategories());
         app(\App\Services\NewsFeeds\Pool::class)->collect();
         $this->assertSame(0,app(\App\Services\NewsFeeds\OpenNewswire::class)->collect()['found']);

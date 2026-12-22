@@ -79,25 +79,25 @@ class PrepareNewsReserve extends Command
             $deadline = microtime(true) + 40;
             $availability = app(AiAvailability::class);
             $textAvailable = $availability->newsTextRetryAt() === null;
+            $suitable = $daily ? app(\App\Services\NewsProductionLog::class)->suitableByCategory($dailyStock->day()) : [];
             $categories = $category === null ? NewsCategoryBalance::CATEGORIES : [$category];
             usort($categories, fn ($left, $right) => ($stock->get($left)?->count()??0) <=> ($stock->get($right)?->count()??0));
             foreach ($categories as $category) {
                 if (microtime(true)>=$deadline || (!$daily && !NewsImportWindow::isOpen())) break;
                 if($daily)$dailyStock->importLegacy($category);
-                $categoryTarget=$daily && $dailyStock->preparationDay()===$dailyStock->day()?$dailyStock->remaining($category):$target;
                 $prepared = $stock->get($category);
                 $preferredGeography=null;
                 $missing=[];
                 if ($daily) {
-                    if ($categoryTarget===0 && $articleId===null) continue;
+                    $needsAssessment = ($suitable[$category] ?? 0) < (int) config('news_stock.suitable_per_category', 20);
                     $missing=$dailyStock->remainingByGeography($category,$dailyStock->preparationDay());
                     foreach($missing as $geography=>$amount) {
                         $missing[$geography]=$amount-($prepared??collect())->filter(fn(Article $a)=>$geography==='any' || $dailyStock->geography($a)===$geography)->count();
                     }
                     arsort($missing);
-                    if (reset($missing)<=0 && $articleId===null) continue;
-                    if (!isset($missing['any'])) $preferredGeography=array_key_first($missing);
-                } elseif (($prepared?->count()??0)>=$categoryTarget) continue;
+                    if (reset($missing)<=0 && !$needsAssessment && $articleId===null) continue;
+                    if (reset($missing)>0 && !isset($missing['any'])) $preferredGeography=array_key_first($missing);
+                } elseif (($prepared?->count()??0)>=$target) continue;
                 $fullSources=$daily && $category!=='games'?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=7)):[];
                 $onlyNeededGeography=$preferredGeography!==null && $articleId===null && min($missing)<=0;
                 $waitKey='news-reserve-waiting:'.$category;
