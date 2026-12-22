@@ -459,7 +459,8 @@ PROMPT;
             if ($issues && $a->origin==='news' && $this->canReviewLocally()) {
                 Cache::put($progressKey,[2,'Qwen 14B herstelt taal, opmaak en vertaling'],90);
                 try {
-                    $note=$this->translateMissingNote($a,$result,$issues,$textRules);
+                    $note=$this->explainGameJam($a,$result,$issues,$textRules)
+                        ?? $this->translateMissingNote($a,$result,$issues,$textRules);
                     $intro=$note===null ? $this->repairIntroduction($a,$result,$issues,$textRules) : null;
                     $edit=$note ?? $intro ?? $this->repairWithLargerModel($a,$translation,$issues,$quality->copiedPassages($a->source_description??'',$result));
                     if ($edit['verdict']==='ready' && !Validator::make($edit,$textRules)->fails()) {
@@ -692,6 +693,38 @@ PROMPT;
         return array_intersect($issues,$quality->issues($updated,$article))?$candidate:$updated;
     }
 
+    private function explainGameJam(Article $article, array $draft, array $issues, array $rules): ?array
+    {
+        $pattern = '/(?<![\p{L}\p{N}])game[ -]+jam(?![\p{L}\p{N}])/iu';
+        if (($draft['category'] ?? $article->category) !== 'games'
+            || count($issues) !== 1 || !str_starts_with($issues[0], 'Eindcontrole: taal of uitleg onvoldoende')
+            || str_contains((string) $article->reason, 'Qwen 14B-uitleg:')
+            || !preg_match($pattern, $issues[0])
+            || !preg_match('/uitleg|uitgelegd|expla(?:in|nation)/iu', $issues[0])
+            || !preg_match($pattern, $article->source_title.' '.$article->source_description)) return null;
+
+        $edit = ['verdict'=>'ready', 'review_note'=>'', 'nl'=>$draft['nl'], 'en'=>$draft['en']];
+        $definitions = [
+            'nl'=>'Een kort evenement waarbij deelnemers een spel maken.',
+            'en'=>'A short event where participants make a game.',
+        ];
+        $changed = false;
+        foreach ($definitions as $language => $definition) {
+            $notes = $edit[$language]['explanations'] ?? [];
+            if (count($notes) >= 3 || !preg_match($pattern, implode(' ', $edit[$language]['body']), $term)) continue;
+            foreach ($notes as $note) {
+                if (preg_match($pattern, $note['term'])) continue 2;
+            }
+
+            $edit[$language]['explanations'][] = ['term'=>$term[0], 'explanation'=>$definition];
+            if (count(\App\Support\StorySeo::readerText($edit[$language])['explanations']) === count($notes)+1) {
+                $changed = true;
+            } else {
+                $edit[$language] = $draft[$language];
+            }
+        }
+        return $changed && Validator::make($edit, $rules)->passes() ? $edit : null;
+    }
     private function translateMissingNote(Article $article,array $draft,array $issues,array $rules): ?array
     {
         if (count($issues)!==1 || !str_starts_with($issues[0],'Eindcontrole:')
