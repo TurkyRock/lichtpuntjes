@@ -501,6 +501,36 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($translation,$shown['explanations'][0]['explanation']);
     }
 
+    public function test_game_jam_definition_is_added_without_a_model_rewrite(): void
+    {
+        config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
+            'local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        cache()->put('local-ai-news-repair-worker',true,900);
+        $article=$this->story('games','pending');
+        $source='Game Jam is a monthly event for game developers. Participants create a game together in a limited time and share it with others.';
+        $article->update(['source_title'=>'Game Jam','source_description'=>$source,
+            'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $nl=['title'=>'Samen een game maken','teaser'=>'Spelmakers werken tegen de klok.','body'=>['Bij de Game Jam maken deelnemers in korte tijd samen een spel.']];
+        $en=['title'=>'Making games together','teaser'=>'Game makers race the clock.','body'=>['Teams have a short time to make a game at the Game Jam.'],
+            'explanations'=>[['term'=>'Game Jam','explanation'=>'A monthly event for game makers.']]];
+        unset($en['explanations']); $translation='Een kort evenement waarbij deelnemers een spel maken.';
+        $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en,$translation){
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'games','reason'=>'Samen spelen','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,
+                'natural_language'=>false,'reason'=>'"Game Jam" is in beide talen niet uitgelegd.']);
+            $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>
+                $data['candidate']['en']['explanations'][0]['term']==='Game Jam' && $data['candidate']['nl']['body']===$nl['body']
+                && $data['candidate']['nl']['explanations'][0]['explanation']===$translation)
+                ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $shown=\App\Support\StorySeo::readerText($article->fresh()->nl);
+        $this->assertStringContainsString('Game Jam*',$shown['body'][0]);
+        $this->assertSame($translation,$shown['explanations'][0]['explanation']);
+    }
+
     public function test_missing_game_note_is_translated_without_rewriting_the_story_and_checked_again(): void
     {
         config(['news.use_local_text_ai'=>true,'local-ai.enabled'=>true,'local-ai.news_repair'=>true,
