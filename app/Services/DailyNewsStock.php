@@ -143,6 +143,8 @@ final class DailyNewsStock
         $ready=$this->ready()->groupBy('category');$categories=[];
         $target=(int)config('news_stock.per_category',10);
         $preparationDate=$this->preparationDay();
+        $suitable = app(NewsProductionLog::class)->suitableByCategory($this->day());
+        $suitableTarget = (int) config('news_stock.suitable_per_category', 20);
         foreach(NewsCategoryBalance::CATEGORIES as $category){
             $prepared=$ready->get($category,collect());
             $published=$this->published($category);$count=$prepared->count();
@@ -158,12 +160,14 @@ final class DailyNewsStock
             }
             $waiting=$this->sourceWindow(Article::where('origin','news')->whereNull('hidden_at')->where('category',$category))->whereIn('status',['pending','error','news_ready'])->count();
             $categories[$category]=['label'=>StorySeo::CATEGORIES[$category][0],'ready'=>$count,'published_today'=>$published,'target'=>$target,
+                'suitable_today'=>$suitable[$category]??0,'suitable_target'=>$suitableTarget,
                 'remaining_by_geography'=>$remaining,'ready_by_geography'=>$readyByGeography,'needed_for_preparation'=>$toPrepare,
                 'background_ready'=>$prepared->filter(fn($article)=>($article->source_attribution['editorial_format']??null)==='background')->count(),
                 'sources'=>count($this->sourceCounts($prepared)),'mixed_ready'=>$this->mixedCount($prepared),
                 'needed'=>array_sum($toPrepare),'processing'=>max(0,$waiting-$count)];
         }
         return ['date'=>$this->day(),'hour'=>now(config('news_stock.timezone'))->format('Y-m-d H:00'),'preparation_date'=>$preparationDate,'publication_hours'=>config('news_stock.publication_hours'),'publication_mode'=>'hourly',
+            'suitable_today'=>array_sum($suitable),'suitable_target'=>$suitableTarget*count(NewsCategoryBalance::CATEGORIES),
             'target'=>$target*count(NewsCategoryBalance::CATEGORIES),'categories'=>$categories];
     }
 }
