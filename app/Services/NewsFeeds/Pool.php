@@ -237,8 +237,13 @@ class Pool
                     ? array_map(fn($tip)=>$tips->keywords($tip['title']),$tips->all()) : [];
                 // Rotate publishers to stop a busy source swallowing all supplement slots.
                 $last=DB::table('news_feed_entries')->whereNotNull('selected_at')->latest('selected_at')->value('source_key');
+                $sourceAdjustment = [];
+                if ($regional === null && $category !== null && config('news_stock.enabled')) {
+                    $sourceAdjustment = $this->editorialSourceAdjustment($category, $rows->pluck('source_key')->unique()->all());
+                }
                 $rows=$rows->sortBy(fn($r)=>(
-                    \App\Services\NewsEditorialQuality::topicRank($r->title,$r->body)/2
+                    ($sourceAdjustment[$r->source_key] ?? 0)
+                    + \App\Services\NewsEditorialQuality::topicRank($r->title,$r->body)/2
                     +(in_array($r->source_key,$gameJournals,true)?4:0)
                 )-($topics && $tips->matches($r->title,$topics)?3:0)+($r->source_key===$last?1:0)+($preferredGeography!==null && (json_decode($r->regions,true)!==[])!==($preferredGeography==='national')?8:0)
                     +($preferredSources && !in_array($r->source_key,$preferredSources,true)?4:0));
@@ -271,6 +276,39 @@ class Pool
             }
             return null;
         });
+    }
+    private function editorialSourceAdjustment(string $category, array $sourceKeys): array
+    {
+        if (!$sourceKeys) return [];
+
+        $outcomes = DB::table('news_feed_entries as feeds')
+            ->join('articles', 'articles.id', '=', 'feeds.article_id')
+            ->whereIn('feeds.source_key', $sourceKeys)
+            ->where('feeds.category', $category)
+            ->where('feeds.status', 'selected')
+            ->where('feeds.selected_at', '>=', now('UTC')->subDays(7))
+            ->where(function ($query) {
+                $query->whereNotNull('articles.news_first_approved_at')
+                    ->orWhere(function ($decision) {
+                        $decision->whereIn('articles.status', ['rejected', 'insufficient'])
+                            ->where(function ($reason) {
+                                $reason->whereNull('articles.reason')->orWhere(
+                                    'articles.reason', 'not like', \App\Services\NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'
+                                );
+                            });
+                    });
+            })
+            ->groupBy('feeds.source_key')
+            ->selectRaw('feeds.source_key, COUNT(*) AS reviewed, COUNT(articles.news_first_approved_at) AS approved')
+            ->get();
+
+        $adjustment = [];
+        foreach ($outcomes as $outcome) {
+            if ($outcome->reviewed < 5) continue;
+            // Small adjustment only. Discovery, topical relevance and geography still matter.
+            $adjustment[$outcome->source_key] = 0.75 - 1.5 * ($outcome->approved / $outcome->reviewed);
+        }
+        return $adjustment;
     }
     public function processRegional():void {
         if(!\App\Support\NewsImportWindow::isOpen())return;
