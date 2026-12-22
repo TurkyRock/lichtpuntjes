@@ -122,6 +122,9 @@ class PrepareNewsReserve extends Command
 
                 // Leave room for other categories on the shared laptop.
                 $busy=count($skip)>=3;
+                // Give new stories time on the same laptop while retaining regular repair turns.
+                $preferNew = $daily && $needsAssessment && !$busy && $articleId === null
+                    && $textAvailable && now()->minute % 2 === 0;
                 $article = $this->candidates()->where('category',$category)
                     ->when($busy,fn($query)=>$query->whereIn('id',$resume))
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
@@ -137,6 +140,9 @@ class PrepareNewsReserve extends Command
                         ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))
                     ->when($resume,fn($query)=>$query->orderByRaw('CASE WHEN id IN ('.implode(',',array_fill(0,count($resume),'?')).') THEN 0 ELSE 1 END',$resume))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
+                    ->when($preferNew, fn ($query) => $query->orderByRaw(
+                        "CASE WHEN status = 'pending' AND news_first_approved_at IS NULL THEN 0 ELSE 1 END"
+                    ))
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
                         ['NL']))
@@ -149,6 +155,10 @@ class PrepareNewsReserve extends Command
                     Cache::put($waitKey,$waiting,now()->addHour());
                 }
                 try {
+                    if ($preferNew && $article?->status === 'error'
+                        && !in_array($article->id, $resume, true) && config('news-feeds.enabled')) {
+                        $article = $pool->select(null, $category, $fullSources, $preferredGeography) ?? $article;
+                    }
                     if ($articleId===null && !$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
                         ? $pool->select(null,$category,$fullSources,$preferredGeography) : $pool->select(null,$category);
                     if ($articleId===null && !$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
