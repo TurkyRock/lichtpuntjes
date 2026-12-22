@@ -273,13 +273,13 @@ PROMPT;
                 && ($a->editorial_review['decision']??null)!=='rejected'
                 && in_array($result['decision']??null,['insufficient','rejected'],true)) {
                 Cache::put($progressKey,[1,'Qwen 14B beoordeelt de afwijzing van 8B'],180);
-                $secondPrompt=$compactSystem."\nGive an independent second opinion. Check for a documented positive intention even without completed results. Allow harmless humour and small personal or neighbourhood initiatives. Do not infer a benefit just because an academic study exists. Preserve all editorial safeguards. Reject scandals, tragedy, violence and humiliation. Keep the reason under 40 Dutch words. For rejected or insufficient stories also leave headings, explanations and optional lists empty.";
+                $secondPrompt=$compactSystem."\nGive an independent second opinion. Check for a documented positive intention even without completed results. Allow harmless humour and small personal or neighbourhood initiatives. Do not infer a benefit just because an academic study exists. Preserve all editorial safeguards. Reject scandals, tragedy, violence and humiliation. Keep the reason under 30 Dutch words. For a suitable story, write a first draft of one short paragraph of at most 70 words in each language, preserving the key facts and qualifications. The later editing stage will handle formatting and explanations. For rejected or insufficient stories leave headings, explanations and optional lists empty.";
                 try {
                     try {
                         $result=app(LocalAi::class)->askOnLaptop($secondPrompt,$source,$schema,null,'news_repair',$a->id);
                     } catch (NewsServiceException $error) {
                         if ($error->getMessage()!==LocalAi::CONTEXT_LIMIT) throw $error;
-                        $result=app(LocalAi::class)->askOnLaptop($secondPrompt."\nUse only the excerpt. Limit summaries to 80 words each.",$shortSource,$schema,null,'news_repair',$a->id);
+                        $result=app(LocalAi::class)->askOnLaptop($secondPrompt."\nUse only the excerpt.",$shortSource,$schema,null,'news_repair',$a->id);
                     }
                 } catch (LocalAiPending|AiWaitException $e) {
                     $a->decrement('attempts');
