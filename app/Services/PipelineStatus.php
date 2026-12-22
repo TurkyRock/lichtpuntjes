@@ -193,8 +193,14 @@ final class PipelineStatus
         $wire=Cache::get('news-opennewswire:last');
         if (isset($wire['checked_at'])) {
             $at=\Carbon\CarbonImmutable::parse($wire['checked_at'])->timezone($timezone);
-            if ($at->isSameDay($today)) $checks[]=['source'=>'Open Newswire','time'=>$at->format('H:i:s'),
-                'message'=>sprintf('%d gevonden, %d toegevoegd, %d zoekfouten.', $wire['found'],$wire['queued'],$wire['errors'])];
+            if ($at->isSameDay($today)) {
+                $message = match ((int) ($wire['last_http_error'] ?? 0)) {
+                    403 => 'Toegang geweigerd door Open Newswire (HTTP 403).',
+                    429 => 'Open Newswire heeft tijdelijk een verzoeklimiet bereikt (HTTP 429).',
+                    default => sprintf('%d gevonden, %d toegevoegd, %d zoekfouten.', $wire['found'], $wire['queued'], $wire['errors']),
+                };
+                $checks[] = ['source'=>'Open Newswire', 'time'=>$at->format('H:i:s'), 'message'=>$message];
+            }
         }
         usort($checks,fn($a,$b)=>strcmp($a['time'],$b['time']));
         return ['date'=>$today->toDateString(),'checks'=>$checks];

@@ -1470,6 +1470,7 @@ $sources['inspectie-gezondheidszorg-jeugd']=[
 ];
 foreach ([
     'charity-commission'=>['Charity Commission','volunteers','people'],
+    'department-for-culture-media-and-sport'=>['Department for Culture, Media and Sport','grassroots sport','sport'],
     'department-for-education'=>['Department for Education','school sport','sport'],
     'department-for-transport'=>['Department for Transport','active travel','energy'],
     'forestry-commission'=>['Forestry Commission','woodland restoration','nature'],
@@ -1519,4 +1520,9 @@ $sources['noaa-marine-rescue'] = [
     'author_required'=>true, 'no_endorsement'=>true,
     'credit'=>'Source: NOAA Fisheries. Summary by Jouw Lichtpuntjes.',
 ];
-return $sources;
+$sources['govuk-initiative-community-gaming'] = array_replace($sources['govuk'], [
+    'name'=>'Department for Culture, Media and Sport · games',
+    'organisations'=>['department-for-culture-media-and-sport'],
+    'gaming_organisation'=>null, 'search_term'=>'video games studios',
+    'category'=>'games', 'reviewed'=>'2026-12-22',
+]);return $sources;
