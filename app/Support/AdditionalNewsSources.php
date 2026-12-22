@@ -1503,4 +1503,20 @@ $sources['nederlandse-sportraad'] = [
     'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-12-22', 'language'=>'nl',
     'author_required'=>true, 'no_endorsement'=>true,
 ];
+$sources['noaa-marine-rescue'] = [
+    'automatic'=>true, 'name'=>'NOAA Fisheries', 'hosts'=>['www.fisheries.noaa.gov'],
+    'paths'=>['/feature-story/', '/news/'],
+    'landing'=>'https://www.fisheries.noaa.gov/news-and-announcements/news?title=rescue',
+    'topic_landings'=>[
+        'https://www.fisheries.noaa.gov/news-and-announcements/news?title=rehabilitation',
+        'https://www.fisheries.noaa.gov/news-and-announcements/news?title=rescued',
+    ],
+    'editorial_markup'=>'noaa-marine-rescue', 'category'=>'nature',
+    'policy'=>'https://library.noaa.gov/blogs/news-research-highlights/question-of-the-quarter-noaacopyright',
+    'license'=>'U.S. federal government public domain',
+    'license_url'=>'https://library.noaa.gov/blogs/news-research-highlights/question-of-the-quarter-noaacopyright',
+    'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-12-22', 'language'=>'en',
+    'author_required'=>true, 'no_endorsement'=>true,
+    'credit'=>'Source: NOAA Fisheries. Summary by Jouw Lichtpuntjes.',
+];
 return $sources;
