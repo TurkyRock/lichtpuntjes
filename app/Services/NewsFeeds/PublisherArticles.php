@@ -649,7 +649,7 @@ class PublisherArticles
         if (!preg_match('~^/actueel/[a-z0-9-]+/?$~D', parse_url($url, PHP_URL_PATH))
             || parse_url($url, PHP_URL_QUERY) !== null) return null;
 
-        $article = $xpath->query('//main[@id="main"]//div[@id="readspeaker"]')->item(0);
+        $article = $xpath->query('//div[@id="readspeaker" and contains(concat(" ",normalize-space(@class)," ")," page-content ")]')->item(0);
         if (!$article) return null;
 
         foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
