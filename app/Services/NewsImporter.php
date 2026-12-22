@@ -363,10 +363,16 @@ PROMPT;
         }
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         if ($a->origin === 'news' && $result['decision'] === 'suitable') {
-            app(NewsProductionLog::class)->record('inhoudelijk_geschikt', [
-                'article_id' => $a->id,
-                'category' => $result['category'],
+            $firstApproval = Article::whereKey($a->id)->whereNull('news_first_approved_at')->update([
+                'news_first_approved_at' => now()->utc(),
+                'news_first_approved_category' => $result['category'],
             ]);
+            if ($firstApproval) {
+                app(NewsProductionLog::class)->record('inhoudelijk_geschikt', [
+                    'article_id' => $a->id,
+                    'category' => $result['category'],
+                ]);
+            }
         }
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {

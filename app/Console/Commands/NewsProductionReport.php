@@ -42,18 +42,22 @@ final class NewsProductionReport extends Command
         });
         $this->info(sprintf('%s · %d/%d live', $date, $categories->sum(1), $target * count(NewsCategoryBalance::CATEGORIES)));
         $this->table(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],$categories);
+        $byCategory = $log->suitableByCategory($date);
+        $suitableTarget = (int) config('news_stock.suitable_per_category', 20) * count(NewsCategoryBalance::CATEGORIES);
+        $this->info(sprintf('%d/%d unieke artikelen voor het eerst inhoudelijk geschikt bevonden', array_sum($byCategory), $suitableTarget));
+        $this->table(['Categorie', 'Inhoudelijk geschikt'], array_map(
+            fn (string $category) => [$category, $byCategory[$category] ?? 0],
+            NewsCategoryBalance::CATEGORIES
+        ));
         $path = $log->path($date);
         if (!is_file($path)) {
             $this->line('Voor deze datum zijn geen gebeurtenissen vastgelegd.');
             return self::SUCCESS;
         }
-        $jobs = $approved = $failed = $suitable = [];
+        $jobs = $approved = $failed = [];
         foreach (new \SplFileObject($path) as $line) {
             $event = json_decode($line, true);
             if (!is_array($event)) continue;
-            if (($event['event'] ?? null) === 'inhoudelijk_geschikt' && isset($event['article_id'], $event['category'])) {
-                $suitable[$event['article_id']] = $event['category'];
-            }
             if (($event['event'] ?? null) === 'tekstherstel' && isset($event['article_id'])) {
                 $id = $event['article_id'];
                 $status = $event['status'] ?? null;
@@ -96,12 +100,6 @@ final class NewsProductionReport extends Command
             $this->line(sprintf('Herhaald herstel #%d · %d opdrachten · %s', $id, $count,
                 isset($live[$id]) ? 'live' : (isset($approved[$id]) ? 'herstel gekozen' : 'geen keuze voor herstel gelogd op deze dag')));
         }
-        $this->info(sprintf('%d/140 unieke artikelen inhoudelijk geschikt bevonden', count($suitable)));
-        $byCategory = array_count_values($suitable);
-        $this->table(['Categorie', 'Inhoudelijk geschikt'], array_map(
-            fn (string $category) => [$category, $byCategory[$category] ?? 0],
-            NewsCategoryBalance::CATEGORIES
-        ));
         return self::SUCCESS;
     }
 }

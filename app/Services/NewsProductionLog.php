@@ -30,18 +30,13 @@ final class NewsProductionLog
 
     public function suitableByCategory(string $date): array
     {
-        $path = $this->path($date);
-        if (!is_file($path)) return [];
-
-        $articles = [];
-        foreach (new \SplFileObject($path) as $line) {
-            $entry = json_decode($line, true);
-            if (($entry['event'] ?? null) === 'inhoudelijk_geschikt'
-                && isset($entry['article_id'], $entry['category'])) {
-                $articles[$entry['article_id']] = $entry['category'];
-            }
-        }
-        return array_count_values($articles);
+        $start = \Carbon\CarbonImmutable::parse($date, 'Europe/Amsterdam')->startOfDay();
+        return DB::table('articles')
+            ->where('news_first_approved_at', '>=', $start->utc())
+            ->where('news_first_approved_at', '<', $start->addDay()->utc())
+            ->groupBy('news_first_approved_category')
+            ->selectRaw('news_first_approved_category, COUNT(*) AS total')
+            ->pluck('total', 'news_first_approved_category')->map(fn ($total) => (int) $total)->all();
     }
 
     public function path(string $date): string
