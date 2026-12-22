@@ -1482,4 +1482,16 @@ foreach ([
         'search_term'=>$term,'category'=>$category,'reviewed'=>'2026-12-22',
     ]);
 }
+foreach (['enkhuizen'=>'Enkhuizen', 'drechterland'=>'Drechterland', 'stedebroec'=>'Stede Broec'] as $slug=>$place) {
+    $host = 'www.'.$slug.'.nl';
+    $sources['gemeente-'.$slug] = [
+        'automatic'=>true, 'name'=>'Gemeente '.$place, 'hosts'=>[$host], 'paths'=>['/actueel/'],
+        'landing'=>'https://'.$host.'/actueel/', 'editorial_markup'=>'sed-municipal',
+        'policy'=>'https://'.$host.'/colofon/', 'license'=>'CC0 1.0',
+        'license_url'=>'https://creativecommons.org/publicdomain/zero/1.0/',
+        'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-12-22', 'language'=>'nl',
+        'places'=>[$place], 'regions'=>['Noord-Holland'], 'category'=>'people',
+        'credit'=>'Gemeente '.$place.' · Samenvatting door Jouw Lichtpuntjes', 'no_endorsement'=>true,
+    ];
+}
 return $sources;

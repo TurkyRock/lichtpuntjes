@@ -159,6 +159,11 @@ class PublisherArticles
                 if (!is_string($query['id']??null) || !preg_match('~^10\.1371/journal\.[a-z]+\.\d+$~D',$query['id'])) continue;
                 $target='https://journals.plos.org/'.$source['journal'].'/article?id='.$query['id'];
             }
+            if (($source['editorial_markup']??null)==='sed-municipal') {
+                if (!preg_match('~^/actueel/[a-z0-9-]+/?$~D', parse_url($target, PHP_URL_PATH))
+                    || parse_url($target, PHP_URL_QUERY) !== null) continue;
+                $target = rtrim($target, '/').'/';
+            }
             $links[$target]=true;
         }
         return array_keys($links);
@@ -227,6 +232,7 @@ class PublisherArticles
             if (($source['editorial_markup']??null)==='bentham-sports') return $this->benthamSportsArticle($xp,$url,$source);
             if (($source['editorial_markup']??null)==='porcelain-media') return $this->porcelainArticle($xp,$url,$source);
             if (($source['editorial_markup']??null)==='open-journal-systems') return $this->openJournalArticle($xp,$url,$source);
+            if (($source['editorial_markup']??null)==='sed-municipal') return $this->sedArticle($xp,$url,$source);
             if (isset($source['editorial_markup'])) return $this->editorialArticle($xp,$url,$source);
             foreach ($xp->query('//script[@type="application/ld+json"]') as $script) {
                 $data=json_decode($script->textContent,true);
@@ -636,6 +642,42 @@ class PublisherArticles
         if (mb_strlen($body)<120 || preg_match('/©|all rights reserved|third.party copyright|not covered by|not licensed|non.commercial use/iu',$body)) return null;
         return ['url'=>$url,'title'=>$title,'body'=>$body,'author'=>implode(', ',$authors),'published_at'=>CarbonImmutable::parse($date),
             'license'=>$source['license'],'license_url'=>$source['license_url']];
+    }
+
+    private function sedArticle(DOMXPath $xpath, string $url, array $source): ?array
+    {
+        if (!preg_match('~^/actueel/[a-z0-9-]+/?$~D', parse_url($url, PHP_URL_PATH))
+            || parse_url($url, PHP_URL_QUERY) !== null) return null;
+
+        $article = $xpath->query('//main[@id="main"]//div[@id="readspeaker"]')->item(0);
+        if (!$article) return null;
+
+        foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
+            $data = json_decode($script->textContent, true);
+            if (($data['@type'] ?? null) !== 'NewsArticle'
+                || !is_string($data['mainEntityOfPage'] ?? null)
+                || rtrim($data['mainEntityOfPage'], '/') !== rtrim($url, '/')
+                || !is_string($data['headline'] ?? null)
+                || !is_string($data['datePublished'] ?? null)
+                || !preg_match('/^\d{4}-\d{2}-\d{2}T/', $data['datePublished'])) continue;
+
+            $paragraphs = [];
+            foreach ($xpath->query('.//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q or .//cite)]', $article) as $paragraph) {
+                $paragraphs[] = trim(preg_replace('/\s+/u', ' ', $paragraph->textContent));
+            }
+            $body = implode("\n\n", array_filter($paragraphs));
+            if (mb_strlen($body) < 120 || preg_match('/©|auteursrecht|overgenomen van|met toestemming|gastbijdrage|persbureau|advertorial|gesponsord/iu', $article->textContent)
+                || $xpath->query('.//a[@rel="license"]', $article)->length) return null;
+
+            try {
+                $published = CarbonImmutable::parse($data['datePublished']);
+            } catch (\Exception) {
+                return null;
+            }
+            return ['url'=>$url, 'title'=>$data['headline'], 'body'=>$body, 'author'=>$source['name'],
+                'published_at'=>$published, 'license'=>$source['license'], 'license_url'=>$source['license_url']];
+        }
+        return null;
     }
 
     private function editorialArticle(DOMXPath $xp,string $url,array $source): ?array
