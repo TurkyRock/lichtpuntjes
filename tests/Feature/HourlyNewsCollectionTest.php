@@ -412,7 +412,7 @@ class HourlyNewsCollectionTest extends TestCase
         );
     }
 
-    public function test_legacy_approved_article_recovers_both_discarded_versions(): void
+    public function test_legacy_approved_article_recovers_discarded_versions_and_publishes(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
         $article = $this->story('nature', 'pending');
@@ -436,6 +436,17 @@ class HourlyNewsCollectionTest extends TestCase
         app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
         $this->assertSame('news_ready', $article->fresh()->status);
         $this->assertEquals($approvedAt, $article->fresh()->news_first_approved_at);
+        $this->assertSame(
+            ['nature'=>1],
+            app(\App\Services\NewsProductionLog::class)->suitableByCategory('2026-11-30')
+        );
+        $this->assertSame([], app(\App\Services\NewsProductionLog::class)->suitableByCategory('2026-12-01'));
+
+        config(['news_stock.enabled'=>true]);
+        $this->mock(ArticlePhotoFinder::class, fn ($mock) => $mock->shouldReceive('current')->andReturn(true));
+        $this->artisan('news:publish-stock', ['--category'=>'nature'])->assertSuccessful();
+        $this->assertDatabaseHas('news_publication_slots', ['article_id'=>$article->id, 'category'=>'nature']);
+        $this->assertTrue(Article::visible()->whereKey($article->id)->exists());
     }
 
     public function test_incomplete_approved_draft_regenerates_only_the_missing_language(): void
