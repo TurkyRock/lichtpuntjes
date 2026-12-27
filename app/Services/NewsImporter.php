@@ -211,6 +211,7 @@ PROMPT;
             ]))
             : null;
         $checkpoint = $draftKey ? $a->news_text_checkpoint : null;
+        $hadCheckpoint = $checkpoint !== null;
         if ($draftKey && ($checkpoint['key'] ?? null) !== $draftKey) {
             $checkpoint = ['key'=>$draftKey, 'draft'=>Cache::get($draftKey), 'audit'=>Cache::get($draftKey.':audit')];
             if ($a->news_text_checkpoint || is_array($checkpoint['draft'])) {
@@ -220,6 +221,23 @@ PROMPT;
         $savedDraft = $checkpoint['draft'] ?? null;
         if (is_array($savedDraft)) {
             $result = $savedDraft;
+        } elseif ($draftKey && !$hadCheckpoint && $a->news_first_approved_at
+            && $a->status === 'error' && !$a->editorial_review
+            && str_starts_with((string) $a->reason, self::TEXT_REPAIR_PREFIX)
+            && in_array($a->news_first_approved_category, NewsCategoryBalance::CATEGORIES, true)) {
+            // Recover legacy approvals where the old worker discarded the draft.
+            $result = [
+                'decision'=>'suitable',
+                'reason'=>'Eerder inhoudelijk goedgekeurd. Tekstuitwerking hervat.',
+                'category'=>$a->news_first_approved_category,
+                'nl'=>$a->nl,
+                'en'=>$a->en,
+                'story_country'=>$a->story_country,
+                'story_places'=>$a->story_places,
+                'interest_topics'=>$a->interest_topics,
+                'audience_groups'=>$a->audience_groups,
+                'retro_game_feature'=>$a->source_attribution['retro_game_feature'] ?? false,
+            ];
         } elseif (config('news.use_local_text_ai')) {
             $compact=Cache::has('news-compact-retry:'.$a->id);
             // Keep the country, feedback, background and daily-score rules on both paths.

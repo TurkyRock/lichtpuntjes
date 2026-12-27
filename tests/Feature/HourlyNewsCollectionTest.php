@@ -412,6 +412,32 @@ class HourlyNewsCollectionTest extends TestCase
         );
     }
 
+    public function test_legacy_approved_article_recovers_both_discarded_versions(): void
+    {
+        config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
+        $article = $this->story('nature', 'pending');
+        $approvedAt = now()->subDay()->utc()->toDateTimeString();
+        $article->update(['status'=>'error','reason'=>NewsImporter::TEXT_REPAIR_PREFIX.'Time-out',
+            'news_first_approved_at'=>$approvedAt,'news_first_approved_category'=>'nature','nl'=>null,'en'=>null]);
+        $nl = ['title'=>'Ruimte voor wilde bijen', 'teaser'=>'Buren helpen wilde bijen.',
+            'body'=>['Vrijwilligers planten bloemen in het park.']];
+        $en = ['title'=>'Room for wild bees', 'teaser'=>'Neighbours help wild bees.',
+            'body'=>['Volunteers are planting flowers in the park.']];
+        $this->mock(\App\Services\LocalAi::class, function ($mock) use ($nl, $en) {
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn ($prompt, $data, $schema) =>
+                $schema['required'] === ['nl', 'en'] && $data['existing_version'] === []
+            )->andReturn(['nl'=>$nl, 'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready', 'review_note'=>'', 'nl'=>$nl, 'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn ($prompt, $data) =>
+                $data['candidate'] === ['nl'=>$nl, 'en'=>$en]
+            )->andReturn(['facts_supported'=>true, 'same_facts_in_both_languages'=>true, 'natural_language'=>true, 'reason'=>'']);
+        });
+
+        app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
+        $this->assertSame('news_ready', $article->fresh()->status);
+        $this->assertEquals($approvedAt, $article->fresh()->news_first_approved_at);
+    }
+
     public function test_incomplete_approved_draft_regenerates_only_the_missing_language(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
