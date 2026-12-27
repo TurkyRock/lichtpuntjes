@@ -391,6 +391,42 @@ class HourlyNewsCollectionTest extends TestCase
         }
     }
 
+    public function test_incomplete_approved_draft_regenerates_only_the_missing_language(): void
+    {
+        config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
+        $article = $this->story('nature', 'pending');
+        $nl = ['title'=>'Ruimte voor wilde bijen', 'teaser'=>'Buren helpen wilde bijen.',
+            'body'=>['Vrijwilligers planten bloemen in het park.']];
+        $en = ['title'=>'Room for wild bees', 'teaser'=>'Neighbours help wild bees.',
+            'body'=>['Volunteers are planting flowers in the park.']];
+        $this->mock(\App\Services\LocalAi::class, function ($mock) use ($nl, $en) {
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn([
+                'decision'=>'suitable', 'category'=>'nature', 'reason'=>'Een buurtinitiatief', 'nl'=>$nl,
+            ]);
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn ($prompt, $data, $schema) =>
+                $schema['required'] === ['en'] && $data['existing_version'] === ['nl'=>$nl]
+            )->andThrow(new \App\Services\LocalAiPending());
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn ($prompt, $data, $schema) =>
+                $schema['required'] === ['en'] && $data['existing_version'] === ['nl'=>$nl]
+            )->andReturn(['en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready', 'review_note'=>'', 'nl'=>$nl, 'en'=>$en]);
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn ($prompt, $data) =>
+                $data['candidate'] === ['nl'=>$nl, 'en'=>$en]
+            )->andReturn(['facts_supported'=>true, 'same_facts_in_both_languages'=>true, 'natural_language'=>true, 'reason'=>'']);
+        });
+
+        try {
+            app(NewsImporter::class)->assess($article, true, 'news_ready');
+            $this->fail('De Engelse versie hoort nog in de wachtrij te staan.');
+        } catch (\App\Services\LocalAiPending) {
+            $this->assertNotNull($article->fresh()->news_first_approved_at);
+        }
+        app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
+        $this->assertSame('news_ready', $article->fresh()->status);
+        $this->assertSame($nl, $article->fresh()->nl);
+        $this->assertSame($en, $article->fresh()->en);
+    }
+
     public function test_news_resumes_saved_draft_and_audits_it_after_editor_failure(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);

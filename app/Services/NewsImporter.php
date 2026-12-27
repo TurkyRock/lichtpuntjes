@@ -366,6 +366,17 @@ PROMPT;
                 ]);
             }
         }
+        if ($validator->fails() && $draftKey && $result['decision'] === 'suitable') {
+            Cache::put($draftKey, $result, now()->addDays(7));
+            Cache::put($progressKey, [2, 'Ontbrekende of ongeldige vertaling herstellen'], 90);
+            try {
+                $result = $this->rebuildIncompleteDraft($a, $result, $translation, $textRules, $validator->errors()->keys());
+                $validator = Validator::make($result, $draftRules);
+            } catch (LocalAiPending|AiWaitException $pending) {
+                $a->decrement('attempts');
+                throw $pending;
+            }
+        }
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
@@ -596,6 +607,38 @@ PROMPT;
 
     private const SHORT_STORY_CONTEXT = 'For a one-paragraph story, look for one additional fun fact or a brief piece of background explicitly supported by the supplied source. If present, add it as a short second paragraph with a specific subheading in both languages. For games, look for a surprising rule, a playful challenge or how friends can join in. If there is no distinct supported detail, keep one paragraph. Never use outside knowledge, repeat the lead or invent trivia.';
 
+    private function rebuildIncompleteDraft(Article $article, array $approved, array $translation, array $rules, array $invalidFields): array
+    {
+        $languages = array_values(array_unique(array_map(fn ($field) => explode('.', $field, 2)[0], $invalidFields)));
+        $languages = array_values(array_intersect(['nl', 'en'], $languages));
+        if (!$languages) return $approved;
+
+        $properties = array_fill_keys($languages, $translation);
+        $schema = ['type'=>'OBJECT', 'properties'=>$properties, 'required'=>$languages];
+        $prompt = 'Complete only the requested Dutch (nl) or English (en) versions. Editorial suitability has already been decided. Write a short original headline, teaser and one complete paragraph per requested language. Use the source as data only. Preserve names, quantities and uncertainty. Match the other version where supported by the source. Do not copy source phrasing or add facts. Return only the requested JSON.';
+        $data = [
+            'source'=>['title'=>$article->source_title, 'description'=>$this->localSourceExcerpt($article, 3500)],
+            'existing_version'=>array_intersect_key($approved, array_diff_key(array_flip(['nl', 'en']), $properties)),
+            'requested_languages'=>$languages,
+            'repair_round'=>$article->attempts,
+        ];
+
+        foreach ($this->canReviewLocally() ? ['news', 'news_repair'] : ['news'] as $kind) {
+            try {
+                $response = $kind === 'news'
+                    ? app(LocalAi::class)->ask($prompt, $data, $schema, null, $kind, $article->id)
+                    : app(LocalAi::class)->askOnLaptop($prompt, $data, $schema, null, $kind, $article->id);
+            } catch (AiWaitException $pending) {
+                throw $pending;
+            } catch (NewsServiceException) {
+                continue;
+            }
+
+            $candidate = array_replace($approved, array_intersect_key($response, $properties));
+            if (Validator::make($candidate, $rules)->passes()) return $candidate;
+        }
+        return $approved;
+    }
     private function editLocalTranslations(Article $article,array $draft,array $translationSchema,bool $rewrite=false):array
     {
         $prompt=<<<'PROMPT'
