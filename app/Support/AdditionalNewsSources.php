@@ -1525,4 +1525,14 @@ $sources['govuk-initiative-community-gaming'] = array_replace($sources['govuk'],
     'organisations'=>['department-for-culture-media-and-sport'],
     'gaming_organisation'=>null, 'search_term'=>'video games studios',
     'category'=>'games', 'reviewed'=>'2026-12-22',
-]);return $sources;
+]);$sources['iplo-circulair-en-water'] = array_replace($sources['iplo-energiebesparing'], [
+    'paths'=>['/nieuws/', '/thema/water/nieuws-water/'],
+    'landing'=>'https://iplo.nl/thema/water/nieuws-water/',
+    'topic_landings'=>[
+        'https://iplo.nl/nieuws/',
+        'https://iplo.nl/thema/water/nieuws-water/?pager_page=1',
+    ],
+    'discovery_title_filter'=>'/hergebruik|circulair|recycl|energiebespar|drinkwaterbespar|waterbespar|reparatie|wateropvang|regenwater/iu',
+    'reviewed'=>'2026-12-22',
+]);
+return $sources;

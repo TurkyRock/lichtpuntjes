@@ -138,6 +138,8 @@ class PublisherArticles
             try {$target=(string)UriResolver::resolve(new Uri($url), new Uri($link->nodeValue))->withFragment('');}
             catch (\InvalidArgumentException) {continue;}
             if ($target === $url || !$this->reader->allowed($target,$source)) continue;
+            if (isset($source['discovery_title_filter'])
+                && !preg_match($source['discovery_title_filter'], $link->ownerElement->textContent.' '.$target)) continue;
             if (($source['editorial_markup']??null)==='nz-conservation'
                 && !preg_match('~^/news/media-releases/20\d{2}-media-releases/[a-z0-9-]+/$~D',parse_url($target,PHP_URL_PATH))) continue;
             if ($type==='govuk-staff-blog' && !preg_match('~^/20\d{2}/\d{2}/(?:\d{2}/)?[a-z0-9-]+/$~D',parse_url($target,PHP_URL_PATH))) continue;
