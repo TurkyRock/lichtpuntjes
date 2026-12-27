@@ -850,10 +850,18 @@ class HourlyNewsCollectionTest extends TestCase
                     && str_contains($data['prior_review'][0],'De teksten verschillen')
                     && str_contains($data['previous_final_check'],'geef een kort tussenkopje'))
                 ->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$better,'en'=>$en]);
-            $mock->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>$data['candidate']['nl']===$better)
+            $check = fn ($prompt, $data) => $data['candidate']['nl'] === $better;
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs($check)->andThrow(new \App\Services\LocalAiPending());
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs($check)
                 ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
         });
-        app(NewsImporter::class)->assess($article,true,'news_ready');
+        try {
+            app(NewsImporter::class)->assess($article, true, 'news_ready');
+            $this->fail('De eindcontrole hoort nog te wachten.');
+        } catch (\App\Services\LocalAiPending) {
+            $this->assertSame($better, $article->fresh()->news_text_checkpoint['audit']['nl']);
+        }
+        app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
         $this->assertSame('news_ready',$article->fresh()->status);
         $this->assertSame($better,$article->fresh()->nl);
     }

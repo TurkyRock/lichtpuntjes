@@ -410,6 +410,7 @@ PROMPT;
                 $this->saveTextCheckpoint($a, $checkpoint);
             }
             $auditDraft = $checkpoint['audit'] ?? null;
+            $resumingRepairAudit = is_array($auditDraft) && ($checkpoint['audit_from_repair'] ?? false);
             $issues=[];
             if (is_array($auditDraft)) {
                 $result = array_replace($result, $auditDraft);
@@ -480,9 +481,10 @@ PROMPT;
                 try {
                     $issues=app(NewsTextAudit::class)->issues($a,$result);
                     if ($issues && $draftKey) {
-                        unset($checkpoint['audit']);
+                        unset($checkpoint['audit'], $checkpoint['audit_from_repair']);
                         $this->saveTextCheckpoint($a, $checkpoint);
                     }
+                    $repairedByLargerModel = !$issues && $resumingRepairAudit;
                 }
                 catch(LocalAiPending|AiWaitException $e){$a->decrement('attempts');throw $e;}
                 catch(NewsServiceException $e){$issues[]=$e->getMessage();}
@@ -507,7 +509,7 @@ PROMPT;
                     $issues[]='AI-herstel of eindcontrole leverde geen bruikbare tekst';
                 }
             }
-            if ($issues && $a->origin==='news' && $this->canReviewLocally()) {
+            if ($issues && !$resumingRepairAudit && $a->origin==='news' && $this->canReviewLocally()) {
                 Cache::put($progressKey,[2,'Qwen 14B herstelt taal, opmaak en vertaling'],90);
                 try {
                     $note=$this->explainGameJam($a,$result,$issues,$textRules)
@@ -527,7 +529,16 @@ PROMPT;
                         }
                         if (!$repairIssues) {
                             Cache::put($progressKey,[3,'Qwen 14B-versie controleren op brongetrouwheid'],90);
+                            if ($draftKey) {
+                                $checkpoint['audit'] = ['nl'=>$candidate['nl'], 'en'=>$candidate['en']];
+                                $checkpoint['audit_from_repair'] = true;
+                                $this->saveTextCheckpoint($a, $checkpoint);
+                            }
                             $repairIssues=app(NewsTextAudit::class)->issues($a,$candidate);
+                            if ($repairIssues && $draftKey) {
+                                unset($checkpoint['audit'], $checkpoint['audit_from_repair']);
+                                $this->saveTextCheckpoint($a, $checkpoint);
+                            }
                         }
                         if (!$repairIssues) {
                             $result=$candidate;
