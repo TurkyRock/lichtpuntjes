@@ -210,7 +210,14 @@ PROMPT;
                 $a->source_title, $a->source_description, $a->editorial_review,
             ]))
             : null;
-        $savedDraft = $draftKey ? Cache::get($draftKey) : null;
+        $checkpoint = $draftKey ? $a->news_text_checkpoint : null;
+        if ($draftKey && ($checkpoint['key'] ?? null) !== $draftKey) {
+            $checkpoint = ['key'=>$draftKey, 'draft'=>Cache::get($draftKey), 'audit'=>Cache::get($draftKey.':audit')];
+            if ($a->news_text_checkpoint || is_array($checkpoint['draft'])) {
+                $this->saveTextCheckpoint($a, $checkpoint);
+            }
+        }
+        $savedDraft = $checkpoint['draft'] ?? null;
         if (is_array($savedDraft)) {
             $result = $savedDraft;
         } elseif (config('news.use_local_text_ai')) {
@@ -367,7 +374,8 @@ PROMPT;
             }
         }
         if ($validator->fails() && $draftKey && $result['decision'] === 'suitable') {
-            Cache::put($draftKey, $result, now()->addDays(7));
+            $checkpoint['draft'] = $result;
+            $this->saveTextCheckpoint($a, $checkpoint);
             Cache::put($progressKey, [2, 'Ontbrekende of ongeldige vertaling herstellen'], 90);
             try {
                 $result = $this->rebuildIncompleteDraft($a, $result, $translation, $textRules, $validator->errors()->keys());
@@ -380,9 +388,11 @@ PROMPT;
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
-            if ($draftKey) Cache::put($draftKey, $result, now()->addDays(7));
-            $auditDraftKey = $draftKey ? $draftKey.':audit' : null;
-            $auditDraft = $auditDraftKey ? Cache::get($auditDraftKey) : null;
+            if ($draftKey) {
+                $checkpoint['draft'] = $result;
+                $this->saveTextCheckpoint($a, $checkpoint);
+            }
+            $auditDraft = $checkpoint['audit'] ?? null;
             $issues=[];
             if (is_array($auditDraft)) {
                 $result = array_replace($result, $auditDraft);
@@ -446,10 +456,16 @@ PROMPT;
             $issues = [...$issues, ...$draftIssues];
             if(!$issues && config('news.use_local_text_ai')) {
                 Cache::put($progressKey,[3,'Taal en brongetrouwheid controleren'],90);
-                if ($auditDraftKey) Cache::put($auditDraftKey, ['nl'=>$result['nl'], 'en'=>$result['en']], now()->addDays(7));
+                if ($draftKey) {
+                    $checkpoint['audit'] = ['nl'=>$result['nl'], 'en'=>$result['en']];
+                    $this->saveTextCheckpoint($a, $checkpoint);
+                }
                 try {
                     $issues=app(NewsTextAudit::class)->issues($a,$result);
-                    if ($issues && $auditDraftKey) Cache::forget($auditDraftKey);
+                    if ($issues && $draftKey) {
+                        unset($checkpoint['audit']);
+                        $this->saveTextCheckpoint($a, $checkpoint);
+                    }
                 }
                 catch(LocalAiPending|AiWaitException $e){$a->decrement('attempts');throw $e;}
                 catch(NewsServiceException $e){$issues[]=$e->getMessage();}
@@ -541,6 +557,7 @@ PROMPT;
         if($result['category']==='games' && ($result['retro_game_feature']??false)===true)$attribution['retro_game_feature']=true;
         $a->update($daily+$this->metadata($a,$result)+[
             'source_attribution'=>$attribution?:null,
+            'news_text_checkpoint'=>null,
             'news_quality_hash'=>$result['decision']==='suitable' && config('news.use_local_text_ai')?app(NewsTextAudit::class)->fingerprint($a,$result):null,
             'status'=>$result['decision']==='suitable'?($stage?$stagedStatus:(app(NewsCategoryBalance::class)->allowed($result['category'])?'published':'news_ready')):$result['decision'],
             'category'=>$result['category'], 'reason'=>trim($result['reason']??'')?:'Geen toelichting ontvangen van AI.',
@@ -617,6 +634,13 @@ PROMPT;
     }
 
     private const SHORT_STORY_CONTEXT = 'For a one-paragraph story, look for one additional fun fact or a brief piece of background explicitly supported by the supplied source. If present, add it as a short second paragraph with a specific subheading in both languages. For games, look for a surprising rule, a playful challenge or how friends can join in. If there is no distinct supported detail, keep one paragraph. Never use outside knowledge, repeat the lead or invent trivia.';
+
+    private function saveTextCheckpoint(Article $article, array $checkpoint): void
+    {
+        if ($article->news_text_checkpoint === $checkpoint) return;
+
+        Article::withoutTimestamps(fn () => $article->forceFill(['news_text_checkpoint'=>$checkpoint])->saveQuietly());
+    }
 
     private function rebuildIncompleteDraft(Article $article, array $approved, array $translation, array $rules, array $invalidFields): array
     {

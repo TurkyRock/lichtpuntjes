@@ -448,7 +448,7 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($en, $article->fresh()->en);
     }
 
-    public function test_pending_audit_resumes_the_same_edited_bilingual_text(): void
+    public function test_pending_audit_resumes_the_same_edited_text_after_cache_flush(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
         $article = $this->story('nature', 'pending');
@@ -474,8 +474,13 @@ class HourlyNewsCollectionTest extends TestCase
         } catch (\App\Services\LocalAiPending) {
             $this->assertNotNull($article->fresh()->news_first_approved_at);
         }
+        $stored = $article->fresh();
+        $this->assertSame($nl, $stored->news_text_checkpoint['audit']['nl']);
+        $this->assertArrayNotHasKey('news_text_checkpoint', $stored->toArray());
+        \Illuminate\Support\Facades\Cache::flush();
         app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
         $this->assertSame('news_ready', $article->fresh()->status);
+        $this->assertNull($article->fresh()->news_text_checkpoint);
         $this->assertSame($nl, $article->fresh()->nl);
     }
 
