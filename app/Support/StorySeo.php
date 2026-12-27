@@ -44,11 +44,12 @@ class StorySeo
    $explanation=is_string($note['explanation']??null)?trim($note['explanation']):'';
    $key=mb_strtolower($term);
    if ($term==='' || $explanation==='' || isset($shown[$key])) continue;
-   $pattern='/(?<![\p{L}\p{N}])'.preg_quote($term,'/').'(?![\p{L}\p{N}*])/iu';
+   $pattern='/(?<![\p{L}\p{N}])'.preg_quote($term,'/').'(?![\p{L}\p{N}])/iu';
    foreach ($body as $index=>$paragraph) {
     if (!is_string($paragraph) || !preg_match($pattern,$paragraph,$match,PREG_OFFSET_CAPTURE)) continue;
     [$word,$offset]=$match[0];
-    $body[$index]=substr_replace($paragraph,'*',$offset+strlen($word),0);
+    $end=$offset+strlen($word);
+    if (($paragraph[$end]??null)!=='*') $body[$index]=substr_replace($paragraph,'*',$end,0);
     $shown[$key]=['term'=>$word,'explanation'=>$explanation];
     break;
    }

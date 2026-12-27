@@ -8,6 +8,18 @@ use App\Support\StorySeo;
 class PublicSeoTest extends TestCase {
  use RefreshDatabase;
  private function article(array $fields=[]):Article{return Article::create(array_merge(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Original','source_name'=>'The original publisher','source_url'=>'https://example.org/original','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Een mooi verhaal','teaser'=>'Een fijne Nederlandse introductie','body'=>['De inhoud staat rechtstreeks in de HTML.']],'en'=>['title'=>'A lovely story','teaser'=>'A warm English introduction','body'=>['The story is available directly in the HTML.']],'photo'=>['url'=>'/images/test.png','description'=>'Een illustratie','generated'=>true]],$fields));}
+ public function test_existing_footnote_marker_does_not_invalidate_the_explanation(): void
+ {
+  $nl = ['body'=>['De Game Jam* begint zaterdag.'], 'explanations'=>[
+   ['term'=>'Game Jam', 'explanation'=>'Een kort evenement waarbij deelnemers een spel maken.'],
+  ]];
+  $result = StorySeo::readerText($nl);
+  $this->assertSame($nl['body'], $result['body']);
+  $this->assertSame($nl['explanations'], $result['explanations']);
+  $issues = app(\App\Services\NewsEditorialQuality::class)->issues(['nl'=>$nl, 'en'=>[]]);
+  $this->assertNotContains('nl: '.\App\Services\NewsEditorialQuality::MISSING_ANCHOR, $issues);
+ }
+
  public function test_story_has_server_rendered_text_metadata_source_and_no_analytics():void {
   $a=$this->article();$r=$this->get(StorySeo::path($a))->assertOk()->assertSee('De inhoud staat rechtstreeks in de HTML.')->assertSee('https://example.org/original',false)->assertSee('rel="canonical"',false)->assertSee('hreflang="en"',false)->assertSee('application/ld+json',false)->assertDontSee('lichtpuntAnalyticsConfig');
   $this->assertStringNotContainsString('noindex',(string)$r->headers->get('X-Robots-Tag'));
