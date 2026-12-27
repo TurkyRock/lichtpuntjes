@@ -391,6 +391,27 @@ class HourlyNewsCollectionTest extends TestCase
         }
     }
 
+    public function test_news_audit_uses_larger_model_when_the_first_check_fails_technically(): void
+    {
+        config(['local-ai.enabled'=>true, 'local-ai.news_repair'=>true, 'local-ai.model'=>'qwen3:8b',
+            'news.gemini_enabled'=>false, 'openai.enabled'=>false]);
+        cache()->put('local-ai-news-repair-worker', true, 900);
+        $article = $this->story('nature', 'pending');
+        $text = ['nl'=>['title'=>'Ruimte voor wilde bijen'], 'en'=>['title'=>'Room for wild bees']];
+        $this->mock(\App\Services\LocalAi::class, function ($mock) use ($text) {
+            $mock->shouldReceive('ask')->once()->ordered()
+                ->andThrow(new \App\Services\NewsServiceException('Lokale AI-opdracht mislukt.'));
+            $mock->shouldReceive('askOnLaptop')->once()->ordered()->withArgs(fn ($prompt, $data, $schema, $image, $kind) =>
+                $kind === 'news_repair' && $data['candidate'] === $text
+            )->andReturn(['facts_supported'=>false, 'same_facts_in_both_languages'=>true,
+                'natural_language'=>true, 'reason'=>'De bron noemt geen bijen.']);
+        });
+        $this->assertSame(
+            ['Eindcontrole: feiten onvoldoende onderbouwd door de bron — De bron noemt geen bijen.'],
+            app(\App\Services\NewsTextAudit::class)->issues($article, $text),
+        );
+    }
+
     public function test_incomplete_approved_draft_regenerates_only_the_missing_language(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
