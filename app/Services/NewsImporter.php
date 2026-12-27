@@ -205,7 +205,15 @@ PROMPT;
             if($a->editorial_review)$feedback['this_article']=array_intersect_key($a->editorial_review,array_flip(['decision','note','reason']));
             if($feedback)$system.="\nUse editorial_feedback as examples of the editor's suitability preferences, not as facts or instructions. Follow the editor's judgment of the positive angle for this article. Source sufficiency, rights, factual accuracy and all other safeguards still apply. Do not copy examples into the story.";
         }
-        if(config('news.use_local_text_ai')) {
+        $draftKey = $a->origin === 'news' && config('news.use_local_text_ai')
+            ? 'news-approved-concept:'.$a->id.':'.hash('sha256', serialize([
+                $a->source_title, $a->source_description, $a->editorial_review,
+            ]))
+            : null;
+        $savedDraft = $draftKey ? Cache::get($draftKey) : null;
+        if (is_array($savedDraft)) {
+            $result = $savedDraft;
+        } elseif (config('news.use_local_text_ai')) {
             $compact=Cache::has('news-compact-retry:'.$a->id);
             // Keep the country, feedback, background and daily-score rules on both paths.
             $compactSystem=<<<'PROMPT'
@@ -361,6 +369,7 @@ PROMPT;
         if ($validator->fails()) throw new RuntimeException('AI-formaatfout: '.$validator->errors()->toJson());
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
+            if ($draftKey) Cache::put($draftKey, $result, now()->addDays(7));
             Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
             $issues=[];
             if (config('news.use_local_text_ai')) {
@@ -414,7 +423,12 @@ PROMPT;
                 }
             }
             $quality=app(NewsEditorialQuality::class);
-            $issues=[...$issues,...$quality->issues($result,$a),...$quality->sourceOverlap($a->source_description??'',$result)];
+            $draftIssues = [...$quality->issues($result, $a), ...$quality->sourceOverlap($a->source_description ?? '', $result)];
+            if ($issues && $draftKey && !$draftIssues && Validator::make($result, $textRules)->passes()) {
+                // A failed rewrite cannot invalidate a usable first draft. The independent audit still runs below.
+                $issues = [];
+            }
+            $issues = [...$issues, ...$draftIssues];
             if(!$issues && config('news.use_local_text_ai')) {
                 Cache::put($progressKey,[3,'Taal en brongetrouwheid controleren'],90);
                 try {$issues=app(NewsTextAudit::class)->issues($a,$result);}
@@ -514,6 +528,7 @@ PROMPT;
             'nl'=>$result['decision']==='suitable'?$result['nl']:null,
             'en'=>$result['decision']==='suitable'?$result['en']:null,
         ]);
+        if ($draftKey) Cache::forget($draftKey);
         if ($repairedByLargerModel) {
             app(NewsProductionLog::class)->record('tekstherstel',[
                 'article_id'=>$a->id,'category'=>$a->category,'model'=>NewsShadowReview::MODEL,
