@@ -22,6 +22,7 @@ final class DailyNewsStock
         return $query->where('published_at','<=',now())->where(fn($window)=>$window
             ->where('published_at','>=',now()->subDays((int)config('news_stock.source_days',60)))
             ->orWhere(fn($approved)=>$approved->where('status','news_ready')->whereNotNull('news_quality_hash'))
+            ->orWhere(fn($approved)=>$approved->whereIn('status',['pending','error','news_ready'])->whereNotNull('news_first_approved_at'))
             ->orWhere('source_attribution->editorial_format','background'));
     }
     public function candidates(?string $category=null) {

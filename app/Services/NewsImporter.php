@@ -222,8 +222,7 @@ PROMPT;
         if (is_array($savedDraft)) {
             $result = $savedDraft;
         } elseif ($draftKey && !$hadCheckpoint && $a->news_first_approved_at
-            && $a->status === 'error' && !$a->editorial_review
-            && str_starts_with((string) $a->reason, self::TEXT_REPAIR_PREFIX)
+            && in_array($a->status, ['pending', 'error'], true) && !$a->editorial_review
             && in_array($a->news_first_approved_category, NewsCategoryBalance::CATEGORIES, true)) {
             // Recover legacy approvals where the old worker discarded the draft.
             $result = [

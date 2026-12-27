@@ -141,7 +141,8 @@ class PrepareNewsReserve extends Command
                         }
                     }))
                     ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
-                        ->whereIn('status',['pending','error'])->where('attempts','<',3))
+                        ->whereIn('status',['pending','error'])->where(fn($attempts)=>$attempts
+                            ->where('attempts','<',3)->orWhereNotNull('news_first_approved_at')))
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))

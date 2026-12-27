@@ -253,6 +253,8 @@ final class PipelineStatus
                 }],
                 $article->status==='error' && str_starts_with((string)$reason,NewsImporter::TEXT_REPAIR_PREFIX) => [2,'Automatisch tekstherstel gepland'],
                 $article->status==='rejected' || $article->status==='insufficient' => [0,'Afgekeurd'],
+                in_array($article->status,['pending','error'],true) && $article->news_first_approved_at
+                    => $stages['news-pipeline-stage:'.$article->id]??[2,'Inhoudelijk goedgekeurd, wacht op tekstherstel'],
                 $article->status==='draft' || $article->status==='error' => [0,'Verwerking onderbroken'],
                 $article->attempts>=3 => [0,'Poginglimiet bereikt'],
                 default => $stages['news-pipeline-stage:'.$article->id]??[1,'Wacht op bron- en nieuwsbeoordeling'],

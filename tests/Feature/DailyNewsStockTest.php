@@ -740,6 +740,24 @@ class DailyNewsStockTest extends TestCase
         $this->assertNull($game->story_country);
     }
 
+    public function test_approved_article_keeps_its_place_after_attempt_limit_and_age_cutoff(): void
+    {
+        $article = $this->article('people', image:false);
+        $article->update([
+            'status'=>'pending', 'attempts'=>9, 'published_at'=>now()->subDays(90),
+            'news_first_approved_at'=>now()->subDays(20), 'news_first_approved_category'=>'people',
+        ]);
+        $this->mock(\App\Services\Maintenance\StorageUsage::class, fn ($mock) =>
+            $mock->shouldReceive('importsAllowed')->once()->andReturn(true));
+        $this->mock(\App\Services\NewsImporter::class, fn ($mock) =>
+            $mock->shouldReceive('assess')->once()->withArgs(fn ($selected, $stage, $status) =>
+                $selected->id === $article->id && $stage && $status === 'news_ready'));
+        $this->artisan('news:reserve', ['--category'=>'people', '--refill'=>true])->assertSuccessful();
+        $row = collect(app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true)['news_articles'])
+            ->firstWhere('id', $article->id);
+        $this->assertSame(2, $row['step']);
+    }
+
     public function test_unknown_country_can_publish_in_an_international_slot(): void
     {
         $article = $this->article('people', country:'');
