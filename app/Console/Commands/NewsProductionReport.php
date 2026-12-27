@@ -32,16 +32,17 @@ final class NewsProductionReport extends Command
             $rows=$slots->get($category,collect());
             $articles=$rows->unique('article_id');
             $national=$articles->where('story_country','NL')->count();
-            $international=$articles->filter(fn($item)=>filled($item->story_country) && $item->story_country!=='NL')->count();
+            $unknown=$articles->filter(fn($item)=>blank($item->story_country))->count();
+            $international=$articles->count()-$national;
             $total=$articles->count();
             $hours=$rows->groupBy('publication_hour');
             $formatHours=fn($values)=>implode(', ',array_map(fn($hour)=>sprintf('%02d:00',$hour),$values))?:'–';
-            return [$category,$total,$national,$international,$total-$national-$international,max(0,$target-$total),
+            return [$category,$total,$national,$international,$unknown,max(0,$target-$total),
                 $formatHours(array_diff($elapsed,$hours->keys()->all())),
                 $formatHours($hours->filter(fn($items)=>$items->unique('article_id')->count()>1)->keys()->all())];
         });
         $this->info(sprintf('%s · %d/%d live', $date, $categories->sum(1), $target * count(NewsCategoryBalance::CATEGORIES)));
-        $this->table(['Categorie','Live','NL','Internationaal','Land onbekend','Tekort','Gemiste uren','Meer dan één'],$categories);
+        $this->table(['Categorie','Live','NL','Internationaal','Waarvan land onbekend','Tekort','Gemiste uren','Meer dan één'],$categories);
         $byCategory = $log->suitableByCategory($date);
         $suitableTarget = (int) config('news_stock.suitable_per_category', 20) * count(NewsCategoryBalance::CATEGORIES);
         $this->info(sprintf('%d/%d unieke artikelen voor het eerst inhoudelijk geschikt bevonden', array_sum($byCategory), $suitableTarget));

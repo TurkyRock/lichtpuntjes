@@ -131,8 +131,15 @@ class PrepareNewsReserve extends Command
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->whereNotIn('id',$skip)
                     ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
-                    ->when($onlyNeededGeography,fn($q)=>$q->where(fn($geo)=>$geo->where('story_country',$preferredGeography==='national'?'=':'!=','NL')
-                        ->orWhereNull('story_country')->orWhere('story_country','')))
+                    ->when($onlyNeededGeography, fn ($query) => $query->where(function ($geo) use ($preferredGeography) {
+                        if ($preferredGeography === 'international') {
+                            $geo->where('story_country', '!=', 'NL')->orWhereNull('story_country');
+                        } else {
+                            $geo->where('story_country', 'NL')->orWhere(fn ($unchecked) => $unchecked
+                                ->where('status', '!=', 'news_ready')
+                                ->where(fn ($country) => $country->whereNull('story_country')->orWhere('story_country', '')));
+                        }
+                    }))
                     ->where(fn($query)=>$query->where('status','news_ready')->orWhere(fn($pending)=>$pending
                         ->whereIn('status',['pending','error'])->where('attempts','<',3))
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
@@ -189,13 +196,6 @@ class PrepareNewsReserve extends Command
                         $article->refresh();
                     }
                     if ($article->status!=='news_ready') continue;
-                    if ($daily && $dailyStock->needsCountry($article)) {
-                        if (!$textAvailable) continue;
-                        if (!$importer->resolveCountry($article)) {
-                            Cache::put('news-reserve-deferred:'.$article->id,true,now()->addHours(12));
-                            continue;
-                        }
-                    }
                     if($daily && !app(\App\Services\NewsTextAudit::class)->checkStored($article))continue;
                     if (!StorySeo::readable($article)) continue;
                     if (($article->photo['requested_style']??null)!==LichtpuntIllustrationPrompt::PHOTO_STYLE) {
