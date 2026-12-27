@@ -448,6 +448,37 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($en, $article->fresh()->en);
     }
 
+    public function test_pending_audit_resumes_the_same_edited_bilingual_text(): void
+    {
+        config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
+        $article = $this->story('nature', 'pending');
+        $nl = ['title'=>'Ruimte voor wilde bijen', 'teaser'=>'Buren helpen wilde bijen.',
+            'body'=>['Vrijwilligers planten bloemen in het park.']];
+        $en = ['title'=>'Room for wild bees', 'teaser'=>'Neighbours help wild bees.',
+            'body'=>['Volunteers are planting flowers in the park.']];
+        $initialNl = array_replace($nl, ['title'=>'Buren planten bloemen']);
+        $this->mock(\App\Services\LocalAi::class, function ($mock) use ($initialNl, $nl, $en) {
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn([
+                'decision'=>'suitable', 'category'=>'nature', 'reason'=>'Een buurtinitiatief', 'nl'=>$initialNl, 'en'=>$en,
+            ]);
+            $mock->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready', 'review_note'=>'', 'nl'=>$nl, 'en'=>$en]);
+            $check = fn ($prompt, $data) => $data['candidate'] === ['nl'=>$nl, 'en'=>$en];
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs($check)->andThrow(new \App\Services\LocalAiPending());
+            $mock->shouldReceive('ask')->once()->ordered()->withArgs($check)
+                ->andReturn(['facts_supported'=>true, 'same_facts_in_both_languages'=>true, 'natural_language'=>true, 'reason'=>'']);
+        });
+
+        try {
+            app(NewsImporter::class)->assess($article, true, 'news_ready');
+            $this->fail('De eindcontrole hoort nog te wachten.');
+        } catch (\App\Services\LocalAiPending) {
+            $this->assertNotNull($article->fresh()->news_first_approved_at);
+        }
+        app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
+        $this->assertSame('news_ready', $article->fresh()->status);
+        $this->assertSame($nl, $article->fresh()->nl);
+    }
+
     public function test_news_resumes_saved_draft_and_audits_it_after_editor_failure(): void
     {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);

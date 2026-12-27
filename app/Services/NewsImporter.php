@@ -381,9 +381,13 @@ PROMPT;
         $repairedByLargerModel=false;
         if ($result['decision']==='suitable') {
             if ($draftKey) Cache::put($draftKey, $result, now()->addDays(7));
-            Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
+            $auditDraftKey = $draftKey ? $draftKey.':audit' : null;
+            $auditDraft = $auditDraftKey ? Cache::get($auditDraftKey) : null;
             $issues=[];
-            if (config('news.use_local_text_ai')) {
+            if (is_array($auditDraft)) {
+                $result = array_replace($result, $auditDraft);
+            } elseif (config('news.use_local_text_ai')) {
+                Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
                 try {
                     $quality=app(NewsEditorialQuality::class);
                     try {
@@ -442,7 +446,11 @@ PROMPT;
             $issues = [...$issues, ...$draftIssues];
             if(!$issues && config('news.use_local_text_ai')) {
                 Cache::put($progressKey,[3,'Taal en brongetrouwheid controleren'],90);
-                try {$issues=app(NewsTextAudit::class)->issues($a,$result);}
+                if ($auditDraftKey) Cache::put($auditDraftKey, ['nl'=>$result['nl'], 'en'=>$result['en']], now()->addDays(7));
+                try {
+                    $issues=app(NewsTextAudit::class)->issues($a,$result);
+                    if ($issues && $auditDraftKey) Cache::forget($auditDraftKey);
+                }
                 catch(LocalAiPending|AiWaitException $e){$a->decrement('attempts');throw $e;}
                 catch(NewsServiceException $e){$issues[]=$e->getMessage();}
             }
@@ -539,7 +547,10 @@ PROMPT;
             'nl'=>$result['decision']==='suitable'?$result['nl']:null,
             'en'=>$result['decision']==='suitable'?$result['en']:null,
         ]);
-        if ($draftKey) Cache::forget($draftKey);
+        if ($draftKey) {
+            Cache::forget($draftKey);
+            Cache::forget($draftKey.':audit');
+        }
         if ($repairedByLargerModel) {
             app(NewsProductionLog::class)->record('tekstherstel',[
                 'article_id'=>$a->id,'category'=>$a->category,'model'=>NewsShadowReview::MODEL,
