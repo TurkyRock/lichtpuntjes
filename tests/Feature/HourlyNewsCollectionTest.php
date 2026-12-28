@@ -50,6 +50,28 @@ class HourlyNewsCollectionTest extends TestCase
 
         $this->artisan('news:reserve', ['--category'=>'nature','--refill'=>true])->assertSuccessful();
     }
+
+    public function test_approved_text_can_be_repaired_after_both_category_targets_are_met(): void
+    {
+        config(['news_stock.enabled'=>true,'news_stock.publication_hours'=>[13],
+            'news_stock.per_category'=>1,'news_stock.suitable_per_category'=>1]);
+        $published = $this->story('nature', 'published');
+        \Illuminate\Support\Facades\DB::table('news_publication_slots')->insert([
+            'publication_date'=>'2026-12-01','publication_hour'=>12,'category'=>'nature',
+            'article_id'=>$published->id,'created_at'=>now(),
+        ]);
+        $approved = $this->story('nature', 'error');
+        $approved->update(['news_first_approved_at'=>now()->utc(),'news_first_approved_category'=>'nature']);
+        $this->story('nature', 'pending');
+
+        $this->mock(NewsImporter::class, function ($importer) use ($approved) {
+            $importer->shouldReceive('assess')->once()->withArgs(
+                fn (Article $article, bool $reserve, string $status) => $article->is($approved) && $reserve && $status==='news_ready'
+            );
+        });
+
+        $this->artisan('news:reserve', ['--category'=>'nature','--refill'=>true])->assertSuccessful();
+    }
     private function photos(int $count):void {$this->mock(ArticlePhotoFinder::class,function($m)use($count){$m->shouldReceive('attach')->times($count)->andReturn(true);$m->shouldReceive('current')->times($count)->andReturn(true);});}
     private function assertThreeNew(array $old=[]):void {
         foreach(NewsCategoryBalance::CATEGORIES as $cat)$this->assertSame(3,Article::where('status','published')->where('category',$cat)->whereNotIn('id',$old)->count());
