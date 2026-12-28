@@ -291,6 +291,7 @@ PROMPT;
                 && in_array($result['decision']??null,['insufficient','rejected'],true)) {
                 Cache::put($progressKey,[1,'Qwen 14B beoordeelt de afwijzing van 8B'],180);
                 $secondPrompt=$compactSystem."\nGive an independent second opinion. Check for a documented positive intention even without completed results. Allow harmless humour and small personal or neighbourhood initiatives. Do not infer a benefit just because an academic study exists. Preserve all editorial safeguards. Reject scandals, tragedy, violence and humiliation. Keep the reason under 30 Dutch words. For a suitable story, write a first draft of one short paragraph of at most 70 words in each language, preserving the key facts and qualifications. The later editing stage will handle formatting and explanations. For rejected or insufficient stories leave headings, explanations and optional lists empty.";
+                $secondPrompt.="\nFor a proposed initiative, first identify who will act, what they plan to do and whom or what the action is meant to help. When the source establishes those facts and the topic is eligible, approve even if the initiative has not started. Do not cite lack of implementation, direct impact or measured results as the reason to reject. Describe the action and benefits as plans or aims. If the proposal is too vague, name the specific missing fact.";
                 try {
                     try {
                         $result=app(LocalAi::class)->askOnLaptop($secondPrompt,$source,$schema,null,'news_repair',$a->id);
