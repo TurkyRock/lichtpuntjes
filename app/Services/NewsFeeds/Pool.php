@@ -118,7 +118,8 @@ class Pool
             }
             $slug=basename((string)parse_url($url,PHP_URL_PATH));
             $title=str_replace(['-','_'],' ',rawurldecode($slug));
-            $preferred=\App\Services\NewsEditorialQuality::topicRank($title)<=1;
+            $preferred=\App\Services\NewsEditorialQuality::topicRank($title)<=1
+                || in_array($this->localTopic($title),['games','media','sport'],true);
             if (!$preferred && count($fallback)>=2) continue;
             if (!$available($url)) continue;
             if ($preferred) $priority[]=$url;
