@@ -64,6 +64,9 @@ POLICY;
         'zo maak je', 'tips voor meer rust', 'beter slapen', 'kleine gewoontes', 'samen bewegen',
         'friendship', 'made their day', 'random act of kindness', 'walking group', 'community dinner',
         'making friends', 'simple habits', 'sleep better', 'small act of kindness', 'reunited with',
+        'verwelkomt een dochter', 'verwelkomt een zoon', 'verwelkomen hun eerste kind',
+        'welcomes first child', 'welcomes a daughter', 'welcomes a son',
+        'doneert aan', 'donates to charity', 'benefietwedstrijd', 'charity match',
     ];
 
     private const SPECIALIST = [
