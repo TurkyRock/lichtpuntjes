@@ -752,7 +752,7 @@ Write a fresh Dutch and English summary for Jouw Lichtpuntjes. Correct every iss
 PROMPT;
         $prompt.="\n".NewsEditorialQuality::TONE."\n".self::SHORT_STORY_CONTEXT."\n".NewsEditorialQuality::READER_CONTEXT."\n".NewsEditorialQuality::EXPLANATIONS;
         $prompt.="\nIf a review flags copied wording in either language, rebuild that version from individual facts using your own sentence structure and phrasing. Keep names and numbers exact and check the other language for the same problem.";
-        if($copiedPassages)$prompt.="\nThe copied_passages list contains source wording that must be paraphrased. Use its facts only when supported by the source. Never reproduce its sentence structure.";
+        if($copiedPassages)$prompt.="\nThe copied_paragraphs list identifies which parts of the previous draft copied the source. Write a new lead from the central fact and keep only essential supporting facts. Use one complete paragraph per language if that conveys the story accurately.";
         $properties=[
             'verdict'=>['type'=>'STRING','enum'=>['ready','review']],
             'review_note'=>['type'=>'STRING'],
@@ -763,7 +763,10 @@ PROMPT;
             'source'=>['title'=>$article->source_title,'description'=>$this->localSourceExcerpt($article,3500)],
             'prior_review'=>array_map(fn(string $issue)=>mb_substr($issue,0,250),array_slice($issues,0,6)),
         ];
-        if($copiedPassages)$data['copied_passages']=array_slice($copiedPassages,0,4);
+        if($copiedPassages)$data['copied_paragraphs']=array_map(
+            fn(array $passage)=>['language'=>$passage['language'],'paragraph'=>$passage['paragraph']],
+            $copiedPassages,
+        );
         if (str_starts_with((string)$article->reason,self::TEXT_REPAIR_PREFIX)) {
             $data['previous_final_check']=mb_substr(substr($article->reason,strlen(self::TEXT_REPAIR_PREFIX)),0,1800);
         }
