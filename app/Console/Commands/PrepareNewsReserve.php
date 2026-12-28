@@ -130,12 +130,14 @@ class PrepareNewsReserve extends Command
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->whereNotIn('id',$skip)
-                    ->when($fullSources,fn($query)=>$query->whereNotIn('source_attribution->source_key',$fullSources))
+                    ->when($fullSources,fn($query)=>$query->where(fn($sources)=>$sources
+                        ->whereNotIn('source_attribution->source_key',$fullSources)->orWhereNotNull('news_first_approved_at')))
                     ->when($onlyNeededGeography, fn ($query) => $query->where(function ($geo) use ($preferredGeography) {
+                        $geo->whereNotNull('news_first_approved_at');
                         if ($preferredGeography === 'international') {
-                            $geo->where('story_country', '!=', 'NL')->orWhereNull('story_country');
+                            $geo->orWhere('story_country', '!=', 'NL')->orWhereNull('story_country');
                         } else {
-                            $geo->where('story_country', 'NL')->orWhere(fn ($unchecked) => $unchecked
+                            $geo->orWhere('story_country', 'NL')->orWhere(fn ($unchecked) => $unchecked
                                 ->where('status', '!=', 'news_ready')
                                 ->where(fn ($country) => $country->whereNull('story_country')->orWhere('story_country', '')));
                         }
