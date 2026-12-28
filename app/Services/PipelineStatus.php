@@ -259,6 +259,12 @@ final class PipelineStatus
                 $article->attempts>=3 => [0,'Poginglimiet bereikt'],
                 default => $stages['news-pipeline-stage:'.$article->id]??[1,'Wacht op bron- en nieuwsbeoordeling'],
             };
+            if ($step===2 && $label==='Automatisch tekstherstel gepland') {
+                $retryAt = Cache::get('news-reserve-deferred:'.$article->id);
+                if (is_int($retryAt) && $retryAt > now()->timestamp) {
+                    $label .= ' vanaf '.\Carbon\CarbonImmutable::createFromTimestamp($retryAt, config('news_stock.timezone'))->format('d-m H:i');
+                }
+            }
             if ($step===5 && config('news_stock.enabled')) {
                 $reason=match ($hourly[$article->category]['status']??null) {
                     'complete','occupied'=>'Dit uur is al gebruikt voor deze categorie',

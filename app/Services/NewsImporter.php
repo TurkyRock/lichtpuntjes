@@ -563,7 +563,8 @@ PROMPT;
                 if ($a->origin==='news') {
                     $a->update(['status'=>'error','category'=>$result['category'],
                         'reason'=>self::TEXT_REPAIR_PREFIX.implode('; ',$issues).'.','nl'=>null,'en'=>null]);
-                    Cache::put('news-reserve-deferred:'.$a->id,true,now()->addMinutes(match(true){$a->attempts>=4=>180,$a->attempts>=2=>90,default=>30}));
+                    $retryAt = now()->addMinutes(match(true){$a->attempts>=4=>180,$a->attempts>=2=>90,default=>30});
+                    Cache::put('news-reserve-deferred:'.$a->id, $retryAt->timestamp, $retryAt);
                     try {
                         app(NewsShadowReview::class)->enqueue($a,$result,$issues);
                     } catch (\Exception $error) {
