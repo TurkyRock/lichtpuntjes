@@ -28,6 +28,28 @@ class HourlyNewsCollectionTest extends TestCase
         return Article::create(['fingerprint'=>hash('sha256',$tag),'origin'=>'news','status'=>$status,'source_title'=>'Hoopvol '.$tag,'source_description'=>$body,'source_attribution'=>$attribution,'source_name'=>'Bron','source_url'=>$url,'category'=>$cat,'published_at'=>now(),'nl'=>['title'=>'Hoopvol '.$tag,'teaser'=>'Een mooie ontwikkeling.','body'=>['Een volledig positief verhaal.']],'en'=>['title'=>'Hopeful '.$tag,'teaser'=>'A lovely development.','body'=>['An uplifting story.']]]);
     }
     private function ready(int $per=3):void {foreach(NewsCategoryBalance::CATEGORIES as $cat)for($i=0;$i<$per;$i++)$this->story($cat);}
+
+    public function test_approved_text_can_be_repaired_when_its_geographic_quota_is_full(): void
+    {
+        config(['news_stock.enabled'=>true,'news_stock.publication_hours'=>[13],
+            'news_stock.per_category'=>2,'news_stock.national'=>1]);
+        $published = $this->story('nature', 'published');
+        $published->update(['story_country'=>'GB']);
+        \Illuminate\Support\Facades\DB::table('news_publication_slots')->insert([
+            'publication_date'=>'2026-12-01','publication_hour'=>12,'category'=>'nature',
+            'article_id'=>$published->id,'created_at'=>now(),
+        ]);
+        $approved = $this->story('nature', 'error');
+        $approved->update(['story_country'=>'GB','news_first_approved_at'=>now()->utc()]);
+
+        $this->mock(NewsImporter::class, function ($importer) use ($approved) {
+            $importer->shouldReceive('assess')->once()->withArgs(
+                fn (Article $article, bool $reserve, string $status) => $article->is($approved) && $reserve && $status==='news_ready'
+            );
+        });
+
+        $this->artisan('news:reserve', ['--category'=>'nature','--refill'=>true])->assertSuccessful();
+    }
     private function photos(int $count):void {$this->mock(ArticlePhotoFinder::class,function($m)use($count){$m->shouldReceive('attach')->times($count)->andReturn(true);$m->shouldReceive('current')->times($count)->andReturn(true);});}
     private function assertThreeNew(array $old=[]):void {
         foreach(NewsCategoryBalance::CATEGORIES as $cat)$this->assertSame(3,Article::where('status','published')->where('category',$cat)->whereNotIn('id',$old)->count());
