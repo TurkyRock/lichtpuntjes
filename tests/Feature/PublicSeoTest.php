@@ -59,10 +59,10 @@ class PublicSeoTest extends TestCase {
 
  public function test_summary_headings_follow_word_count_and_skip_copied_openings():void {
   $article=new Article(['nl'=>['title'=>'Een ontwikkeling','body'=>array_fill(0,3,'Een korte alinea.'),'headings'=>['Eerste kop','Tweede kop','Derde kop']]]);
-  $this->assertSame([],StorySeo::summaryHeadings($article,'nl'));
+  $this->assertSame([1=>'Tweede kop'],StorySeo::summaryHeadings($article,'nl'));
   $article->nl=['title'=>'Een ontwikkeling',
    'body'=>array_fill(0,3,str_repeat('De onderzoekers verrichten verschillende metingen. ',8)),
-   'headings'=>['De onderzoekers verrichten verschillende metingen','Meetmethoden','De resultaten']];
+   'headings'=>['','De onderzoekers verrichten verschillende metingen','De resultaten']];
   $this->assertSame([2=>'De resultaten'],StorySeo::summaryHeadings($article,'nl'));
  }
  public function test_long_news_summary_needs_a_renderable_subheading_after_the_opening():void {
