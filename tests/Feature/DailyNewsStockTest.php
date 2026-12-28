@@ -867,11 +867,25 @@ class DailyNewsStockTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_daytime_tick_publishes_before_refilling_the_category(): void
+    {
+        $article = $this->article('people');
+        $this->mock(\App\Services\Maintenance\StorageUsage::class, function ($mock) use ($article) {
+            $mock->shouldReceive('importsAllowed')->once()->andReturnUsing(function () use ($article) {
+                $this->assertSame('published', $article->fresh()->status);
+                return false;
+            });
+        });
+
+        $this->artisan('news:publish-stock', ['--category'=>'people', '--refill'=>true])->assertSuccessful();
+        $this->assertDatabaseHas('news_publication_slots', ['article_id'=>$article->id, 'category'=>'people']);
+    }
+
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());
         $publish=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock'));
-        $refill=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve --refill'));
+        $refill=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock --refill'));
         $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve') && !str_contains($e->command,'--refill'));
         $this->assertCount(7,$publish);
         $this->assertCount(7,$prepare);

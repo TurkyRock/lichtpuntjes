@@ -8,11 +8,12 @@ use Illuminate\Support\Facades\DB;
 
 class PublishNewsStock extends Command
 {
-    protected $signature='news:publish-stock {--category= : Publiceer alleen deze categorie}';
+    protected $signature='news:publish-stock {--category= : Publiceer alleen deze categorie} {--refill : Vul daarna de voorraad aan}';
     protected $description='Publiceer maximaal één gecontroleerd artikel per categorie per publicatie-uur';
     public function handle(DailyNewsStock $stock): int {
         if(!config('news_stock.enabled'))return self::SUCCESS;
-        $category=$this->option('category');
+        $requestedCategory=$this->option('category');
+        $category=$requestedCategory;
         if($category!==null && !in_array($category,NewsCategoryBalance::CATEGORIES,true))return self::INVALID;
         foreach($category===null?NewsCategoryBalance::CATEGORIES:[$category] as $category){
             // Leave the category lock available for preparation once this hour is filled.
@@ -45,6 +46,11 @@ class PublishNewsStock extends Command
                     if($locked->fresh()->status!=='published')throw new \RuntimeException('Publicatiecontrole hield artikel tegen.');
                 });
             } finally {$lock->release();}
+        }
+        if ($this->option('refill')) {
+            $options = ['--refill'=>true];
+            if ($requestedCategory !== null) $options['--category'] = $requestedCategory;
+            return $this->call('news:reserve', $options);
         }
         return self::SUCCESS;
     }
