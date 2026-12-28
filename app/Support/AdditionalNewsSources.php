@@ -1535,4 +1535,15 @@ $sources['govuk-initiative-community-gaming'] = array_replace($sources['govuk'],
     'discovery_title_filter'=>'/hergebruik|circulair|recycl|energiebespar|drinkwaterbespar|waterbespar|reparatie|wateropvang|regenwater/iu',
     'reviewed'=>'2026-12-22',
 ]);
+$sources['cadw']=[
+    'automatic'=>true, 'name'=>'Cadw', 'hosts'=>['cadw.gov.wales'],
+    'paths'=>['/about-us/news/'], 'landing'=>'https://cadw.gov.wales/about-us/news',
+    'editorial_markup'=>'cadw', 'language'=>'en', 'story_country'=>'GB',
+    'license'=>'Open Government Licence v3.0',
+    'license_url'=>'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
+    'policy'=>'https://cadw.gov.wales/copyright-statement',
+    'credit'=>'Source: Cadw, Welsh Government. Contains public sector information licensed under the Open Government Licence v3.0.',
+    'commercial_reuse'=>true, 'adaptations'=>true, 'reviewed'=>'2026-12-28',
+    'author_required'=>true, 'no_endorsement'=>true,
+];
 return $sources;

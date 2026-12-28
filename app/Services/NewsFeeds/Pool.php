@@ -170,7 +170,7 @@ class Pool
         if($source==='creative-commons-open-culture')return 'media';
         return $this->localTopic($title)??$this->category($title)??$this->category($body)??match($source){
             'pbl','eea','us-doe','plos-plossustainabilitytransformation'=>'energy',
-            'raad-voor-cultuur','arts-council-england','historic-england','library-of-congress','scottish-government'=>'media',
+            'raad-voor-cultuur','arts-council-england','historic-england','library-of-congress','scottish-government','cadw'=>'media',
             'natural-england'=>'nature',
             default=>'science',
         };

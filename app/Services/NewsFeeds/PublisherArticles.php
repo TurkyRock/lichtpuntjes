@@ -687,6 +687,8 @@ class PublisherArticles
         $type=$source['editorial_markup'];
         $path=parse_url($url,PHP_URL_PATH);
         $scope=match($type){
+            'cadw'=>preg_match('~^/about-us/news/[a-z0-9-]+$~D',$path)
+                ? '//article[contains(concat(" ",normalize-space(@class)," ")," node--news ") and .//h1 and .//time[@datetime]]' : null,
             'noaa-marine-rescue'=>preg_match('~^/(?:feature-story|news)/[a-z0-9-]+$~D',$path)
                 ? '//main[@id="main-content" and .//p[contains(@class,"content-header__date")] and .//div[contains(@class,"article__content--news")]]' : null,
             'nsw-office-of-sport'=>preg_match('~^/departments-and-agencies/office-of-sport/news-media/[a-z0-9-]+/?$~D',$path)?'//main[.//h1]':null,
@@ -768,7 +770,7 @@ class PublisherArticles
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}/',$date)) return null;
         $author=match($type){
-            'pbl','eea','us-doe','nsw-office-of-sport','nsw-climate-energy','scottish-government','arena'=>$source['name'],
+            'cadw','pbl','eea','us-doe','nsw-office-of-sport','nsw-climate-energy','scottish-government','arena'=>$source['name'],
             'ienw-magazine'=>trim($xp->evaluate('string(//meta[@name="DCTERMS.creator"]/@content)'))===$source['name']?$source['name']:'',
             'game-preservation-society'=>trim($xp->evaluate('substring-after(string((.//p/text()[starts-with(normalize-space(.),"Writing:")])[1]),"Writing:")',$article)),
             'creative-commons-open-culture'=>trim($xp->evaluate('string((.//span[@class="byline" and count(a)=1]/a[starts-with(@href,"https://creativecommons.org/person/")])[1])',$article)),
@@ -785,6 +787,7 @@ class PublisherArticles
         $paragraphs=[];
         if ($type==='game-preservation-society' && !$xp->query('.//p[starts-with(normalize-space(.),"Article text")]/a[@href="https://creativecommons.org/licenses/by/4.0/"]',$article)->length) return null;
         $paragraphQuery=match($type){
+            'cadw'=>'.//div[contains(concat(" ",normalize-space(@class)," ")," wysiwyg ")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or ancestor::div[contains(@class,"embedded-entity")] or .//q or .//cite)]',
             'noaa-marine-rescue'=>'.//div[contains(@class,"article__content--news")]//p[not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q or .//cite)]',
             'pbl'=>'.//div[contains(@class,"node-article-full__content") or contains(@class,"node-publication-full__content")]//p[ancestor::div[contains(@class,"paragraph-text-partial__body-item") or contains(@class,"node-article-full__body-item text-basic-html") or contains(@class,"node-publication-full__body-item text-basic-html")] and not(ancestor::blockquote or ancestor::figure or .//q)]',
             'eea'=>'.//p[(ancestor::div[contains(@class,"documentDescription") or contains(@class,"column-blocks-wrapper")]) and not(ancestor::figure or ancestor::blockquote or ancestor::aside or .//q)]',
@@ -807,7 +810,7 @@ class PublisherArticles
         };
         foreach($xp->query($paragraphQuery,$article) as $p){
             if ($type==='game-preservation-society' && preg_match('/©|copyright|rights reserved|courtesy of|the manual (?:begins|says)|catch phrase:/iu',$p->textContent)) continue;
-            if (in_array($type,['scottish-government','arena','nsw-climate-energy'],true) && preg_match('/^["“‘]|(?:said|added|commented):\s*$/u',trim(str_replace("\u{00a0}",' ',$p->textContent)))) continue;
+            if (in_array($type,['cadw','scottish-government','arena','nsw-climate-energy'],true) && preg_match('/^["“‘]|(?:said|added|commented):\s*$/u',trim(str_replace("\u{00a0}",' ',$p->textContent)))) continue;
             $paragraphs[]=trim(preg_replace('/\s+/u',' ',$p->textContent));
         }
         $body=implode("\n\n",$paragraphs);
@@ -815,7 +818,7 @@ class PublisherArticles
         if ($type==='noaa-marine-rescue' && (preg_match('/third.party|guest (?:post|author)|written by|first (?:appeared|published)|reprinted|courtesy of|excerpted from|used by permission|copyright/iu',$body)
             || $xp->query('.//a[@rel="license"]', $article)->length)) return null;
         if ($type==='library-of-congress' && preg_match('/guest (?:post|author)|written by|first (?:appeared|published)|reprinted|courtesy of|excerpted from|used by permission/iu',$body)) return null;
-        if (in_array($type,['pbl','eea','us-doe','nsw-office-of-sport','nsw-climate-energy','scottish-government','arena'],true) && (
+        if (in_array($type,['cadw','pbl','eea','us-doe','nsw-office-of-sport','nsw-climate-energy','scottish-government','arena'],true) && (
             preg_match('/third.party|third.party content|guest (?:post|author)|auteursrecht van derden|overgenomen van|not covered by|non.commercial|no derivatives/iu',$body)
             || $xp->query('.//*[contains(@class,"byline") or contains(@class,"guest-author")]',$article)->length
         )) return null;
