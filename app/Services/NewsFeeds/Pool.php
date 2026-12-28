@@ -150,6 +150,8 @@ class Pool
     private function localTopic(string $title): ?string
     {
         return match (true) {
+            (bool)preg_match('/\b(?:schaatser|schaatsster|voetballer|voetbalster|tennisser|tennisster|basketballer|basketbalster|paralympiër|olympiër|topsporter)s?\b/iu',$title) => 'sport',
+            (bool)preg_match('/\b(?:acteur|actrice|filmregisseur|filmmaker|cabaretier|zanger|zangeres)(?:s|sen)?\b/iu',$title) => 'media',
             (bool)preg_match('/\b(?:serious request|inzamelingsactie|benefietactie|komt in actie voor|komen in actie voor|geld op voor|vrijwilligersprijs|stedelijke onderscheiding voor|gratis reparatie|buren helpen elkaar)\b/iu',$title) => 'people',
             (bool)preg_match('/\b(?:gamejam|gamebeurs|gamefestival|gameontwikkelaar|gameclub|computerspel|videospel|game-engine|gamingtoernooi|esport)s?\b/iu',$title) => 'games',
             (bool)preg_match('/\b(?:sportpark|sportclub|sporthal|sportvereniging|sportdag|sportveld|sporttoernooi|schaatsbaan|wielerronde|wielrennen|voetbalclub|hockeyclub|tennisclub|zwemles|zwemdiploma|marathon|atletiek|volleybal|handbal|korfbal|ijshockey|huldiging van sporters)(?:en|s|pen|den|sen)?\b/iu',$title) => 'sport',
