@@ -88,6 +88,7 @@ class PrepareNewsReserve extends Command
                 $prepared = $stock->get($category);
                 $preferredGeography=null;
                 $missing=[];
+                $finishApprovedOnly=false;
                 if ($daily) {
                     $needsAssessment = ($suitable[$category] ?? 0) < (int) config('news_stock.suitable_per_category', 20);
                     $missing=$dailyStock->remainingByGeography($category,$dailyStock->preparationDay());
@@ -95,7 +96,7 @@ class PrepareNewsReserve extends Command
                         $missing[$geography]=$amount-($prepared??collect())->filter(fn(Article $a)=>$geography==='any' || $dailyStock->geography($a)===$geography)->count();
                     }
                     arsort($missing);
-                    if (reset($missing)<=0 && !$needsAssessment && $articleId===null) continue;
+                    $finishApprovedOnly = reset($missing)<=0 && !$needsAssessment && $articleId===null;
                     if (reset($missing)>0 && !isset($missing['any'])) $preferredGeography=array_key_first($missing);
                 } elseif (($prepared?->count()??0)>=$target) continue;
                 $fullSources=$daily && $category!=='games'?array_keys(array_filter($dailyStock->sourceCounts($prepared??collect()),fn($count)=>$count>=7)):[];
@@ -126,6 +127,7 @@ class PrepareNewsReserve extends Command
                 $preferNew = $daily && $needsAssessment && !$busy && $articleId === null
                     && $textAvailable && now()->minute % 2 === 0;
                 $article = $this->candidates()->where('category',$category)
+                    ->when($finishApprovedOnly,fn($query)=>$query->whereNotNull('news_first_approved_at'))
                     ->when($busy,fn($query)=>$query->whereIn('id',$resume))
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
@@ -162,7 +164,7 @@ class PrepareNewsReserve extends Command
                     ->when($articleId===null,fn($query)=>\App\Services\NewsEditorialQuality::prioritizeSourceTitles($query))
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
-                if ($busy && !$article) continue;
+                if (($busy || $finishApprovedOnly) && !$article) continue;
                 if ($article && isset($waiting[$article->id])) {
                     unset($waiting[$article->id]);
                     Cache::put($waitKey,$waiting,now()->addHour());
