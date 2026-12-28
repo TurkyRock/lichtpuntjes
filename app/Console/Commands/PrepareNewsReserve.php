@@ -151,6 +151,9 @@ class PrepareNewsReserve extends Command
                     ->when($preferNew, fn ($query) => $query->orderByRaw(
                         "CASE WHEN status = 'pending' AND news_first_approved_at IS NULL THEN 0 ELSE 1 END"
                     ))
+                    ->when($daily && !$preferNew && $articleId===null, fn ($query) => $query
+                        ->orderByRaw('CASE WHEN news_first_approved_at IS NULL THEN 1 ELSE 0 END')
+                        ->orderBy('news_first_approved_at'))
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
                         ['NL']))
