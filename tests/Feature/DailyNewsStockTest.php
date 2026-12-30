@@ -881,6 +881,22 @@ class DailyNewsStockTest extends TestCase
         $this->assertDatabaseHas('news_publication_slots', ['article_id'=>$article->id, 'category'=>'people']);
     }
 
+    public function test_daytime_tick_still_refills_after_publication_fails(): void
+    {
+        $article = $this->article('people');
+        $this->mock(\App\Services\NewsDuplicates::class, function ($mock) {
+            $mock->shouldReceive('hideIfDuplicate')->once()->andThrow(new \RuntimeException('Test publication failure'));
+        });
+        $this->mock(\App\Services\Maintenance\StorageUsage::class, function ($mock) {
+            $mock->shouldReceive('importsAllowed')->once()->andReturn(false);
+        });
+
+        $this->artisan('news:publish-stock', ['--category'=>'people', '--refill'=>true])
+            ->assertExitCode(1);
+        $this->assertSame('news_ready', $article->fresh()->status);
+        $this->assertDatabaseMissing('news_publication_slots', ['article_id'=>$article->id]);
+    }
+
     public function test_daily_schedule_replaces_hourly_imports(): void {
         $schedule=new \Illuminate\Console\Scheduling\Schedule('UTC');\Illuminate\Support\Facades\Schedule::swap($schedule);
         require base_path('routes/console.php');$events=collect($schedule->events());
