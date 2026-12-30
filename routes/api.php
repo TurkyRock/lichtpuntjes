@@ -20,7 +20,10 @@ Route::prefix('local-ai')->middleware([\App\Http\Middleware\LocalAiWorkerToken::
   'news_repair_enabled'=>config('local-ai.news_repair') && config('local-ai.model')==='qwen3:8b',
   'news_text_provider'=>config('openai.enabled')?'openai':((config('news.gemini_enabled')||!config('news.use_local_text_ai')) && !app(\App\Services\AiAvailability::class)->usingGeminiFallback()?'gemini':'ollama'),
   'news_gemini_configured'=>(bool)config('news.gemini_key'),
-  'pipeline'=>app(\App\Services\PipelineStatus::class)->snapshot(includeNewsArticles:true),
+  'pipeline'=>app(\App\Services\PipelineStatus::class)->snapshot(
+      includeNewsArticles:true,
+      articleId:request()->integer('article_id') ?: null,
+  ),
  ]));
  Route::post('/claim',[\App\Http\Controllers\LocalAiWorkerController::class,'claim']);
  Route::post('/{id}/heartbeat',[\App\Http\Controllers\LocalAiWorkerController::class,'heartbeat'])->whereNumber('id');

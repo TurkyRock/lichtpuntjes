@@ -379,11 +379,6 @@ PROMPT;
         }
         $decisionValidator = Validator::make($result, $decisionRules);
         if ($decisionValidator->fails()) throw new RuntimeException('AI-formaatfout: '.$decisionValidator->errors()->toJson());
-        if ($a->origin==='news' && $result['category']==='sport'
-            && in_array($a->source_attribution['source_key']??null, ['jps-community-compost','dinamika-community-compost','kolaboratif-community-compost'], true)
-            && preg_match('/\b(?:kompos\w*|compost\w*)\b/iu', (string)$a->source_title)) {
-            $result['category']='energy';
-        }
         if ($a->origin === 'news' && $result['decision'] === 'suitable') {
             $firstApproval = Article::whereKey($a->id)->whereNull('news_first_approved_at')->update([
                 'news_first_approved_at' => now()->utc(),

@@ -72,7 +72,7 @@ final class PipelineStatus
         return $result;
     }
 
-    public function snapshot(bool $includeNewsArticles=false): array
+    public function snapshot(bool $includeNewsArticles=false, ?int $articleId=null): array
     {
         $text=$this->queue(LocalAiJob::class,true);$images=$this->queue(LaptopImageJob::class,false);$alerts=[];
         $last=Cache::get('lichtpunt-pipeline-scheduler-seen');
@@ -134,7 +134,7 @@ final class PipelineStatus
         }
         return ['opennewswire'=>Cache::get('news-opennewswire:last'),'stock'=>$stock,'hourly'=>$hourly,'text'=>$text,'images'=>$images,'scheduler_minutes_ago'=>$minutes,'batch_retry_at'=>$retry,
             'news_import_open'=>\App\Support\NewsImportWindow::isOpen(),'alerts'=>$alerts]
-            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles($hourly),
+            + ($includeNewsArticles?['news_articles'=>$this->recentNewsArticles($hourly,$articleId),
                 'failed_text_jobs'=>LocalAiJob::failureDetails(),
                 'rejected_news_24h'=>Article::where('origin','news')->whereIn('status',['rejected','insufficient'])->where('updated_at','>=',now()->subDay())->count(),
             ]:[]);
@@ -206,11 +206,12 @@ final class PipelineStatus
         return ['date'=>$today->toDateString(),'checks'=>$checks];
     }
 
-    private function recentNewsArticles(array $hourly): array
+    private function recentNewsArticles(array $hourly, ?int $articleId=null): array
     {
         $articles=Article::where('origin','news')
-            ->where(fn($query)=>$query->where('updated_at','>=',now()->subMinutes(30))
-                ->orWhere(fn($open)=>$open->whereNull('hidden_at')->whereIn('status',['pending','news_ready'])))
+            ->when($articleId!==null,fn($query)=>$query->whereKey($articleId),
+                fn($query)=>$query->where(fn($recent)=>$recent->where('updated_at','>=',now()->subMinutes(30))
+                    ->orWhere(fn($open)=>$open->whereNull('hidden_at')->whereIn('status',['pending','news_ready']))))
             ->whereIn('status',['pending','news_ready','rejected','insufficient','draft','error','published'])
             ->latest('updated_at')->latest('id')->limit(30)
             ->get();
@@ -274,6 +275,9 @@ final class PipelineStatus
             }
             return [
                 'id'=>$article->id,'status'=>$article->hidden_at?'hidden':$article->status,'attempts'=>$article->attempts,
+                'title'=>$clean($article->nl['title']??$article->source_title),
+                'category'=>\App\Support\StorySeo::CATEGORIES[$article->category][0]??null,
+                'first_approved'=>(bool)$article->news_first_approved_at,
                 'reason'=>$clean($reason),'gemini'=>$secondOpinions['news-pipeline-gemini:'.$article->id]??null,
                 'image_status'=>$job?->status,'image_reason'=>$clean($visualReason),
                 'step'=>$step,'step_label'=>$label,
