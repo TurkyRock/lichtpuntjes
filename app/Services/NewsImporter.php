@@ -153,7 +153,9 @@ class NewsImporter {
         if(!config('news.use_local_text_ai')&&app(LaptopImages::class)->enabled())app(AiAvailability::class)->check();
         $a->increment('attempts');
         $progressKey='news-pipeline-stage:'.$a->id;
-        Cache::put($progressKey,[1,'Bron en geschiktheid beoordelen'],90);
+        Cache::put($progressKey,$a->news_first_approved_at
+            ? [2,'Uitwerking van goedgekeurd artikel hervatten']
+            : [1,'Bron en geschiktheid beoordelen'],90);
         $translation=['type'=>'OBJECT','properties'=>[
             'title'=>['type'=>'STRING'], 'teaser'=>['type'=>'STRING'],
             'body'=>['type'=>'ARRAY','items'=>['type'=>'STRING']],

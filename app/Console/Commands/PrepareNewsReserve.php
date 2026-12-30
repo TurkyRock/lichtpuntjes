@@ -250,8 +250,11 @@ class PrepareNewsReserve extends Command
                         'location' => basename($error->getFile()).':'.$error->getLine(),
                     ]);
                     if ($article) {
-                        if ($reason==='ai_response_validation' || $reason==='local_job_failed') {
-                            $article->update(['status'=>'error','reason'=>NewsImporter::TEXT_REPAIR_PREFIX.mb_substr($message,0,240)]);
+                        if ($reason==='ai_response_validation' || $reason==='local_job_failed' || $article->news_first_approved_at) {
+                            $detail=$reason==='unexpected'
+                                ? 'Technische fout tijdens de verwerking ('.basename($error->getFile()).':'.$error->getLine().').'
+                                : ($reason==='ai_response_validation' || $reason==='local_job_failed' ? $message : $reason);
+                            $article->update(['status'=>'error','reason'=>NewsImporter::TEXT_REPAIR_PREFIX.mb_substr($detail,0,240)]);
                         } elseif ($article->status==='pending' && $article->attempts>=3) {
                             $detail=$reason==='ai_response_validation' || $reason==='local_job_failed' ? $message : $reason;
                             $article->update(['reason'=>mb_substr($detail,0,300)]);
