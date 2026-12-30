@@ -15,6 +15,7 @@ class PublishNewsStock extends Command
         $requestedCategory=$this->option('category');
         $category=$requestedCategory;
         if($category!==null && !in_array($category,NewsCategoryBalance::CATEGORIES,true))return self::INVALID;
+        $publicationFailed=false;
         foreach($category===null?NewsCategoryBalance::CATEGORIES:[$category] as $category){
             // Leave the category lock available for preparation once this hour is filled.
             $now=now(config('news_stock.timezone'));
@@ -45,12 +46,18 @@ class PublishNewsStock extends Command
                     $locked->update(['status'=>'published','published_at'=>now(),'source_attribution'=>$attribution]);
                     if($locked->fresh()->status!=='published')throw new \RuntimeException('Publicatiecontrole hield artikel tegen.');
                 });
+            } catch (\Exception $error) {
+                if (!$this->option('refill')) throw $error;
+                report($error);
+                $this->error($category.': publicatie mislukt. Voorraadverwerking gaat verder.');
+                $publicationFailed=true;
             } finally {$lock->release();}
         }
         if ($this->option('refill')) {
             $options = ['--refill'=>true];
             if ($requestedCategory !== null) $options['--category'] = $requestedCategory;
-            return $this->call('news:reserve', $options);
+            $refillStatus=$this->call('news:reserve', $options);
+            return $publicationFailed ? self::FAILURE : $refillStatus;
         }
         return self::SUCCESS;
     }
