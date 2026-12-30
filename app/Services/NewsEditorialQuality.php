@@ -162,13 +162,7 @@ POLICY;
                 $issues[]="$language: ".self::MISSING_HEADING;
             }
             $all=implode(' ',array_merge([$text['title']??'',$text['teaser']??''],$body));
-            foreach ([$text['title']??'', $text['teaser']??'', ...$body] as $part) {
-                preg_match_all('/\b(?:sampah|limbah|masyarakat|mengubah|menjadi|mengurangi|pertanian|berkelanjutan|belajar|sayuran|lingkungan|pengolahan|kegiatan|dengan|untuk|yang|dapat|meningkatkan)\b/iu', mb_strtolower($part), $markers);
-                if (count(array_unique($markers[0])) >= 3) {
-                    $issues[]="$language: vertaal de Indonesische tekst volledig";
-                    break;
-                }
-            }
+            if ($this->untranslatedIndonesian($text)) $issues[]="$language: vertaal de Indonesische tekst volledig";
             $causalHeadline=$language==='nl'
                 ? '/\b(?:verbetert|verbeteren|verhoogt|verlaagt|vermindert|bevordert|leidt tot|zorgt voor|veroorzaakt)\b/iu'
                 : '/\b(?:improves?|boosts?|increases?|reduces?|enhances?|leads? to|causes?)\b/iu';
@@ -203,6 +197,16 @@ POLICY;
             if(preg_match('/^(Deze (samenwerking|ontwikkeling|investering|actie|initiatief) (benadrukt|toont)|Dit is een inspirerend voorbeeld|This (collaboration|development|initiative) (highlights|underscores)|This is an inspiring example)/iu',trim(end($body)?:'')))$issues[]="$language: algemene positieve slotzin zonder nieuwsfeit";
         }
         return array_values(array_unique($issues));
+    }
+
+    public function untranslatedIndonesian(?array $text): bool
+    {
+        foreach ([$text['title']??'', $text['teaser']??'', ...(array)($text['body']??[])] as $part) {
+            if (!is_string($part)) continue;
+            preg_match_all('/\b(?:sampah|limbah|masyarakat|mengubah|menjadi|mengurangi|pertanian|berkelanjutan|belajar|sayuran|lingkungan|pengolahan|kegiatan|dengan|untuk|yang|dapat|meningkatkan)\b/iu', mb_strtolower($part), $markers);
+            if (count(array_unique($markers[0])) >= 3) return true;
+        }
+        return false;
     }
     /** Conservative copying signal, not a legal assessment or a safe-word-count rule. */
     public function sourceOverlap(string $source,array $result):array {

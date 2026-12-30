@@ -11,7 +11,11 @@ final class NewsTextAudit
             'source'=>$article->source_description,'nl'=>$text['nl']??null,'en'=>$text['en']??null],JSON_THROW_ON_ERROR));
     }
     public function current(Article $article): bool {
-        return is_string($article->news_quality_hash) && hash_equals($article->news_quality_hash,$this->fingerprint($article,['nl'=>$article->nl,'en'=>$article->en]));
+        if (!is_string($article->news_quality_hash) || !hash_equals($article->news_quality_hash,$this->fingerprint($article,['nl'=>$article->nl,'en'=>$article->en]))) {
+            return false;
+        }
+        $quality=app(NewsEditorialQuality::class);
+        return !$quality->untranslatedIndonesian($article->nl) && !$quality->untranslatedIndonesian($article->en);
     }
     public function issues(Article $article,array $text): array {
         $prompt=<<<'PROMPT'
