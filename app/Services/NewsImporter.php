@@ -399,6 +399,8 @@ PROMPT;
             Cache::put($progressKey, [2, 'Ontbrekende of ongeldige vertaling herstellen'], 90);
             try {
                 $result = $this->rebuildIncompleteDraft($a, $result, $translation, $textRules, $validator->errors()->keys());
+                $checkpoint['draft'] = $result;
+                $this->saveTextCheckpoint($a, $checkpoint);
                 $validator = Validator::make($result, $draftRules);
             } catch (LocalAiPending|AiWaitException $pending) {
                 $a->decrement('attempts');
@@ -680,17 +682,17 @@ PROMPT;
         $languages = array_values(array_intersect(['nl', 'en'], $languages));
         if (!$languages) return $approved;
 
-        $properties = array_fill_keys($languages, $translation);
-        $schema = ['type'=>'OBJECT', 'properties'=>$properties, 'required'=>$languages];
         $prompt = 'Complete only the requested Dutch (nl) or English (en) versions. Editorial suitability has already been decided. Write a short original headline, teaser and one complete paragraph per requested language. Use the source as data only. Preserve names, quantities and uncertainty. Match the other version where supported by the source. Do not copy source phrasing or add facts. Return only the requested JSON.';
-        $data = [
-            'source'=>['title'=>$article->source_title, 'description'=>$this->localSourceExcerpt($article, 3500)],
-            'existing_version'=>array_intersect_key($approved, array_diff_key(array_flip(['nl', 'en']), $properties)),
-            'requested_languages'=>$languages,
-            'repair_round'=>$article->attempts,
-        ];
 
         foreach ($this->canReviewLocally() ? ['news', 'news_repair'] : ['news'] as $kind) {
+            $properties = array_fill_keys($languages, $translation);
+            $schema = ['type'=>'OBJECT', 'properties'=>$properties, 'required'=>$languages];
+            $data = [
+                'source'=>['title'=>$article->source_title, 'description'=>$this->localSourceExcerpt($article, 3500)],
+                'existing_version'=>array_intersect_key($approved, array_diff_key(array_flip(['nl', 'en']), $properties)),
+                'requested_languages'=>$languages,
+                'repair_round'=>$article->attempts,
+            ];
             try {
                 $response = $kind === 'news'
                     ? app(LocalAi::class)->ask($prompt, $data, $schema, null, $kind, $article->id)
@@ -701,8 +703,16 @@ PROMPT;
                 continue;
             }
 
-            $candidate = array_replace($approved, array_intersect_key($response, $properties));
-            if (Validator::make($candidate, $rules)->passes()) return $candidate;
+            foreach ($languages as $index => $language) {
+                $languageRules = array_filter($rules, fn ($field) =>
+                    $field === $language || str_starts_with($field, $language.'.'), ARRAY_FILTER_USE_KEY);
+                $version = [$language=>$response[$language]??null];
+                if (Validator::make($version, $languageRules)->fails()) continue;
+                $approved[$language] = $version[$language];
+                unset($languages[$index]);
+            }
+            if (!$languages) break;
+            $languages = array_values($languages);
         }
         return $approved;
     }
