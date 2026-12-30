@@ -1495,6 +1495,13 @@ foreach (['enkhuizen'=>'Enkhuizen', 'drechterland'=>'Drechterland', 'stedebroec'
         'credit'=>'Gemeente '.$place.' · Samenvatting door Jouw Lichtpuntjes', 'no_endorsement'=>true,
     ];
 }
+$sources['gemeente-soest'] = array_replace($sources['gemeente-enkhuizen'], [
+    'name'=>'Gemeente Soest', 'hosts'=>['www.soest.nl'],
+    'landing'=>'https://www.soest.nl/actueel',
+    'policy'=>'https://www.soest.nl/over-de-site/copyright',
+    'reviewed'=>'2026-12-30', 'places'=>[], 'regions'=>[], 'category'=>null,
+    'credit'=>'Gemeente Soest · Samenvatting door Jouw Lichtpuntjes',
+]);
 $sources['nederlandse-sportraad'] = [
     'automatic'=>true, 'name'=>'Nederlandse Sportraad', 'hosts'=>['www.nederlandse-sportraad.nl'],
     'paths'=>['/actueel/nieuws/'], 'landing'=>'https://www.nederlandse-sportraad.nl/actueel',

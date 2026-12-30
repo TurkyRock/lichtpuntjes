@@ -651,11 +651,20 @@ class PublisherArticles
         if (!preg_match('~^/actueel/[a-z0-9-]+/?$~D', parse_url($url, PHP_URL_PATH))
             || parse_url($url, PHP_URL_QUERY) !== null) return null;
 
-        $article = $xpath->query('//div[@id="readspeaker" and contains(concat(" ",normalize-space(@class)," ")," page-content ")]')->item(0);
+        $soest = ($source['hosts']??[]) === ['www.soest.nl'];
+        $article = $xpath->query($soest
+            ? '//main[@id="content"]//section[@id="main"]'
+            : '//div[@id="readspeaker" and contains(concat(" ",normalize-space(@class)," ")," page-content ")]')->item(0);
         if (!$article) return null;
 
         foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
             $data = json_decode($script->textContent, true);
+            if ($soest) {
+                $data = collect($data['@graph']??[])->first(fn ($node) => ($node['@type']??null)==='NewsArticle');
+                if (is_string($data['mainEntityOfPage']??null)) {
+                    $data['mainEntityOfPage'] = explode('#', $data['mainEntityOfPage'], 2)[0];
+                }
+            }
             if (($data['@type'] ?? null) !== 'NewsArticle'
                 || !is_string($data['mainEntityOfPage'] ?? null)
                 || rtrim($data['mainEntityOfPage'], '/') !== rtrim($url, '/')
