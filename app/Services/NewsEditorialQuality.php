@@ -162,6 +162,13 @@ POLICY;
                 $issues[]="$language: ".self::MISSING_HEADING;
             }
             $all=implode(' ',array_merge([$text['title']??'',$text['teaser']??''],$body));
+            foreach ([$text['title']??'', $text['teaser']??'', ...$body] as $part) {
+                preg_match_all('/\b(?:sampah|limbah|masyarakat|mengubah|menjadi|mengurangi|pertanian|berkelanjutan|belajar|sayuran|lingkungan|pengolahan|kegiatan|dengan|untuk|yang|dapat|meningkatkan)\b/iu', mb_strtolower($part), $markers);
+                if (count(array_unique($markers[0])) >= 3) {
+                    $issues[]="$language: vertaal de Indonesische tekst volledig";
+                    break;
+                }
+            }
             $causalHeadline=$language==='nl'
                 ? '/\b(?:verbetert|verbeteren|verhoogt|verlaagt|vermindert|bevordert|leidt tot|zorgt voor|veroorzaakt)\b/iu'
                 : '/\b(?:improves?|boosts?|increases?|reduces?|enhances?|leads? to|causes?)\b/iu';
