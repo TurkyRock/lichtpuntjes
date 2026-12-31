@@ -51,6 +51,38 @@ class HourlyNewsCollectionTest extends TestCase
         $this->artisan('news:reserve', ['--category'=>'nature','--refill'=>true])->assertSuccessful();
     }
 
+    public function test_repair_turn_rotates_and_records_unexpected_errors(): void
+    {
+        config(['news_stock.enabled'=>true]);
+        $first=$this->story('nature','pending');
+        $first->update(['news_first_approved_at'=>now()->subDays(3)]);
+        $next=$this->story('nature','pending');
+        $next->update(['news_first_approved_at'=>now()->subDay()]);
+        $this->travel(1)->minute();
+        $this->mock(NewsImporter::class,function($m)use($first,$next){
+            $m->shouldReceive('assess')->once()->ordered()->withArgs(fn($a)=>$first->is($a))->andThrow(new \TypeError('private debug info'));
+            $m->shouldReceive('assess')->once()->ordered()->withArgs(fn($a)=>$next->is($a));
+        });
+        $this->artisan('news:reserve',['--category'=>'nature','--repair-approved'=>true])->assertSuccessful();
+        $this->assertStringContainsString('Technische fout',$first->fresh()->reason);
+        $this->assertStringNotContainsString('private debug info',$first->fresh()->reason);
+        $this->travel(16)->minutes();
+        $this->artisan('news:reserve',['--category'=>'nature','--repair-approved'=>true])->assertSuccessful();
+    }
+
+    public function test_old_approved_errors_remain_in_monitor_after_thirty_newer_articles(): void
+    {
+        $old=$this->story('nature','error');
+        $old->update(['news_first_approved_at'=>now()]);
+        $this->travel(1)->hour();
+        for($i=0;$i<30;$i++) $this->story('nature','pending');
+        $monitor=app(\App\Services\PipelineStatus::class);
+        $rows=$monitor->snapshot(true)['news_articles'];
+        $this->assertCount(31,$rows);
+        $this->assertContains($old->id,array_column($rows,'id'));
+        $this->assertCount(1,$monitor->snapshot(true,$old->id)['news_articles']);
+    }
+
     public function test_repair_round_resumes_only_approved_text_even_outside_normal_hours(): void
     {
         config(['news_stock.enabled'=>true,'news_stock.preparation_hours'=>[22]]);
@@ -583,6 +615,18 @@ class HourlyNewsCollectionTest extends TestCase
 
     public function test_pending_audit_resumes_the_same_edited_text_after_cache_flush(): void
     {
+        $this->exercisePendingAudit(true);
+    }
+
+    public function test_pending_audit_without_checkpoint_column_resumes_using_encrypted_cache(): void
+    {
+        $this->assertSame('sqlite',config('database.default'));
+        \Illuminate\Support\Facades\Schema::table('articles',fn($t)=>$t->dropColumn('news_text_checkpoint'));
+        $this->exercisePendingAudit(false);
+    }
+
+    private function exercisePendingAudit(bool $persistent): void
+    {
         config(['news.use_local_text_ai'=>true, 'openai.enabled'=>false, 'news.gemini_enabled'=>false]);
         $article = $this->story('nature', 'pending');
         $nl = ['title'=>'Ruimte voor wilde bijen', 'teaser'=>'Buren helpen wilde bijen.',
@@ -608,9 +652,14 @@ class HourlyNewsCollectionTest extends TestCase
             $this->assertNotNull($article->fresh()->news_first_approved_at);
         }
         $stored = $article->fresh();
-        $this->assertSame($nl, $stored->news_text_checkpoint['audit']['nl']);
-        $this->assertArrayNotHasKey('news_text_checkpoint', $stored->toArray());
-        \Illuminate\Support\Facades\Cache::flush();
+        if ($persistent) {
+            $this->assertSame($nl, $stored->news_text_checkpoint['audit']['nl']);
+            $this->assertArrayNotHasKey('news_text_checkpoint', $stored->toArray());
+            \Illuminate\Support\Facades\Cache::flush();
+        } else {
+            $alerts=app(\App\Services\PipelineStatus::class)->snapshot(true)['alerts'];
+            $this->assertStringContainsString('tussenteksten',implode(' ',$alerts));
+        }
         app(NewsImporter::class)->assess($article->fresh(), true, 'news_ready');
         $this->assertSame('news_ready', $article->fresh()->status);
         $this->assertNull($article->fresh()->news_text_checkpoint);

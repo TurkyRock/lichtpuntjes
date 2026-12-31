@@ -160,6 +160,8 @@ class PrepareNewsReserve extends Command
                     ))
                     ->when($daily && !$preferNew && $articleId===null, fn ($query) => $query
                         ->orderByRaw('CASE WHEN news_first_approved_at IS NULL THEN 1 ELSE 0 END')
+                        // Rotate repair turns so a single repeatedly failing article cannot monopolise its category.
+                        ->when($repairOnly,fn($q)=>$q->orderBy('updated_at'))
                         ->orderBy('news_first_approved_at'))
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
@@ -234,7 +236,7 @@ class PrepareNewsReserve extends Command
                     break;
                 } catch (ArticleImageRejected) {
                     $article->update(['status'=>'draft','reason'=>'Beeldcontrole afgekeurd bij voorbereiding voor de nieuwsvoorraad.']);
-                } catch (\Exception $error) {
+                } catch (\Throwable $error) {
                     $message = $error->getMessage();
                     $reason = match (true) {
                         str_starts_with($message, 'AI-formaatfout:') => 'ai_response_validation',
@@ -253,6 +255,8 @@ class PrepareNewsReserve extends Command
                         'location' => basename($error->getFile()).':'.$error->getLine(),
                     ]);
                     if ($article) {
+                        // Never re-save dirty attributes from the failed write when recording the failure.
+                        $article->refresh();
                         if ($reason==='ai_response_validation' || $reason==='local_job_failed' || $article->news_first_approved_at) {
                             $detail=$reason==='unexpected'
                                 ? 'Technische fout tijdens de verwerking ('.basename($error->getFile()).':'.$error->getLine().').'

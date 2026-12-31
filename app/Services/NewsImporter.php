@@ -213,6 +213,13 @@ PROMPT;
             ]))
             : null;
         $checkpoint = $draftKey ? $a->news_text_checkpoint : null;
+        if ($draftKey && !$checkpoint && ($encrypted=Cache::get($draftKey.':temporary'))) {
+            try {
+                $checkpoint=\Illuminate\Support\Facades\Crypt::decrypt($encrypted);
+            } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                Cache::forget($draftKey.':temporary');
+            }
+        }
         $hadCheckpoint = $checkpoint !== null;
         if ($draftKey && ($checkpoint['key'] ?? null) !== $draftKey) {
             $checkpoint = ['key'=>$draftKey, 'draft'=>Cache::get($draftKey), 'audit'=>Cache::get($draftKey.':audit')];
@@ -591,7 +598,7 @@ PROMPT;
         if($result['category']==='games' && ($result['retro_game_feature']??false)===true)$attribution['retro_game_feature']=true;
         $a->update($daily+$this->metadata($a,$result)+[
             'source_attribution'=>$attribution?:null,
-            'news_text_checkpoint'=>null,
+            ...($this->hasCheckpointColumn($a) ? ['news_text_checkpoint'=>null] : []),
             'news_quality_hash'=>$result['decision']==='suitable' && config('news.use_local_text_ai')?app(NewsTextAudit::class)->fingerprint($a,$result):null,
             'status'=>$result['decision']==='suitable'?($stage?$stagedStatus:(app(NewsCategoryBalance::class)->allowed($result['category'])?'published':'news_ready')):$result['decision'],
             'category'=>$result['category'], 'reason'=>trim($result['reason']??'')?:'Geen toelichting ontvangen van AI.',
@@ -601,6 +608,7 @@ PROMPT;
         if ($draftKey) {
             Cache::forget($draftKey);
             Cache::forget($draftKey.':audit');
+            Cache::forget($draftKey.':temporary');
         }
         if ($repairedByLargerModel) {
             app(NewsProductionLog::class)->record('tekstherstel',[
@@ -669,8 +677,18 @@ PROMPT;
 
     private const SHORT_STORY_CONTEXT = 'For a one-paragraph story, look for one additional fun fact or a brief piece of background explicitly supported by the supplied source. If present, add it as a short second paragraph with a specific subheading in both languages. For games, look for a surprising rule, a playful challenge or how friends can join in. If there is no distinct supported detail, keep one paragraph. Never use outside knowledge, repeat the lead or invent trivia.';
 
+    private function hasCheckpointColumn(Article $article): bool
+    {
+        return array_key_exists('news_text_checkpoint', $article->getAttributes())
+            || $article->getConnection()->getSchemaBuilder()->hasColumn($article->getTable(), 'news_text_checkpoint');
+    }
+
     private function saveTextCheckpoint(Article $article, array $checkpoint): void
     {
+        if (!$this->hasCheckpointColumn($article)) {
+            Cache::put($checkpoint['key'].':temporary', \Illuminate\Support\Facades\Crypt::encrypt($checkpoint), now()->addDay());
+            return;
+        }
         if ($article->news_text_checkpoint === $checkpoint) return;
 
         Article::withoutTimestamps(fn () => $article->forceFill(['news_text_checkpoint'=>$checkpoint])->saveQuietly());

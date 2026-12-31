@@ -40,6 +40,9 @@ do {
     if ($pipeline.stock) {
         Write-Host ('Inhoudelijk geschikt vandaag: {0}/{1}' -f $pipeline.stock.suitable_today,$pipeline.stock.suitable_target)
     }
+    foreach ($alert in $pipeline.alerts) {
+        if ($alert -like '*tussenteksten*') { Write-Host $alert -ForegroundColor Yellow }
+    }
     $articles = @($pipeline.news_articles | Where-Object { !$Artikel -or $_.id -eq $Artikel })
     if (!$articles.Count) { Write-Host 'Geen passend artikel in het recente serveroverzicht.' }
     foreach ($item in $articles) {

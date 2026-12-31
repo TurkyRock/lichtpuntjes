@@ -77,6 +77,9 @@ final class PipelineStatus
         $text=$this->queue(LocalAiJob::class,true);$images=$this->queue(LaptopImageJob::class,false);$alerts=[];
         $last=Cache::get('lichtpunt-pipeline-scheduler-seen');
         $minutes=is_int($last)?max(0,(int)floor((now()->timestamp-$last)/60)):null;
+        if ($includeNewsArticles && !\Illuminate\Support\Facades\Schema::hasColumn('articles','news_text_checkpoint')) {
+            $alerts[]='ACTIE: opslag van tussenteksten ontbreekt. Draai php artisan migrate --force. Tijdelijk wordt de versleutelde cache gebruikt.';
+        }
         if($minutes!==null&&$minutes>=5)$alerts[]='ACTIE: minuutplanner is '.$minutes.' minuten niet gezien. Controleer Plesk Geplande taken; schedule:run moet elke minuut draaien.';
         if($minutes===null)$alerts[]='LET OP: minuutplanner nog niet bevestigd. Voer schedule:run uit en controleer de Plesk-planning.';
         foreach(['Tekst'=>$text,'Beeld'=>$images] as $name=>$q){
@@ -215,6 +218,13 @@ final class PipelineStatus
             ->whereIn('status',['pending','news_ready','rejected','insufficient','draft','error','published'])
             ->latest('updated_at')->latest('id')->limit(30)
             ->get();
+        if ($articleId===null) {
+            // Keep the normal recent feed, including publications, and add older unresolved approvals.
+            $backlog=Article::where('origin','news')->whereNull('hidden_at')->whereNotNull('news_first_approved_at')
+                ->whereIn('status',['pending','error','news_ready'])->whereNotIn('id',$articles->modelKeys())
+                ->latest('updated_at')->latest('id')->get();
+            $articles=$articles->merge($backlog);
+        }
         if ($articles->isEmpty()) return [];
 
         $images=LaptopImageJob::where('target_type','article')->whereIn('target_id',$articles->modelKeys());
