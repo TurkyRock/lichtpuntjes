@@ -46,6 +46,11 @@ do {
         Write-Host ''
         Write-Host ('Artikel #{0}  {1}  {2}' -f $item.id,$item.title,$item.category)
         $current = [int]$item.step
+        $label = $item.step_label
+        if ($current -eq 1 -and $item.first_approved) {
+            $current = 2
+            $label = 'Inhoudelijk goedgekeurd, wacht op uitwerking'
+        }
         $failed = 0
         if ($item.status -ne 'hidden' -and !$current) {
             $failed = if ($item.first_approved) { 2 } else { 1 }
@@ -56,22 +61,23 @@ do {
             $failed = 4
         }
 
-        for ($step = 1; $step -le $steps.Count; $step++) {
-            $status = 'Nog niet aan de beurt'
-            if ($item.status -eq 'hidden') {
-                $status = 'Artikel verborgen'
-            } elseif ($step -eq $failed) {
+        if ($item.status -eq 'hidden') {
+            Write-Host '  Artikel verborgen'
+            continue
+        }
+        for ($step = 1; $step -le [Math]::Min($current, $steps.Count); $step++) {
+            $status = $label
+            if ($step -eq $failed) {
                 $status = 'Niet geslaagd'
             } elseif ($step -lt $current -or ($step -eq 6 -and $item.status -eq 'published')) {
                 $status = 'Geslaagd volgens de huidige artikelstatus'
-            } elseif ($step -eq $current) {
-                $status = $item.step_label
             }
             Write-Host ('  {0}/6 {1}' -f $step,$steps[$step - 1])
             Write-Host ('      {0}' -f $status)
             if ($step -eq $current) {
                 $reason = if ($step -eq 4 -and $item.image_reason) { $item.image_reason } else { $item.reason }
                 if ($reason) { Write-Host ('      Reden: {0}' -f $reason) }
+                elseif ($step -eq 2 -and $item.first_approved) { Write-Host '      De server geeft nog geen concrete foutreden door.' }
             }
         }
     }
