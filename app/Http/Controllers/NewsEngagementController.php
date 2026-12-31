@@ -21,7 +21,7 @@ class NewsEngagementController extends Controller {
             'page'=>'sometimes|integer|min:1|max:1000000',
             'category'=>'sometimes|in:'.implode(',',array_keys(\App\Support\StorySeo::CATEGORIES)),
             'q'=>'sometimes|nullable|string|max:200','lang'=>'sometimes|in:nl,en',
-            'view'=>'sometimes|in:all,for-you,nearby','sort'=>'sometimes|in:newest,reads,likes','archive'=>'sometimes|boolean',
+            'view'=>'sometimes|in:all,for-you,nearby','sort'=>'sometimes|in:newest,reads,likes','archive'=>'sometimes|boolean','homepage'=>'sometimes|boolean',
             'exclude'=>'sometimes|array|max:3','exclude.*'=>'required|integer|min:1',
         ]);
         $language=$input['lang']??'nl';
@@ -66,7 +66,14 @@ class NewsEngagementController extends Controller {
         }
         // Explicit interests and muted topics precede variety and learned/local bonuses.
         if ($personalized) $query->orderByDesc('personal.topic_score');
-        if ($category==='all') {
+        $latestHome = ($input['homepage']??false) && $sort==='newest' && !$personalized && !$nearby && !$request->boolean('archive');
+        if ($latestHome && $category==='all') {
+            // Reserve the first page for news, keeping community stories in the same pagination.
+            $latest=(clone $query)->select('articles.id')->where('articles.origin','news')->orderByRaw($order)->limit(9);
+            $query->leftJoinSub($latest,'latest_news','latest_news.id','=','articles.id')
+                ->orderByRaw('CASE WHEN latest_news.id IS NULL THEN 1 ELSE 0 END');
+        }
+        if ($category==='all' && !$latestHome) {
             $categoryOrder = $personalized ? 'personal.topic_score DESC, personal.personal_score DESC, '.$order : $order;
             $ranked=(clone $query)->select('articles.id')->selectRaw(
                 "ROW_NUMBER() OVER (PARTITION BY CASE WHEN articles.origin = 'community' THEN 'community' ELSE articles.category END ORDER BY $categoryOrder) AS category_position"

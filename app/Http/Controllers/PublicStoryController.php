@@ -19,6 +19,7 @@ class PublicStoryController extends Controller {
   app()->setLocale($locale);$request->session()->put('lichtpunt_locale',$locale);
   $request->query->set('lang',$locale);$request->query->set('category',$category);
   $highlights=[];foreach(app(\App\Services\DailySpotlight::class)->highlights() as $item){$story=app(NewsEngagementController::class)->story($request,$item['article'])->getData(true);$highlights[]=['kind'=>$item['kind'],'story'=>$story];}
+  $request->query->set('homepage','1');
   $request->query->set('exclude',array_column(array_column($highlights,'story'),'id'));
   $feed=app(NewsEngagementController::class)->index($request)->getData(true);
   $feed['articles']=array_map(function($story){foreach(['nl','en'] as $lang){$story[$lang]['teaser']=(string)($story[$lang]['teaser']??'');}return $story;},$feed['articles']);

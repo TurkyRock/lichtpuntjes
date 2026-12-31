@@ -7,7 +7,11 @@ use App\Models\User;
 use App\Support\StorySeo;
 class PublicSeoTest extends TestCase {
  use RefreshDatabase;
- private function article(array $fields=[]):Article{return Article::create(array_merge(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Original','source_name'=>'The original publisher','source_url'=>'https://example.org/original','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Een mooi verhaal','teaser'=>'Een fijne Nederlandse introductie','body'=>['De inhoud staat rechtstreeks in de HTML.']],'en'=>['title'=>'A lovely story','teaser'=>'A warm English introduction','body'=>['The story is available directly in the HTML.']],'photo'=>['url'=>'/images/test.png','description'=>'Een illustratie','generated'=>true]],$fields));}
+ protected function setUp():void {
+  parent::setUp();
+  config(['news-feeds.sources.fixture'=>['hosts'=>['example.org'],'paths'=>['/'],'automatic'=>true,'commercial_reuse'=>true,'adaptations'=>true,'license'=>'CC BY','policy'=>'https://example.org/policy','reviewed'=>now()->toDateString()]]);
+ }
+ private function article(array $fields=[]):Article{return Article::create(array_merge(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Original','source_name'=>'The original publisher','source_attribution'=>['source_key'=>'fixture','verified_item'=>true,'author'=>'Test','text_hash'=>hash('sha256',''),'original_url'=>'https://example.org/original'],'source_url'=>'https://example.org/original','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Een mooi verhaal','teaser'=>'Een fijne Nederlandse introductie','body'=>['De inhoud staat rechtstreeks in de HTML.']],'en'=>['title'=>'A lovely story','teaser'=>'A warm English introduction','body'=>['The story is available directly in the HTML.']],'photo'=>['url'=>'/images/test.png','description'=>'Een illustratie','generated'=>true]],$fields));}
  public function test_existing_footnote_marker_does_not_invalidate_the_explanation(): void
  {
   $nl = ['body'=>['De Game Jam* begint zaterdag.'], 'explanations'=>[
@@ -112,7 +116,7 @@ class PublicSeoTest extends TestCase {
   $xml=$this->get('/sitemap.xml')->assertOk()->streamedContent();$this->assertStringNotContainsString('/nl/lichtpuntjes/',$xml);
  }
  public function test_initial_cards_category_links_and_pagination_are_in_html():void {
-  for($i=0;$i<13;$i++)$this->article();$r=$this->get('/')->assertOk()->assertSee('Een mooi verhaal')->assertSee('/nl/onderwerp/nature',false)->assertSee('?page=2',false);
+  for($i=0;$i<13;$i++)$this->article(['source_title'=>"Original $i",'nl'=>['title'=>"Een mooi verhaal $i",'teaser'=>'Een fijne introductie','body'=>["Verhaal $i."]],'en'=>['title'=>"Story $i",'teaser'=>'A lovely introduction','body'=>["Story $i."]]]);$r=$this->get('/')->assertOk()->assertSee('Een mooi verhaal')->assertSee('/nl/onderwerp/nature',false)->assertSee('?page=2',false);
   $this->get('/nl/onderwerp/nature?page=2')->assertOk()->assertSee('Pagina 2')->assertSee('rel="canonical"',false);
   $this->get('/nl/onderwerp/nature?page=999')->assertRedirect('/nl/onderwerp/nature?page=2');
  }

@@ -115,9 +115,12 @@ class DailySpotlightTest extends TestCase {
   $html=$this->get(\App\Support\StorySeo::path($a))->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));$this->assertStringContainsString('AI-beeld: lees hoe we AI gebruiken',$body);
  }
 
- public function test_paper_moment_strip_follows_first_three_articles_and_contains_only_shared_approved_moments():void {
-  for($i=0;$i<7;$i++)$this->story();
+ public function test_paper_moment_strip_follows_nine_articles_and_highlights_and_contains_only_shared_approved_moments():void {
+  for($i=0;$i<14;$i++)$this->story(['published_at'=>now()->subMinutes($i),'category'=>$i<12?'nature':'sport']);
   $u=$this->user(false);
+  $featuredStory=$this->story(['category'=>'sport']);
+  $this->mock(DailySpotlight::class,fn($mock)=>$mock->shouldReceive('highlights')->andReturn([['kind'=>'daily','article'=>$featuredStory]]));
+  $community=$this->story(['origin'=>'community','author_id'=>$u->id,'published_at'=>now()->addMinute(),'daily_score'=>0]);
   foreach([
    ['body'=>'PUBLIC_PAPER_MOMENT','visibility'=>'public','status'=>'approved'],
    ['body'=>'PRIVATE_MUST_STAY_PRIVATE','visibility'=>'private','status'=>'approved'],
@@ -128,8 +131,21 @@ class DailySpotlightTest extends TestCase {
   $cards=$response->viewData('feed')['articles'];
   $bar=strpos($html,'moment-home-grid moment-paper-strip');
   $this->assertNotFalse($bar);
-  $this->assertGreaterThan(strpos($html,'class="card" data-read="'.$cards[2]['id'].'"'),$bar);
-  $this->assertLessThan(strpos($html,'class="card" data-read="'.$cards[3]['id'].'"'),$bar);
+  $this->assertCount(9,$cards);
+  $this->assertSame(['nature'],array_unique(array_column($cards,'cat')));
+  $this->assertSame(['news'],array_unique(array_column($cards,'origin')));
+  $ids=array_column($cards,'id');
+  $sorted=$ids;sort($sorted,SORT_NUMERIC);
+  $this->assertSame($sorted,$ids);
+  $featured=strpos($html,'id="dailyHighlights"');
+  $this->assertNotFalse($featured);
+  $this->assertSame(9,substr_count(substr($html,0,$featured),'class="card" data-read="'));
+  $this->assertGreaterThan($featured,$bar);
+  $this->assertSame(1,substr_count($html,'moment-home-grid moment-paper-strip'));
+  $second=$this->get('/?page=2')->assertOk();
+  $this->assertStringNotContainsString('moment-home-grid',explode('<template id="momentHomeTemplate">',$second->getContent())[0]);
+  $this->assertContains((string)$community->id,array_column($second->viewData('feed')['articles'],'id'));
+  $this->assertEmpty(array_intersect(array_column($cards,'id'),array_column($second->viewData('feed')['articles'],'id')));
   $this->get('/en')->assertOk()->assertSee('Small joys, shared with you.');
  }
 }
