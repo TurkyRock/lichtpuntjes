@@ -5,9 +5,11 @@ use Illuminate\Support\Facades\{Cache,DB};
 class LocalAi {
  public const NEWS_MODEL = 'qwen3.5:9b';
  public static function modernNews(?int $id): bool {
-  if (!$id || !config('local-ai.news_from')) return false;
+  // A pre-upgrade config cache lacks this key. An explicitly empty value still disables routing.
+  $from=config('local-ai.news_from','2026-12-31 13:40:00');
+  if (!$id || !$from) return false;
   return \App\Models\Article::whereKey($id)->where('origin','news')
-   ->where('created_at','>=',config('local-ai.news_from'))->exists();
+   ->where('created_at','>=',$from)->exists();
  }
  public function ask(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);

@@ -16,6 +16,19 @@ class RecoveryScheduleTest extends TestCase {
   $this->mock(\App\Services\NewsFeeds\Rights::class)->shouldReceive('permitted')->andReturn(true);
   return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Goed nieuws','source_name'=>'Testbron','source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Goed nieuws','body'=>['Een positief verhaal.']],'en'=>['body'=>['Good news.']]]);
  }
+ public function test_legacy_config_cache_keeps_new_news_cutoff():void {
+  $this->travelTo(now()->parse('2026-12-31 13:39:59','UTC'));
+  $old=$this->article();
+  $this->travel(1)->second();
+  $new=$this->article();
+  $settings=config('local-ai');
+  unset($settings['news_from']);
+  config(['local-ai'=>$settings]);
+  $this->assertFalse(\App\Services\LocalAi::modernNews($old->id));
+  $this->assertTrue(\App\Services\LocalAi::modernNews($new->id));
+  config(['local-ai.news_from'=>null]);
+  $this->assertFalse(\App\Services\LocalAi::modernNews($new->id));
+ }
  public function test_new_news_uses_local_qwen35_only_on_capable_workers():void {
   $old=$this->article();
   $this->travel(2)->seconds();
