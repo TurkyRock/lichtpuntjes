@@ -51,6 +51,23 @@ class HourlyNewsCollectionTest extends TestCase
         $this->artisan('news:reserve', ['--category'=>'nature','--refill'=>true])->assertSuccessful();
     }
 
+    public function test_repair_round_resumes_only_approved_text_even_outside_normal_hours(): void
+    {
+        config(['news_stock.enabled'=>true,'news_stock.preparation_hours'=>[22]]);
+        $approved = $this->story('nature', 'pending');
+        $approved->update(['news_first_approved_at'=>now()->utc()]);
+        $this->story('nature', 'pending');
+
+        $this->mock(NewsImporter::class, function ($importer) use ($approved) {
+            $importer->shouldReceive('assess')->once()->withArgs(
+                fn (Article $article, bool $reserve, string $status) =>
+                    $article->is($approved) && $reserve && $status==='news_ready'
+            );
+        });
+
+        $this->artisan('news:reserve', ['--category'=>'nature','--repair-approved'=>true])->assertSuccessful();
+    }
+
     public function test_approved_text_can_be_repaired_after_both_category_targets_are_met(): void
     {
         config(['news_stock.enabled'=>true,'news_stock.publication_hours'=>[13],

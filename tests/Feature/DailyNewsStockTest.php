@@ -902,7 +902,9 @@ class DailyNewsStockTest extends TestCase
         require base_path('routes/console.php');$events=collect($schedule->events());
         $publish=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock'));
         $refill=$events->filter(fn($e)=>str_contains($e->command??'','news:publish-stock --refill'));
-        $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve') && !str_contains($e->command,'--refill'));
+        $repair=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve --repair-approved'));
+        $prepare=$events->filter(fn($e)=>str_contains($e->command??'','news:reserve') && !str_contains($e->command,'--refill') && !str_contains($e->command,'--repair-approved'));
+        $this->assertCount(7,$repair);
         $this->assertCount(7,$publish);
         $this->assertCount(7,$prepare);
         $this->assertCount(7,$refill);

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\{Cache, Log};
 
 class PrepareNewsReserve extends Command
 {
-    protected $signature = 'news:reserve {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--refill : Vul tekorten aan tijdens de publicatie-uren} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd} {--retry-night= : Herbeoordeel nieuws gevonden van 22:00 tot 07:00 op deze ochtenddatum}';
+    protected $signature = 'news:reserve {--repair-approved : Hervat alleen inhoudelijk goedgekeurd nieuws} {--category= : Bereid alleen deze nieuwscategorie voor} {--status : Toon alleen de publicatieklare voorraad} {--refill : Vul tekorten aan tijdens de publicatie-uren} {--retry-open : Laat wachtende en technisch afgekeurde nieuwsartikelen opnieuw beoordelen} {--retry-stalled : Geef wachtende artikelen op de poginglimiet nog één poging} {--retry-layout : Herbeoordeel nieuws met te veel alinea’s of ontbrekende tussenkopjes} {--article= : Beperk de herstelactie tot dit artikelnummer} {--retry-negative-since= : Bied afgevallen nieuws opnieuw aan vanaf JJJJ-MM-DD UU:MM Nederlandse tijd} {--retry-night= : Herbeoordeel nieuws gevonden van 22:00 tot 07:00 op deze ochtenddatum}';
     protected $description = 'Zet gecontroleerd nieuws met beeld privé klaar per categorie';
 
     public function handle(NewsImporter $importer, ArticlePhotoFinder $photos, Pool $pool, Rights $rights): int
@@ -56,10 +56,12 @@ class PrepareNewsReserve extends Command
                 || ($category!==null && $candidate->category!==$category)) return self::INVALID;
             $category=$candidate->category;
         }
-        if ($daily) {
+        $repairOnly = (bool)$this->option('repair-approved');
+        if ($repairOnly && !$daily) return self::SUCCESS;
+        if ($daily && !$repairOnly) {
             $hours=config($this->option('refill')?'news_stock.publication_hours':'news_stock.preparation_hours');
             if (!in_array(now(config('news_stock.timezone'))->hour,$hours,true)) return self::SUCCESS;
-        } elseif ($this->option('refill')) {
+        } elseif (!$daily && $this->option('refill')) {
             return self::SUCCESS;
         }
         if (!$target || (!$daily && !NewsImportWindow::isOpen())) return self::SUCCESS;
@@ -124,9 +126,10 @@ class PrepareNewsReserve extends Command
                 // Leave room for other categories on the shared laptop.
                 $busy=count($skip)>=3;
                 // Give new stories time on the same laptop while retaining regular repair turns.
-                $preferNew = $daily && $needsAssessment && !$busy && $articleId === null
+                $preferNew = !$repairOnly && $daily && $needsAssessment && !$busy && $articleId === null
                     && $textAvailable && now()->minute % 2 === 0;
                 $article = $this->candidates()->where('category',$category)
+                    ->when($repairOnly,fn($query)=>$query->whereNotNull('news_first_approved_at')->whereIn('status',['pending','error']))
                     ->when($finishApprovedOnly,fn($query)=>$query->whereNotNull('news_first_approved_at'))
                     ->when($busy,fn($query)=>$query->whereIn('id',$resume))
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
@@ -164,7 +167,7 @@ class PrepareNewsReserve extends Command
                     ->when($articleId===null,fn($query)=>\App\Services\NewsEditorialQuality::prioritizeSourceTitles($query))
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
-                if (($busy || $finishApprovedOnly) && !$article) continue;
+                if (($busy || $finishApprovedOnly || $repairOnly) && !$article) continue;
                 if ($article && isset($waiting[$article->id])) {
                     unset($waiting[$article->id]);
                     Cache::put($waitKey,$waiting,now()->addHour());
