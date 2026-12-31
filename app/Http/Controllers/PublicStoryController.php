@@ -27,7 +27,7 @@ class PublicStoryController extends Controller {
   if((int)$request->query('page',1)>$page)return redirect(StorySeo::home($locale,$category,$page),301);
   $seo=StorySeo::meta($locale,$category,$page);
   if($category!=='all'&&$feed['pagination']['total']===0)$seo['robots']='noindex, follow';
-  $momentHighlights=\App\Models\PositiveMoment::publicVisible()->with('user.profilePhoto')->withCount(['hearts'=>fn($q)=>$q->where('is_suspended',false)])->latest('id')->limit(30)->get()->unique('user_id')->take(4)->values();
+  $momentHighlights=\App\Models\PositiveMoment::publicVisible()->with('user.profilePhoto')->withCount(['hearts'=>fn($q)=>$q->where('is_suspended',false)])->latest('id')->limit(4)->get();
   $likedMomentIds=$request->user()?\Illuminate\Support\Facades\DB::table('moment_hearts')->where('user_id',$request->user()->id)->whereIn('moment_id',$momentHighlights->pluck('id'))->pluck('moment_id')->all():[];
   $showMomentPrompt=now('Europe/Amsterdam')->hour>=19&&(!$request->user()||!\App\Models\PositiveMoment::where('user_id',$request->user()->id)->whereDate('moment_date',now('Europe/Amsterdam')->toDateString())->exists());
   $response=response()->view('lichtpunt',compact('seo','feed','category','locale','highlights','momentHighlights','showMomentPrompt','likedMomentIds'));

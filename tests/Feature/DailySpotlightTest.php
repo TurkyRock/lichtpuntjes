@@ -126,8 +126,12 @@ class DailySpotlightTest extends TestCase {
    ['body'=>'PRIVATE_MUST_STAY_PRIVATE','visibility'=>'private','status'=>'approved'],
    ['body'=>'PENDING_MUST_STAY_PRIVATE','visibility'=>'public','status'=>'pending']
   ] as $v)\App\Models\PositiveMoment::create($v+['user_id'=>$u->id,'moment_date'=>now()->toDateString(),'ai_accepted_at'=>now()]);
+  foreach(range(1,4) as $i)\App\Models\PositiveMoment::create(['body'=>"PUBLIC_PAPER_MOMENT_$i",'visibility'=>'public','status'=>'approved','user_id'=>$u->id,'moment_date'=>now()->toDateString(),'ai_accepted_at'=>now()]);
   $response=$this->get('/')->assertOk()->assertSee('PUBLIC_PAPER_MOMENT')->assertDontSee('PRIVATE_MUST_STAY_PRIVATE')->assertDontSee('PENDING_MUST_STAY_PRIVATE')->assertSee('moment-paper-strip')->assertSee('data-article-photo')->assertSee('href="#about-ai"',false)->assertDontSee('<details class="ai-image-label"',false);
-  $html=explode('<template id="momentHomeTemplate">',$response->getContent())[0];
+  $html=$response->getContent();
+  $this->assertSame(['PUBLIC_PAPER_MOMENT_4','PUBLIC_PAPER_MOMENT_3','PUBLIC_PAPER_MOMENT_2','PUBLIC_PAPER_MOMENT_1'],$response->viewData('momentHighlights')->pluck('body')->all());
+  $this->assertSame(4,substr_count($html,'<article class="moment-paper-note '));
+  $response->assertSeeInOrder(['id="dailyHighlights"','class="moment-home-grid','class="homepage-prompt-grid"','class="daily-return-cards"'],false);
   $cards=$response->viewData('feed')['articles'];
   $bar=strpos($html,'moment-home-grid moment-paper-strip');
   $this->assertNotFalse($bar);
@@ -143,7 +147,7 @@ class DailySpotlightTest extends TestCase {
   $this->assertGreaterThan($featured,$bar);
   $this->assertSame(1,substr_count($html,'moment-home-grid moment-paper-strip'));
   $second=$this->get('/?page=2')->assertOk();
-  $this->assertStringNotContainsString('moment-home-grid',explode('<template id="momentHomeTemplate">',$second->getContent())[0]);
+  $second->assertSeeInOrder(['class="moment-home-grid','class="homepage-prompt-grid"'],false);
   $this->assertContains((string)$community->id,array_column($second->viewData('feed')['articles'],'id'));
   $this->assertEmpty(array_intersect(array_column($cards,'id'),array_column($second->viewData('feed')['articles'],'id')));
   $this->get('/en')->assertOk()->assertSee('Small joys, shared with you.');
