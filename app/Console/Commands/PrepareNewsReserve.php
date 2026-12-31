@@ -123,22 +123,21 @@ class PrepareNewsReserve extends Command
                     }
                 }
 
-                // Leave room for other categories on the shared laptop.
-                $busy=count($skip)>=3;
-                // Give new stories time on the same laptop while retaining regular repair turns.
-                $preferNew = !$repairOnly && $daily && $needsAssessment && !$busy && $articleId === null
-                    && $textAvailable && now()->minute % 2 === 0;
+                $slots = app(\App\Services\NewsPreparationSlots::class);
+                $ready = $daily ? $stock->flatten(1)->pluck('id')->all() : [];
+                $active = $daily ? array_values($slots->active($ready)) : [];
+                $busy = count($active) >= $slots::LIMIT;
                 $article = $this->candidates()->where('category',$category)
                     ->when($repairOnly,fn($query)=>$query->whereNotNull('news_first_approved_at')->whereIn('status',['pending','error']))
-                    ->when($finishApprovedOnly,fn($query)=>$query->whereNotNull('news_first_approved_at'))
-                    ->when($busy,fn($query)=>$query->whereIn('id',$resume))
+                    ->when($finishApprovedOnly,fn($query)=>$query->where(fn($q)=>$q->whereNotNull('news_first_approved_at')->orWhere('status','news_ready')->orWhereIn('id',$active)))
+                    ->when($busy,fn($query)=>$query->whereIn('id',$active))
                     ->when($articleId!==null,fn($query)=>$query->whereKey((int)$articleId))
                     ->whereNotIn('id',$prepared?->modelKeys()??[])
                     ->whereNotIn('id',$skip)
                     ->when($fullSources,fn($query)=>$query->where(fn($sources)=>$sources
-                        ->whereNotIn('source_attribution->source_key',$fullSources)->orWhereNotNull('news_first_approved_at')))
-                    ->when($onlyNeededGeography, fn ($query) => $query->where(function ($geo) use ($preferredGeography) {
-                        $geo->whereNotNull('news_first_approved_at');
+                        ->whereIn('id',$active)->orWhereNotIn('source_attribution->source_key',$fullSources)->orWhereNotNull('news_first_approved_at')))
+                    ->when($onlyNeededGeography, fn ($query) => $query->where(function ($geo) use ($preferredGeography,$active) {
+                        $geo->whereIn('id',$active)->orWhereNotNull('news_first_approved_at');
                         if ($preferredGeography === 'international') {
                             $geo->orWhere('story_country', '!=', 'NL')->orWhereNull('story_country');
                         } else {
@@ -153,15 +152,12 @@ class PrepareNewsReserve extends Command
                         ->orWhere(fn($repair)=>$repair->where('status','error')->where('reason','like',NewsImporter::TEXT_REPAIR_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','rejected')->where('reason','like',NewsImporter::FINAL_EDIT_REJECTION_PREFIX.'%'))
                         ->orWhere(fn($old)=>$old->where('status','pending')->where('reason','like','AI-formaatfout:%')))
+                    ->when($daily && !$repairOnly,fn($query)=>$query->orderByRaw('CASE WHEN news_preparation_slot IS NULL THEN 1 ELSE 0 END'))
                     ->when($resume,fn($query)=>$query->orderByRaw('CASE WHEN id IN ('.implode(',',array_fill(0,count($resume),'?')).') THEN 0 ELSE 1 END',$resume))
                     ->orderByRaw("CASE WHEN status = 'news_ready' THEN 0 ELSE 1 END")
-                    ->when($preferNew, fn ($query) => $query->orderByRaw(
-                        "CASE WHEN status = 'pending' AND news_first_approved_at IS NULL THEN 0 ELSE 1 END"
-                    ))
-                    ->when($daily && !$preferNew && $articleId===null, fn ($query) => $query
+                    ->when($daily && $articleId===null, fn ($query) => $query
                         ->orderByRaw('CASE WHEN news_first_approved_at IS NULL THEN 1 ELSE 0 END')
-                        // Rotate repair turns so a single repeatedly failing article cannot monopolise its category.
-                        ->when($repairOnly,fn($q)=>$q->orderBy('updated_at'))
+                        ->orderByRaw('CASE WHEN news_first_approved_at IS NOT NULL THEN updated_at END')
                         ->orderBy('news_first_approved_at'))
                     ->when($preferredGeography!==null && $articleId===null,fn($query)=>$query->orderByRaw(
                         "CASE WHEN story_country IS NULL OR story_country = '' THEN 1 WHEN story_country ".($preferredGeography==='national'?'=':'<>')." ? THEN 0 ELSE 2 END",
@@ -170,15 +166,8 @@ class PrepareNewsReserve extends Command
                     ->latest('published_at')->latest('id')->cursor()
                     ->first(fn(Article $candidate)=>!Cache::has('news-reserve-deferred:'.$candidate->id));
                 if (($busy || $finishApprovedOnly || $repairOnly) && !$article) continue;
-                if ($article && isset($waiting[$article->id])) {
-                    unset($waiting[$article->id]);
-                    Cache::put($waitKey,$waiting,now()->addHour());
-                }
+                $entered = false;
                 try {
-                    if ($preferNew && $article?->status === 'error'
-                        && !in_array($article->id, $resume, true) && config('news-feeds.enabled')) {
-                        $article = $pool->select(null, $category, $fullSources, $preferredGeography) ?? $article;
-                    }
                     if ($articleId===null && !$article && $textAvailable && config('news-feeds.enabled')) $article = $daily
                         ? $pool->select(null,$category,$fullSources,$preferredGeography) : $pool->select(null,$category);
                     if ($articleId===null && !$article && $daily && $textAvailable && config('news.newsdata_key') && !NewsImporter::newsDataRetryAt()) {
@@ -199,6 +188,12 @@ class PrepareNewsReserve extends Command
                         }
                     }
                     if (!$article) continue;
+                    if ($daily) {
+                        if (!$slots->enter($article, $category, $ready)) continue;
+                        $entered = true;
+                        unset($waiting[$article->id]);
+                        Cache::put($waitKey,$waiting,now()->addHour());
+                    }
                     if (!$rights->permitted($article)) {
                         $article->update(['status'=>'draft','reason'=>'Bronrechten niet vastgesteld voor de nieuwsvoorraad.']);
                         continue;
@@ -268,6 +263,8 @@ class PrepareNewsReserve extends Command
                         }
                         Cache::put('news-reserve-deferred:'.$article->id,true,now()->addMinutes(15));
                     }
+                } finally {
+                    if ($entered) $slots->leave($category);
                 }
             }
         } finally {

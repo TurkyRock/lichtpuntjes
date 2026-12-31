@@ -220,7 +220,8 @@ final class PipelineStatus
             ->get();
         if ($articleId===null) {
             // Keep the normal recent feed, including publications, and add older unresolved approvals.
-            $backlog=Article::where('origin','news')->whereNull('hidden_at')->whereNotNull('news_first_approved_at')
+            $backlog=Article::where('origin','news')->whereNull('hidden_at')
+                ->where(fn($q)=>$q->whereNotNull('news_first_approved_at')->orWhereNotNull('news_preparation_slot'))
                 ->whereIn('status',['pending','error','news_ready'])->whereNotIn('id',$articles->modelKeys())
                 ->latest('updated_at')->latest('id')->get();
             $articles=$articles->merge($backlog);
@@ -268,6 +269,8 @@ final class PipelineStatus
                     => $stages['news-pipeline-stage:'.$article->id]??[2,'Inhoudelijk goedgekeurd, wacht op tekstherstel'],
                 $article->status==='draft' || $article->status==='error' => [0,'Verwerking onderbroken'],
                 $article->attempts>=3 => [0,'Poginglimiet bereikt'],
+                config('news_stock.enabled') && !$article->news_preparation_slot && !isset($stages['news-pipeline-stage:'.$article->id])
+                    => [1,'In de wachtrij voor een vrije werkplek'],
                 default => $stages['news-pipeline-stage:'.$article->id]??[1,'Wacht op bron- en nieuwsbeoordeling'],
             };
             if ($step===2 && $label==='Automatisch tekstherstel gepland') {

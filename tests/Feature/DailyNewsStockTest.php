@@ -679,6 +679,88 @@ class DailyNewsStockTest extends TestCase
         $this->assertSame(now()->timestamp,$article->fresh()->published_at->timestamp);
     }
 
+    public function test_three_places_are_shared_across_categories_and_completed_jobs_resume_even_when_full(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        $this->mock(\App\Services\Maintenance\StorageUsage::class,fn($m)=>$m->shouldReceive('importsAllowed')->andReturn(true));
+        $ai=app(LocalAi::class);
+        $seen=[];
+        $this->mock(\App\Services\NewsImporter::class,function($m)use(&$seen,$ai){
+            $m->shouldReceive('assess')->andReturnUsing(function($article)use(&$seen,$ai){
+                $seen[]=$article->category;
+                $ai->askOnLaptop('Bron',['id'=>$article->id],['type'=>'OBJECT','properties'=>[]],null,'news',$article->id);
+                $article->update(['status'=>'rejected']);
+            });
+        });
+        $tick=fn($cat)=>$this->artisan('news:reserve',['--category'=>$cat,'--refill'=>true])->assertSuccessful();
+        foreach (['games','sport','nature','media'] as $cat) {
+            $this->article($cat)->update(['status'=>'pending']);
+            $tick($cat);
+        }
+        $this->assertSame(['games','sport','nature'],$seen);
+        $job=$ai->claim();
+        $ai->complete($job['id'],$job['lease'],[]);
+        $tick('media');
+        $tick('games');
+        $tick('media');
+        $this->assertSame(['games','sport','nature','games','media'],$seen);
+    }
+
+    public function test_new_selection_leaves_space_for_approved_articles_and_skips_deferred_work(): void
+    {
+        $slots=app(\App\Services\NewsPreparationSlots::class);
+        $fresh=$this->article('sport');
+        $fresh->update(['status'=>'pending']);
+        foreach (['nature','games','energy'] as $cat) {
+            $approved=$this->article($cat);
+            $approved->update(['status'=>'pending','news_first_approved_at'=>now()]);
+        }
+        $this->assertFalse($slots->enter($fresh,'sport',[]));
+        \Illuminate\Support\Facades\Cache::put('news-reserve-deferred:'.$approved->id,true,120);
+        $this->assertTrue($slots->enter($fresh,'sport',[]));
+        $slots->leave('sport');
+        $this->assertSame([$fresh->id],array_values($slots->active([])));
+        $fresh->update(['status'=>'news_ready']);
+        $this->assertCount(1,$slots->active([]));
+        $this->assertSame([],$slots->active([$fresh->id]));
+    }
+
+    public function test_three_repairs_keep_their_places_until_finished_even_after_cache_flush(): void
+    {
+        $slots=app(\App\Services\NewsPreparationSlots::class);
+        foreach (['nature','sport','games'] as $cat) {
+            $a=$this->article($cat);
+            $a->update(['status'=>'error','attempts'=>5,'news_first_approved_at'=>now()]);
+            $this->assertTrue($slots->enter($a,$cat,[]));
+            $slots->leave($cat);
+            \Illuminate\Support\Facades\Cache::put('news-reserve-deferred:'.$a->id,true,1800);
+        }
+        $next=$this->article('media');
+        $next->update(['status'=>'pending']);
+        $this->assertFalse($slots->enter($next,'media',[]));
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->travel(4)->hours();
+        $this->assertFalse($slots->enter($next,'media',[]));
+        $a->update(['status'=>'news_ready']);
+        $this->assertFalse($slots->enter($next,'media',[]));
+        $this->assertTrue($slots->enter($next,'media',[$a->id]));
+        $this->assertCount(3,$slots->active([$a->id]));
+    }
+
+    public function test_approved_edit_overtakes_a_new_source_on_the_laptop(): void
+    {
+        config(['local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        $ai=app(LocalAi::class);
+        foreach ([false,true] as $approved) {
+            $a=$this->article();
+            $a->update(['status'=>'pending','news_first_approved_at'=>$approved?now():null]);
+            try {
+                $ai->askOnLaptop('Controle',['id'=>$a->id],['type'=>'OBJECT','properties'=>[]],null,'news',$a->id);
+            } catch (LocalAiPending) {}
+        }
+        $this->assertSame($a->id,$ai->claim()['article_id']);
+    }
+
     public function test_refill_waits_for_real_jobs_and_resumes_completed_answers_before_new_work(): void
     {
         config(['local-ai.model'=>'qwen3:8b','openai.enabled'=>false,'news.gemini_enabled'=>false]);

@@ -49,6 +49,11 @@ class LocalAi {
   if (($job->wasRecentlyCreated || $job->status==='queued') && $kind==='news' && !$image && isset($schema['properties']['scene'],$schema['properties']['must_show'])) {
    Cache::put('local-ai-brief:'.$job->id,true,now()->addMinutes(10));
   }
+  if (($job->wasRecentlyCreated || $job->status==='queued') && !$image && $articleId
+      && in_array($kind,['news','news_repair'],true)
+      && \App\Models\Article::whereKey($articleId)->whereNotNull('news_first_approved_at')->exists()) {
+   Cache::put('local-ai-finish:'.$job->id,true,$job->expires_at);
+  }
   if($articleId&&!($job->payload['article_id']??null))$job->update(['payload'=>array_merge($job->payload,['job_kind'=>$kind,'article_id'=>$articleId])]);
   if($job->status==='completed'){
    $result=$job->result;
@@ -87,12 +92,20 @@ class LocalAi {
     // Keep the encrypted payload out of the scheduling query. A missing hint falls back to FIFO.
     $ids=(clone $jobs)->orderBy('id')->limit(24)->pluck('id')->all();
     if (count($ids)>1) {
-     $hints=Cache::many(array_map(fn($id)=>'local-ai-brief:'.$id,$ids));
-     $briefs=array_values(array_filter($ids,fn($id)=>!empty($hints['local-ai-brief:'.$id])));
-     if ($briefs) {
-      $slots=implode(',',array_fill(0,count($briefs),'?'));
-      $jobs->orderByRaw("CASE WHEN available_at <= ? THEN 0 WHEN id IN ($slots) THEN 1 ELSE 2 END",
-          [now()->subMinutes(5),...$briefs]);
+     $priority=[];
+     foreach (['local-ai-brief:', 'local-ai-finish:'] as $prefix) {
+      $hints=Cache::many(array_map(fn($id)=>$prefix.$id,$ids));
+      $priority[]=array_values(array_filter($ids,fn($id)=>!empty($hints[$prefix.$id])));
+     }
+     if (array_filter($priority)) {
+      $sql='CASE WHEN available_at <= ? THEN 0';
+      $bindings=[now()->subMinutes(5)];
+      foreach ($priority as $rank=>$group) {
+       if (!$group) continue;
+       $sql.=' WHEN id IN ('.implode(',',array_fill(0,count($group),'?')).') THEN '.($rank+1);
+       array_push($bindings,...$group);
+      }
+      $jobs->orderByRaw($sql.' ELSE 3 END',$bindings);
      }
     }
    }
