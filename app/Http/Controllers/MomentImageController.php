@@ -17,6 +17,7 @@ class MomentImageController extends Controller
     }
     public function store(Request $request, PositiveMoment $moment) {
         abort_unless($request->user()->id === $moment->user_id, 403);
+        abort_unless(config('moment-images.enabled'), 410);
         $request->validate(['image_processing'=>'accepted']);
         $current = DB::transaction(function () use ($moment) {
             $m = PositiveMoment::whereKey($moment->id)->lockForUpdate()->firstOrFail();

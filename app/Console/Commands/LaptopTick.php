@@ -13,7 +13,7 @@ class LaptopTick extends Command {
    $eligible=fn($q)=>$q->where('is_suspended',false)->whereNotNull('email_verified_at')->whereNotNull('community_accepted_at');
    foreach(LightspotSubmission::whereIn('status',['pending','image_wait'])->whereHas('user',$eligible)->where(fn($q)=>$q->whereNull('ai_retry_at')->orWhere('ai_retry_at','<=',now()))->orderByRaw("CASE WHEN ai_retry_at IS NULL THEN 1 ELSE 0 END")->oldest('updated_at')->limit($limit)->get() as $s)app(LightspotProcessor::class)->process($s);
    foreach(PositiveMoment::where('status','pending')->whereHas('user',$eligible)->where(fn($q)=>$q->whereNull('ai_retry_at')->orWhere('ai_retry_at','<=',now()))->oldest('updated_at')->limit($limit)->get() as $m)app(MomentModerator::class)->review($m,$m->revision);
-   foreach(PositiveMoment::where('status','approved')->whereHas('user',$eligible)->whereNotNull('image_accepted_at')->whereIn('image_state',['queued','waiting'])->where(fn($q)=>$q->whereNull('ai_retry_at')->orWhere('ai_retry_at','<=',now()))->oldest('updated_at')->limit($limit)->get() as $m){
+   if(config('moment-images.enabled'))foreach(PositiveMoment::where('status','approved')->whereHas('user',$eligible)->whereNotNull('image_accepted_at')->whereIn('image_state',['queued','waiting'])->where(fn($q)=>$q->whereNull('ai_retry_at')->orWhere('ai_retry_at','<=',now()))->oldest('updated_at')->limit($limit)->get() as $m){
     try{app(MomentIllustrator::class)->generate($m->id,$m->revision);}catch(\App\Services\AiWaitException $e){app(\App\Services\AiAvailability::class)->defer($m,$e);}catch(\Throwable $e){$m->update(['image_state'=>'failed']);}
    }
    // A rejected image can be waiting on an asynchronous text job to revise its brief.

@@ -25,13 +25,36 @@ class MomentImagesTest extends TestCase
         $this->assertSame('photo',$s->choose('photo',['sketch','photo']));
         $this->assertSame('sketch',$s->choose('sketch',[]));
     }
-    public function test_image_consent_is_separate_and_nothing_is_generated_before_review():void {
-        $u=$this->user();$this->actingAs($u)->post('/momentjes',['body'=>'Een fijn nieuw momentje.','visibility'=>'private','ai_processing'=>1])->assertRedirect();
-        $this->assertNull(PositiveMoment::first()->image_accepted_at);
-        $this->post('/momentjes',['body'=>'Een tweede fijn momentje.','visibility'=>'private','ai_processing'=>1,'image_processing'=>1])->assertRedirect();
-        $this->assertNotNull(PositiveMoment::latest('id')->first()->image_accepted_at);
+    public function test_washing_line_shows_author_photo_name_and_points_without_moment_image():void {
+        config(['moment-images.enabled'=>false]);
+        $u=$this->user(['name'=>'Simon van Utrecht']);
+        $photo=\App\Models\ProfilePhoto::create(['user_id'=>$u->id,'path'=>'profile-photos/test.jpg','status'=>'approved','self_confirmed_at'=>now()]);
+        $u->forceFill(['profile_photo_id'=>$photo->id])->save();
+        $m=$this->ready($this->moment($u,['visibility'=>'public']));
+        $m->hearts()->attach($this->user()->id,['created_at'=>now()]);
+        $html=$this->get('/')->assertOk()->getContent();
+        $note=explode('</article>',explode('id="moment-'.$m->id.'"',$html)[1])[0];
+        $this->assertStringNotContainsString('/momentjes/'.$m->id.'/afbeelding',$note);
+        $this->assertStringContainsString('/melden/moment/'.$m->id,$note);
+        $footer=explode('class="moment-note-footer"',$note)[1];
+        $this->assertStringContainsString('/profielfotos/'.$photo->id,$footer);
+        $this->assertStringContainsString('Simon van Utrecht',$footer);
+        $this->assertStringContainsString('</span>1</a>',$footer);
+        $this->assertStringNotContainsString('Melden',$footer);
+    }
+    public function test_text_only_moments_ignore_legacy_image_requests_and_do_not_wait_for_images():void {
+        config(['moment-images.enabled'=>false,'openai.enabled'=>false,'news.gemini_enabled'=>false]);
+        $u=$this->user();
+        $this->actingAs($u)->post('/momentjes',['body'=>'Een fijn nieuw momentje.','visibility'=>'public','ai_processing'=>1,'sensitive_content'=>'none','image_processing'=>1])->assertSessionHasNoErrors();
+        $m=PositiveMoment::firstOrFail();
+        $this->assertNull($m->image_accepted_at);
+        $this->assertNull($m->image_state);
+        $old=$this->moment($u);
+        $this->post('/momentjes/'.$old->id.'/afbeelding',['image_processing'=>1])->assertStatus(410);
+        $this->get('/mijn-momentjes')->assertOk()->assertDontSee('name="image_processing"',false);
+        $this->assertSame('ready',app(\App\Services\ContributionProgress::class)->for($old)['code']);
+        MomentIllustrator::queue($old);
         Queue::assertNotPushed(GenerateMomentImage::class);
-        $this->post('/momentjes',['body'=>'Een derde fijn momentje.','visibility'=>'private','ai_processing'=>1,'image_processing'=>'bad'])->assertSessionHasErrors('image_processing');
     }
     public function test_existing_moment_image_requires_owner_and_explicit_consent():void {
         $owner=$this->user();$m=$this->moment($owner,['image_accepted_at'=>null,'image_state'=>null]);

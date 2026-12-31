@@ -12,6 +12,7 @@ class LaptopImages {
    if($a->origin==='community')return LightspotSubmission::where('article_id',$a->id)->where('status','image_wait')->whereHas('user',fn($q)=>$q->where('is_suspended',false)->whereNotNull('email_verified_at')->whereNotNull('community_accepted_at'))->exists();
    return true;
   }
+  if(!config('moment-images.enabled'))return false;
   $m=PositiveMoment::with('user')->find($job->target_id);
   return $m&&$m->status==='approved'&&$m->image_accepted_at&&$m->user&&!$m->user->is_suspended&&$m->user->hasVerifiedEmail()&&$m->user->community_accepted_at&&!$m->hasMomentImage()&&hash_equals($job->content_hash,$this->hashMoment($m));
  }

@@ -10,21 +10,21 @@
 @if($momentHighlights->isNotEmpty())
 <div class="moment-quotes">
 @foreach($momentHighlights as $moment)
-<article class="moment-paper-note {{ $loop->index % 2 === 0 ? 'mobile-moment-flower' : 'mobile-moment-robin' }}{{ $moment->hasMomentImage()?' has-mobile-image':'' }}" id="moment-{{ $moment->id }}">
+<article class="moment-paper-note {{ $loop->index % 2 === 0 ? 'mobile-moment-flower' : 'mobile-moment-robin' }}" id="moment-{{ $moment->id }}">
 <div class="mobile-moment-art" aria-hidden="true"><span class="mobile-moment-decoration"></span></div>
 <span class="moment-clothespin" aria-hidden="true"></span><span class="moment-clothespin second" aria-hidden="true"></span>
 @php($momentSummary=preg_replace('/\s+/u',' ',trim($moment->bodyFor($locale))))
 @php($momentLong=mb_strlen($momentSummary)>120)
 <div class="moment-note-copy"><p class="moment-quote">{{ $momentLong?rtrim(mb_substr($momentSummary,0,119)).'…':$momentSummary }}</p>
-<details class="moment-note-more"><summary data-moment-open aria-controls="momentDetail">{{ $locale==='en'?'Read the whole moment':'Lees het hele momentje' }} →</summary><div class="moment-full-content">@include('shared.moment-image',['momentImageContext'=>'detail'])<p class="moment-detail-text">{{ $moment->bodyFor($locale) }}</p><p class="moment-detail-author">{{ $moment->user->name }} · {{ $moment->moment_date->format('d-m-Y') }}</p>@include('shared.moment-heart',['showHeartNames'=>true])@include('shared.moment-image-info')@include('shared.moment-reply-link')</div></details></div>
+<details class="moment-note-more"><summary data-moment-open aria-controls="momentDetail">{{ $locale==='en'?'Read the whole moment':'Lees het hele momentje' }} →</summary><div class="moment-full-content"><p class="moment-detail-text">{{ $moment->bodyFor($locale) }}</p><p class="moment-detail-author">{{ $moment->user->name }} · {{ $moment->moment_date->format('d-m-Y') }}</p>@include('shared.moment-heart',['showHeartNames'=>true])@include('shared.moment-reply-link')<a class="small" href="/melden/moment/{{ $moment->id }}?lang={{ app()->getLocale() }}">{{ app()->getLocale()==='en'?'Report':'Melden' }}</a></div></details></div>
 <div class="moment-note-footer">
 <div class="moment-author">
 <span class="moment-avatar-stamp" aria-hidden="true"><span class="moment-avatar-window"><span class="moment-avatar-initial">{{ mb_strtoupper(mb_substr($moment->user->name,0,1)) }}</span>@if($moment->user->avatarUrl())<img class="member-photo" data-moment-avatar src="{{ $moment->user->avatarUrl() }}" width="35" height="41" loading="lazy" alt="">@endif</span></span>
-<div class="moment-author-copy"><strong>{{ $moment->user->name }}</strong><small>{{ $moment->moment_date->format('d-m-Y') }}</small></div>
+<div class="moment-author-copy"><strong>{{ $moment->user->name }}</strong></div>
 </div>
-<div class="moment-note-reactions">@include('shared.moment-image',['momentImageContext'=>'home'])@include('shared.moment-heart')</div>
+<div class="moment-note-reactions">@include('shared.moment-heart')</div>
 </div>
-<a class="small" href="/melden/moment/{{ $moment->id }}?lang={{ app()->getLocale() }}">{{ app()->getLocale()==='en'?'Report':'Melden' }}</a></article>
+</article>
 @endforeach
 </div>
 @else
