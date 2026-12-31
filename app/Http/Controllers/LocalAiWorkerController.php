@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 use App\Services\LocalAi;
 use Illuminate\Http\Request;
 class LocalAiWorkerController extends Controller {
- public function claim(Request $r,LocalAi $ai){return response()->json(['job'=>$ai->claim($r->boolean('shadow'),$r->boolean('news_repair'))]);}
+ public function claim(Request $r,LocalAi $ai){return response()->json(['job'=>$ai->claim($r->boolean('shadow'),$r->boolean('news_repair'),$r->boolean('qwen35'))]);}
  public function heartbeat(Request $r,int $id,LocalAi $ai){$v=$r->validate(['lease'=>'required|string|size:64']);return response()->json($ai->heartbeat($id,$v['lease']));}
  public function complete(Request $r,int $id,LocalAi $ai){
   $v=$r->validate(['lease'=>'required|string|size:64','elapsed_ms'=>'sometimes|integer|min:0|max:600000']);

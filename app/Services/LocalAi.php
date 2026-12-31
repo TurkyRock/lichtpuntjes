@@ -3,6 +3,12 @@ namespace App\Services;
 use App\Models\LocalAiJob;
 use Illuminate\Support\Facades\{Cache,DB};
 class LocalAi {
+ public const NEWS_MODEL = 'qwen3.5:9b';
+ public static function modernNews(?int $id): bool {
+  if (!$id || !config('local-ai.news_from')) return false;
+  return \App\Models\Article::whereKey($id)->where('origin','news')
+   ->where('created_at','>=',config('local-ai.news_from'))->exists();
+ }
  public function ask(string $system,array $data,array $schema,?array $image=null,?string $kind=null,?int $articleId=null):array {
   if(config('openai.enabled'))return app(OpenAiJson::class)->ask($system,$data,$schema,$image);
   if(config('news.gemini_enabled'))return app(GeminiJson::class)->ask($system,$data,$schema,$image,['kind'=>$kind,'article_id'=>$articleId]);
@@ -25,6 +31,9 @@ class LocalAi {
 
   if($image!==null && (!isset($data['article'],$data['brief'])))throw new NewsServiceException('Profielfoto’s gaan in lokale modus naar handmatige controle.');
   $model=$kind==='news_repair'?NewsShadowReview::MODEL:(string)config($image!==null?'local-ai.vision_model':'local-ai.model');
+  if ($image===null && in_array($kind,['news','news_repair'],true) && self::modernNews($articleId)) {
+   $model=self::NEWS_MODEL;
+  }
   if(!preg_match('/^[a-zA-Z0-9_.:-]{1,80}$/D',$model)||str_contains(strtolower($model),'cloud'))throw new NewsServiceException('Stel een lokaal model in, bijvoorbeeld qwen3:8b.');
   $payload=['system'=>$system,'data'=>$data,'schema'=>$schema];
   if($image!==null){if(!in_array($image['mime']??'', ['image/jpeg','image/png'],true)||!is_string($image['bytes']??null)||strlen($image['bytes'])>2000000)throw new NewsServiceException('Lokale beeldcontrole: afbeelding te groot of ongeldig.');$payload['image']=['mime'=>$image['mime'],'base64'=>base64_encode($image['bytes'])];}$json=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
@@ -57,12 +66,13 @@ class LocalAi {
   }
   throw new LocalAiPending($job->id);
  }
- public function claim(bool $shadow=false,bool $newsRepair=false):?array {
+ public function claim(bool $shadow=false,bool $newsRepair=false,bool $modern=false):?array {
   if(config('openai.enabled') || (config('news.gemini_enabled') && !app(AiAvailability::class)->usingGeminiFallback()))return null;
   if($shadow && (!config('local-ai.news_shadow') || config('local-ai.model')!=='qwen3:8b'))return null;
   if(!$shadow && $newsRepair)Cache::put('local-ai-news-repair-worker',true,now()->addMinutes(15));
-  return DB::transaction(function()use($shadow,$newsRepair){
+  return DB::transaction(function()use($shadow,$newsRepair,$modern){
    $available=LocalAiJob::where('expires_at','>',now())->where('available_at','<=',now())->where(fn($q)=>$q->where('status','queued')->orWhere(fn($q)=>$q->where('status','processing')->where('lease_until','<=',now())));
+   if (!$modern) $available->where('model','!=',self::NEWS_MODEL);
    if($shadow && (clone $available)->shadow(false)->exists())return null;
    $jobs=$available->shadow($shadow);
    if(!$shadow){
@@ -109,6 +119,12 @@ class LocalAi {
    abort_unless(LocalAiSchema::valid($result,$j->payload['schema']),422,'Lokaal antwoord voldoet niet aan het schema.');
    $j->update(['status'=>'completed','result'=>$result,'completion_hash'=>$hash,'lease_until'=>null]);
    if(str_starts_with($j->request_key,NewsShadowReview::KEY_PREFIX))app(NewsShadowReview::class)->log($j,'completed',$elapsedMs,$result);
+   if ($j->model===self::NEWS_MODEL) {
+    app(NewsProductionLog::class)->record('ollama',[
+     'article_id'=>$j->payload['article_id'],'job_id'=>$j->id,'model'=>$j->model,
+     'status'=>'completed','extra_ms'=>$elapsedMs,'stage'=>\App\Support\LocalAiJobLabel::metadata($j->payload)['stage'],
+    ]);
+   }
    $this->logNewsRepair($j,$elapsedMs,is_string($result['review_note']??null)?$result['review_note']:null);
    return ['saved'=>true];
   });

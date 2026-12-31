@@ -16,6 +16,31 @@ class RecoveryScheduleTest extends TestCase {
   $this->mock(\App\Services\NewsFeeds\Rights::class)->shouldReceive('permitted')->andReturn(true);
   return Article::create(['fingerprint'=>bin2hex(random_bytes(16)),'origin'=>'news','status'=>'published','source_title'=>'Goed nieuws','source_name'=>'Testbron','source_url'=>'https://example.com/news','category'=>'nature','published_at'=>now(),'nl'=>['title'=>'Goed nieuws','body'=>['Een positief verhaal.']],'en'=>['body'=>['Good news.']]]);
  }
+ public function test_new_news_uses_local_qwen35_only_on_capable_workers():void {
+  $old=$this->article();
+  $this->travel(2)->seconds();
+  $new=$this->article();
+  config(['local-ai.news_from'=>now()->toDateTimeString(),'local-ai.model'=>'qwen3:8b',
+   'news.gemini_enabled'=>false,'openai.enabled'=>false,'local-ai.enabled'=>true]);
+  $ai=app(\App\Services\LocalAi::class);
+  $schema=['type'=>'OBJECT','properties'=>['answer'=>['type'=>'STRING']]];
+  foreach ([[$new,'news'],[$old,'news'],[$new,'news_repair'],[$new,'story']] as [$article,$kind]) {
+   try {
+    $ai->askOnLaptop('test',['id'=>$article->id,'kind'=>$kind],$schema,null,$kind,$article->id);
+    $this->fail('Expected queue');
+   } catch (LocalAiPending) {}
+  }
+  $this->assertSame($old->id,$ai->claim()['article_id']);
+  $this->assertSame('story',$ai->claim()['kind']);
+  $this->assertNull($ai->claim());
+  $job=$ai->claim(false,true,true);
+  $this->assertSame('qwen3.5:9b',$job['model']);
+  $this->assertSame($new->id,$job['article_id']);
+  $this->assertTrue($ai->complete($job['id'],$job['lease'],['answer'=>'ok'],100)['saved']);
+  $repair=$ai->claim(false,true,true);
+  $this->assertTrue($repair['news_repair']);
+  $this->assertSame('qwen3.5:9b',$repair['model']);
+ }
  public function test_known_ai_pause_does_not_spend_a_score_attempt():void {
   $a=$this->article();app(AiAvailability::class)->pause(429,[]);
   $this->mock(GeminiJson::class,fn($m)=>$m->shouldNotReceive('ask'));

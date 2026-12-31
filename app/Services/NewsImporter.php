@@ -298,7 +298,7 @@ PROMPT;
             if ($a->origin==='news' && $this->canReviewLocally()
                 && ($a->editorial_review['decision']??null)!=='rejected'
                 && in_array($result['decision']??null,['insufficient','rejected'],true)) {
-                Cache::put($progressKey,[1,'Qwen 14B beoordeelt de afwijzing van 8B'],180);
+                Cache::put($progressKey,[1,'Tweede beoordeling na afwijzing'],180);
                 $secondPrompt=$compactSystem."\nGive an independent second opinion. Check for a documented positive intention even without completed results. Allow harmless humour and small personal or neighbourhood initiatives. Do not infer a benefit just because an academic study exists. Preserve all editorial safeguards. Reject scandals, tragedy, violence and humiliation. Keep the reason under 30 Dutch words. For a suitable story, write a first draft of one short paragraph of at most 70 words in each language, preserving the key facts and qualifications. The later editing stage will handle formatting and explanations. For rejected or insufficient stories leave headings, explanations and optional lists empty.";
                 $secondPrompt.="\nFor a proposed initiative, first identify who will act, what they plan to do and whom or what the action is meant to help. When the source establishes those facts and the topic is eligible, approve even if the initiative has not started. Do not cite lack of implementation, direct impact or measured results as the reason to reject. Describe the action and benefits as plans or aims. If the proposal is too vague, name the specific missing fact.";
                 try {
@@ -522,7 +522,7 @@ PROMPT;
                 }
             }
             if ($issues && !$resumingRepairAudit && $a->origin==='news' && $this->canReviewLocally()) {
-                Cache::put($progressKey,[2,'Qwen 14B herstelt taal, opmaak en vertaling'],90);
+                Cache::put($progressKey,[2,'Qwen herstelt taal, opmaak en vertaling'],90);
                 try {
                     $note=$this->explainGameJam($a,$result,$issues,$textRules)
                         ?? $this->translateMissingNote($a,$result,$issues,$textRules);
@@ -540,7 +540,7 @@ PROMPT;
                             $repairIssues=[...$quality->issues($candidate,$a),...$quality->sourceOverlap($a->source_description??'',$candidate)];
                         }
                         if (!$repairIssues) {
-                            Cache::put($progressKey,[3,'Qwen 14B-versie controleren op brongetrouwheid'],90);
+                            Cache::put($progressKey,[3,'Qwen-versie controleren op brongetrouwheid'],90);
                             if ($draftKey) {
                                 $checkpoint['audit'] = ['nl'=>$candidate['nl'], 'en'=>$candidate['en']];
                                 $checkpoint['audit_from_repair'] = true;
@@ -557,18 +557,19 @@ PROMPT;
                             $issues=[];
                             $repairedByLargerModel=true;
                         } else {
-                            $prefix=$note ? 'Qwen 14B-uitleg: ' : ($intro ? 'Qwen 14B-intro: ' : 'Qwen 14B-versie: ');
+                            $reviewModel=LocalAi::modernNews($a->id) ? 'Qwen3.5' : 'Qwen 14B';
+                            $prefix=$note ? $reviewModel.'-uitleg: ' : ($intro ? $reviewModel.'-intro: ' : $reviewModel.'-versie: ');
                             $issues[]=$prefix.implode('; ',$repairIssues);
                         }
                     } else {
                         $note=trim($edit['review_note']);
-                        $issues[]='Qwen 14B: '.($note!==''?mb_substr($note,0,400):'geen geldige volledige versie');
+                        $issues[]='Qwen: '.($note!==''?mb_substr($note,0,400):'geen geldige volledige versie');
                     }
                 } catch (LocalAiPending|AiWaitException $e) {
                     $a->decrement('attempts');
                     throw $e;
                 } catch (NewsServiceException $e) {
-                    $issues[]='Qwen 14B-herkansing: '.$e->getMessage();
+                    $issues[]='Qwen-herkansing: '.$e->getMessage();
                 }
             }
             if($issues){
@@ -839,7 +840,7 @@ PROMPT;
         $pattern = '/(?<![\p{L}\p{N}])game[ -]+jam(?![\p{L}\p{N}])/iu';
         if (($draft['category'] ?? $article->category) !== 'games'
             || count($issues) !== 1 || !str_starts_with($issues[0], 'Eindcontrole: taal of uitleg onvoldoende')
-            || str_contains((string) $article->reason, 'Qwen 14B-uitleg:')
+            || preg_match('/Qwen(?: 14B|3[.]5)-uitleg:/', (string)$article->reason)
             || !preg_match($pattern, $issues[0])
             || !preg_match('/uitleg|uitgelegd|expla(?:in|nation)/iu', $issues[0])
             || !preg_match($pattern, $article->source_title.' '.$article->source_description)) return null;
@@ -869,7 +870,7 @@ PROMPT;
     private function translateMissingNote(Article $article,array $draft,array $issues,array $rules): ?array
     {
         if (count($issues)!==1 || !str_starts_with($issues[0],'Eindcontrole:')
-            || str_contains((string)$article->reason,'Qwen 14B-uitleg:')
+            || preg_match('/Qwen(?: 14B|3[.]5)-uitleg:/', (string)$article->reason)
             || !preg_match('/uitleg|uitgelegd|toelichting|expla(?:in|nation)/iu',$issues[0])) return null;
 
         foreach (['nl'=>'en','en'=>'nl'] as $from=>$to) {
@@ -921,7 +922,7 @@ PROMPT;
 
     private function repairIntroduction(Article $article,array $draft,array $issues,array $rules): ?array
     {
-        if (str_contains((string)$article->reason,'Qwen 14B-intro: ') || count($issues)!==1
+        if (preg_match('/Qwen(?: 14B|3[.]5)-intro: /', (string)$article->reason) || count($issues)!==1
             || !str_starts_with($issues[0],'Eindcontrole: taal of uitleg onvoldoende')
             || !preg_match('/\b(titel|kop|teaser|headline|title)\b/iu',$issues[0])) return null;
 
