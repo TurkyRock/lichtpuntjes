@@ -43,7 +43,7 @@ do {
     foreach ($alert in $pipeline.alerts) {
         if ($alert -like '*tussenteksten*') { Write-Host $alert -ForegroundColor Yellow }
     }
-    $articles = @($pipeline.news_articles | Where-Object { !$Artikel -or $_.id -eq $Artikel })
+    $articles = @($pipeline.news_articles | Where-Object { ($Artikel -and $_.id -eq $Artikel) -or (!$Artikel -and $_.status -ne 'hidden') })
     if (!$articles.Count) { Write-Host 'Geen passend artikel in het recente serveroverzicht.' }
     foreach ($item in $articles) {
         Write-Host ''
