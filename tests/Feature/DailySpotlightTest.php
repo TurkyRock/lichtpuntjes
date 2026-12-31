@@ -115,7 +115,7 @@ class DailySpotlightTest extends TestCase {
   $html=$this->get(\App\Support\StorySeo::path($a))->assertOk()->getContent();$body=preg_replace('/<script\b[^>]*>.*?<\/script>/is','',substr($html,strpos($html,'<body')));$this->assertStringContainsString('AI-beeld: lees hoe we AI gebruiken',$body);
  }
 
- public function test_paper_moment_strip_follows_nine_articles_and_highlights_and_contains_only_shared_approved_moments():void {
+ public function test_paper_moment_strip_follows_nine_articles_before_highlights_and_contains_only_shared_approved_moments():void {
   for($i=0;$i<14;$i++)$this->story(['published_at'=>now()->subMinutes($i),'category'=>$i<12?'nature':'sport']);
   $u=$this->user(false);
   $featuredStory=$this->story(['category'=>'sport']);
@@ -131,7 +131,7 @@ class DailySpotlightTest extends TestCase {
   $html=$response->getContent();
   $this->assertSame(['PUBLIC_PAPER_MOMENT_4','PUBLIC_PAPER_MOMENT_3','PUBLIC_PAPER_MOMENT_2','PUBLIC_PAPER_MOMENT_1'],$response->viewData('momentHighlights')->pluck('body')->all());
   $this->assertSame(4,substr_count($html,'<article class="moment-paper-note '));
-  $response->assertSeeInOrder(['id="dailyHighlights"','class="moment-home-grid','class="homepage-prompt-grid"','class="daily-return-cards"'],false);
+  $response->assertSeeInOrder(['class="moment-home-grid','id="dailyHighlights"','class="homepage-prompt-grid"','class="daily-return-cards"'],false);
   $cards=$response->viewData('feed')['articles'];
   $bar=strpos($html,'moment-home-grid moment-paper-strip');
   $this->assertNotFalse($bar);
@@ -143,8 +143,8 @@ class DailySpotlightTest extends TestCase {
   $this->assertSame($sorted,$ids);
   $featured=strpos($html,'id="dailyHighlights"');
   $this->assertNotFalse($featured);
-  $this->assertSame(9,substr_count(substr($html,0,$featured),'class="card" data-read="'));
-  $this->assertGreaterThan($featured,$bar);
+  $this->assertSame(9,substr_count(substr($html,0,$bar),'class="card" data-read="'));
+  $this->assertGreaterThan($bar,$featured);
   $this->assertSame(1,substr_count($html,'moment-home-grid moment-paper-strip'));
   $second=$this->get('/?page=2')->assertOk();
   $second->assertSeeInOrder(['class="moment-home-grid','class="homepage-prompt-grid"'],false);

@@ -111,7 +111,7 @@
 
 .home-unified #grid { scroll-margin-top: 85px; }
 
-/* The community washing line sits between the highlights and the four paper cards. */
+/* The community washing line sits between the news grid and the highlights. */
 .home-unified .home-paper-board>.moment-washing-line{
  position:relative;margin:26px 0 32px;padding:32px 30px;background:none;border-radius:0
 }

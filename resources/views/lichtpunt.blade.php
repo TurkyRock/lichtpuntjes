@@ -36,8 +36,8 @@ Maak het leven een stukje <span class="lp-title-word">l<span class="lp-title-i">
 <template id="replyMailPrompt">@include('shared.site-mail-prompt',['mailKind'=>'replies','ajaxMailPrompt'=>true])</template>
 <section id="stories">@include('homepage.category-line')@if($category!=='all')@include('seo.category-intro')@endif<p id="actionNotice" class="action-notice" role="status" aria-live="polite"></p><div class="grid" id="grid" tabindex="-1">@include('seo.cards')</div><p class="count" id="count" aria-live="polite"></p><nav class="pagination" id="pagination" aria-label="{{ $locale==='en'?'News pages':'Nieuwspagina’s' }}" @if($feed['pagination']['last_page']<=1) hidden @endif>@if($feed['pagination']['current_page']>1)<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']-1) }}#grid">{{ $locale==='en'?'Previous':'Vorige' }}</a>@endif @if($feed['pagination']['current_page']<$feed['pagination']['last_page'])<a href="{{ \App\Support\StorySeo::home($locale,$category,$feed['pagination']['current_page']+1) }}#grid">{{ $locale==='en'?'Next':'Volgende' }}</a>@endif</nav></section>
 @if(!isset($seoArticle))
-@include('homepage.highlights')
 @include('homepage.moments')
+@include('homepage.highlights')
 @include('homepage.prompts')
 @include('homepage.daily-return-cards')
 @endif
