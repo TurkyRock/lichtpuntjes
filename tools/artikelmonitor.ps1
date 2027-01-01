@@ -16,7 +16,7 @@ $headers = @{ Authorization = 'Bearer ' + $settings.local_ai_token }
 $body = if ($Artikel -gt 0) { @{ article_id = $Artikel } | ConvertTo-Json -Compress } else { '{}' }
 $steps = @(
     'Bron en geschiktheid | De bron en het positieve nieuwsfeit worden beoordeeld.',
-    'Uitwerking | Ollama schrijft en vertaalt het artikel in Nederlands en Engels.',
+    'Uitwerking | Het artikel wordt geschreven en vertaald in het Nederlands en Engels.',
     'Eindcontrole | De tekst wordt gecontroleerd op taal, uitleg en brongetrouwheid.',
     'Illustratie | ComfyUI maakt het beeld, waarna het wordt gecontroleerd en gekoppeld.',
     'Publicatieplanning | Het artikel wacht op een vrij publicatieslot.',

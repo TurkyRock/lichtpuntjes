@@ -1011,6 +1011,75 @@ class HourlyNewsCollectionTest extends TestCase
         $this->assertSame($better,$article->fresh()->nl);
     }
 
+    public function test_free_translation_is_only_between_local_approval_and_local_audit(): void
+    {
+        config(['local-ai.enabled'=>true,'local-ai.news_from'=>'2026-01-01','news.use_local_text_ai'=>true,
+            'news.free_translation_key'=>'free-test','news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        $article=$this->story('nature','pending');
+        $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
+        $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $pair=[
+            'nl'=>['title'=>'Buurt maakt plek voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>['In het stadspark hebben buurtbewoners een bloemenplek aangelegd. Die is bedoeld voor wilde bijen en vlinders.'],'headings'=>['']],
+            'en'=>['title'=>'Neighbours make room for wild bees','teaser'=>'Butterflies get more space too.','body'=>['Neighbours planted flowers in the city park to give wild bees and butterflies more space.'],'headings'=>['']],
+        ];
+        Http::fake(['generativelanguage.googleapis.com/*'=>Http::response(['candidates'=>[['finishReason'=>'STOP','content'=>['parts'=>[['text'=>json_encode($pair)]]]]]])]);
+        $this->mock(\App\Services\LocalAi::class,function($m)use($pair){
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek in het park.']);
+            $m->shouldReceive('ask')->once()->ordered()->withArgs(fn($prompt,$data)=>($data['candidate']??null)===$pair)
+                ->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        Http::assertSentCount(1);
+        Http::assertSent(fn($r)=>$r->hasHeader('x-goog-api-key','free-test')
+            && json_decode($r['contents'][0]['parts'][0]['text'],true)===['title'=>$article->source_title,'description'=>$source]);
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->assertTrue(app(\App\Services\NewsTextAudit::class)->current($article->fresh()));
+    }
+
+    public function test_free_translation_quota_immediately_returns_to_local_editing_and_audit(): void
+    {
+        config(['local-ai.enabled'=>true,'local-ai.news_from'=>'2026-01-01','news.use_local_text_ai'=>true,
+            'news.free_translation_key'=>'free-test','news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        Http::fake(['generativelanguage.googleapis.com/*'=>Http::response(['error'=>['message'=>'RequestsPerDay exceeded']],429)]);
+        $article=$this->story('nature','pending');
+        $source='Volunteers and neighbours planted a new flower patch in the city park for wild bees and butterflies. They prepared the ground together and planted native flowers.';
+        $article->update(['source_description'=>$source,'source_attribution'=>array_replace($article->source_attribution,['text_hash'=>hash('sha256',$source)])]);
+        $nl=['title'=>'Buurt maakt plek voor wilde bijen','teaser'=>'Ook vlinders krijgen er ruimte.','body'=>['In het stadspark hebben buurtbewoners een bloemenplek aangelegd. Die is bedoeld voor wilde bijen en vlinders.']];
+        $en=['title'=>'Neighbours make room for wild bees','teaser'=>'Butterflies get more space too.','body'=>['Neighbours planted flowers in the city park to give wild bees and butterflies more space.']];
+        $this->mock(\App\Services\LocalAi::class,function($m)use($nl,$en){
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['decision'=>'suitable','category'=>'nature','reason'=>'Een bloemrijke plek in het park.','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['verdict'=>'ready','review_note'=>'','nl'=>$nl,'en'=>$en]);
+            $m->shouldReceive('ask')->once()->ordered()->andReturn(['facts_supported'=>true,'same_facts_in_both_languages'=>true,'natural_language'=>true,'reason'=>'']);
+        });
+        app(NewsImporter::class)->assess($article,true,'news_ready');
+        Http::assertSentCount(1);
+        $this->assertSame('news_ready',$article->fresh()->status);
+        $this->assertTrue(app(\App\Services\NewsTextAudit::class)->current($article->fresh()));
+    }
+
+    public function test_free_translation_requires_opt_in_and_pauses_only_translation_until_pacific_reset(): void
+    {
+        config(['local-ai.enabled'=>true,'local-ai.news_from'=>'2026-01-01','news.use_local_text_ai'=>true,
+            'news.free_translation_key'=>null,'news.gemini_key'=>'old-key','news.gemini_enabled'=>false,'openai.enabled'=>false]);
+        Http::fake(['generativelanguage.googleapis.com/*'=>Http::response(['error'=>['message'=>'RequestsPerDay exceeded']],429)]);
+        $article=$this->story('nature','pending');
+        $service=app(\App\Services\FreeNewsTranslation::class);
+        $this->assertFalse($service->enabled());
+        config(['news.free_translation_key'=>'free-test']);
+        $call=fn()=>$service->translate($article,'text','prompt',[]);
+        $this->assertNull($call());
+        Http::assertNothingSent();
+        $article->update(['news_first_approved_at'=>now()]);
+        $this->assertNull($call());
+        $this->travel(10)->hours();
+        $this->assertNull($call());
+        Http::assertSentCount(1);
+        $this->assertFalse(config('news.gemini_enabled'));
+        $this->travel(12)->hours();
+        $this->assertNull($call());
+        Http::assertSentCount(2);
+    }
+
     public function test_gemini_rewrites_selected_news_and_the_local_audit_still_has_the_final_word():void {
         config(['news.use_local_text_ai'=>true,'news.gemini_enabled'=>true,'news.gemini_key'=>'test-key']);
         $article=$this->story('nature','pending');

@@ -402,6 +402,34 @@ PROMPT;
                 ]);
             }
         }
+        // Pin the chosen route across laptop callbacks, including a failed cloud attempt.
+        // Never send the local draft, reader submissions or review feedback to Google.
+        if ($draftKey && $stage && $stagedStatus==='news_ready' && $result['decision']==='suitable'
+            && !isset($checkpoint['audit']) && !isset($checkpoint['translation_route'])
+            && app(FreeNewsTranslation::class)->enabled()) {
+            Cache::put($progressKey,[2,'Gemini vat samen en vertaalt naar Nederlands en Engels'],90);
+            $checkpoint['translation_route']='local';
+            $checkpoint['draft']=$result;
+            $this->saveTextCheckpoint($a,$checkpoint);
+            $pair=app(FreeNewsTranslation::class)->translate($a,$this->localSourceExcerpt($a),
+                self::SUMMARY_LAYOUT."\n".NewsEditorialQuality::EXPLANATIONS.NewsSpeciesNames::guidance($a),$translation);
+            if ($pair) {
+                $pair=NewsSpeciesNames::correct($a,$pair);
+                $quality=app(NewsEditorialQuality::class);
+                $candidate=array_replace($result,$pair);
+                if (Validator::make($pair,$textRules)->passes() && !$quality->issues($candidate,$a)
+                    && !$quality->sourceOverlap($a->source_description??'',$candidate)) {
+                    $result=$candidate;
+                    $checkpoint['draft']=$result;
+                    $checkpoint['translation_route']='gemini';
+                    $this->saveTextCheckpoint($a,$checkpoint);
+                    $validator=Validator::make($result,$draftRules);
+                }
+            }
+            if ($checkpoint['translation_route']==='local') {
+                app(NewsProductionLog::class)->record('nieuwsvertaling',['article_id'=>$a->id,'status'=>'local_fallback']);
+            }
+        }
         if ($validator->fails() && $draftKey && $result['decision'] === 'suitable') {
             $checkpoint['draft'] = $result;
             $this->saveTextCheckpoint($a, $checkpoint);
@@ -428,7 +456,7 @@ PROMPT;
             $issues=[];
             if (is_array($auditDraft)) {
                 $result = array_replace($result, $auditDraft);
-            } elseif (config('news.use_local_text_ai')) {
+            } elseif (config('news.use_local_text_ai') && ($checkpoint['translation_route']??null)!=='gemini') {
                 Cache::put($progressKey,[2,'Samenvatten, vertalen en redigeren'],90);
                 try {
                     $quality=app(NewsEditorialQuality::class);
