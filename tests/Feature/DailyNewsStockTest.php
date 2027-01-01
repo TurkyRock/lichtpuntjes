@@ -32,6 +32,30 @@ class DailyNewsStockTest extends TestCase
         if($checked)$a->update(['news_quality_hash'=>app(NewsTextAudit::class)->fingerprint($a,['nl'=>$a->nl,'en'=>$a->en])]);
         return $a;
     }
+    public function test_nature_draft_uses_verified_species_names_before_independent_review(): void
+    {
+        $a=$this->article('nature');
+        $a->source_description='The new reserve hosts pasque flowers and Duke of Burgundy butterflies.';
+        $draft=['nl'=>['title'=>'Pasbloemen in het gebied','body'=>['Bezoekers zien paspoortbloemen en vorstelingen van Bourgondië.']],
+            'en'=>['body'=>['Butterflies and flowers flourish here.']]];
+        $fixed=\App\Services\NewsSpeciesNames::correct($a,$draft);
+        $this->assertSame('Wildemanskruid in het gebied',$fixed['nl']['title']);
+        $this->assertSame('Bezoekers zien wildemanskruid en sleutelbloemvlinders.',$fixed['nl']['body'][0]);
+        $this->assertSame($draft['en'],$fixed['en']);
+        $this->mock(LocalAi::class,function($m)use($fixed){
+            $m->shouldReceive('ask')->once()->withArgs(fn($prompt,$data)=>
+                str_contains($prompt,'sleutelbloemvlinder') && str_contains($prompt,'wildemanskruid')
+                && $data['candidate']===$fixed)
+                ->andReturn(['facts_supported'=>false,'natural_language'=>true,'same_facts_in_both_languages'=>true,'reason'=>'Andere fout']);
+        });
+        $this->assertNotEmpty(app(NewsTextAudit::class)->issues($a,$fixed));
+        $a->source_description='The Duke of Burgundy lived in Europe.';
+        $this->assertSame($draft,\App\Services\NewsSpeciesNames::correct($a,$draft));
+        $this->assertStringContainsString('broader description',\App\Services\NewsSpeciesNames::guidance($a));
+        $a->category='media';
+        $this->assertSame('',\App\Services\NewsSpeciesNames::guidance($a));
+    }
+
     public function test_playful_lead_and_everyday_kindness_beat_a_technical_headline_at_selection_and_publication(): void
     {
         $ids=[];
